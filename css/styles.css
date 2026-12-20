@@ -1607,3 +1607,32 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
   .learn-meaning { font-size: 1.25rem; }
   .learn-actions .btn { flex-basis: 100%; max-width: none; }
 }
+
+/* ---------- A1 course lesson player ---------- */
+.lesson-dots { display:flex; gap:6px; justify-content:center; margin:10px 0 14px; flex-wrap:wrap; }
+.lesson-dot { width:9px; height:9px; border-radius:999px; background:var(--glass-border); transition:all .3s ease; }
+.lesson-dot.done { background:var(--primary); }
+.lesson-dot.now { background:var(--gold); transform:scale(1.35); }
+.lesson-card { text-align:left; }
+.lesson-card h3 { margin:6px 0 10px; font-size:1.35rem; }
+.lesson-body { line-height:1.75; font-size:1.02rem; }
+.lesson-body b { color:var(--primary-ink); }
+.lesson-examples { display:grid; gap:10px; margin:14px 0; }
+.lesson-example { background:var(--glass); border:1px solid var(--glass-border); border-radius:16px; padding:12px 16px; }
+.lesson-example .de { font-weight:800; font-size:1.08rem; }
+.lesson-example .bn { opacity:.82; }
+.lesson-dialogue { display:grid; gap:10px; margin:14px 0; }
+.lesson-line { max-width:88%; padding:10px 14px; border-radius:18px; background:var(--glass); border:1px solid var(--glass-border); }
+.lesson-line.me { justify-self:end; background:var(--primary-soft); }
+.lesson-line .who { font-size:.72rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; opacity:.7; }
+.lesson-line .de { font-weight:700; }
+.lesson-line .bn { opacity:.82; font-size:.92rem; }
+.lesson-q { font-size:1.15rem; font-weight:800; margin:10px 0 14px; line-height:1.6; }
+.lesson-options { display:grid; gap:10px; }
+.lesson-option { text-align:left; padding:14px 16px; border-radius:16px; border:1px solid var(--glass-border);
+  background:var(--glass); font:inherit; font-weight:700; cursor:pointer; transition:all .2s ease; color:inherit; }
+.lesson-option:hover { transform:translateY(-1px); }
+.lesson-option.correct { background:rgba(34,197,94,.22); border-color:#22c55e; }
+.lesson-option.wrong { background:rgba(239,68,68,.18); border-color:#ef4444; }
+.lesson-feedback { margin-top:12px; line-height:1.7; }
+.lesson-goal { opacity:.85; margin:4px 0 0; }

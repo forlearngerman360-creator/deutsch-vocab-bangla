@@ -1,4 +1,5 @@
 import { WORDS, LEVELS } from "./data.js";
+import { COURSE } from "./course.js";
 import {
   FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle,
   resetPassword, signOutUser, loadProgress, saveProgress,
@@ -552,6 +553,9 @@ Object.values(MASCOT_IMAGES).forEach((src) => {
 // Three.js loads and WebGL works, each mascot becomes a small transparent
 // canvas with a rigged procedural parrot; if anything fails, the fallback
 // image simply stays visible and the mascot is never blank.
+function reducedMotion() {
+  return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
 let THREE = null;
 let tiaResources = null;
 const tiaInstances = new Set();
@@ -919,15 +923,89 @@ function animateTia(inst, t, dt) {
   p.sparkles.rotation.z = Math.sin(time * 3.4) * .08;
 }
 
-async function initTia3D() {
-  if (reducedMotion()) return; // static pose image, no WebGL
+const THREE_SOURCES = [
+  "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js",
+];
+function importWithTimeout(url, ms = 7000) {
+  return Promise.race([
+    import(url),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
+  ]);
+}
+async function loadThree() {
+  let lastErr = null;
+  for (const url of THREE_SOURCES) {
+    try { return await importWithTimeout(url); } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error("Three.js load failed");
+}
+
+// Logo rendered FROM the 3D model itself: offscreen render of Tia's head
+// composited onto a green rounded square, then used as header logo,
+// favicon and Ask-Tia avatar. (Old static PNG is only a pre-load stub.)
+function renderModelLogo() {
   try {
-    THREE = await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
+    const size = 256;
+    const glCanvas = document.createElement("canvas");
+    glCanvas.width = size; glCanvas.height = size;
+    const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(size, size, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x2f7a3d, 1.35));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4);
+    key.position.set(-3, 5, 6); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xbfffc8, 1.1);
+    rim.position.set(4, 2, -4); scene.add(rim);
+    const parts = buildTiaModel();
+    parts.wingL.rotation.z = -0.9; parts.wingR.rotation.z = 0.9;
+    parts.beakLower.rotation.x = 0.45;
+    scene.add(parts.root);
+    const camera = new THREE.PerspectiveCamera(32, 1, .1, 30);
+    camera.position.set(0, .62, 4.6);
+    camera.lookAt(0, .42, 0);
+    renderer.render(scene, camera);
+    const out = document.createElement("canvas");
+    out.width = size; out.height = size;
+    const ctx = out.getContext("2d");
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, "#22c55e"); grad.addColorStop(1, "#047857");
+    ctx.fillStyle = grad;
+    const r = 58;
+    ctx.beginPath();
+    ctx.moveTo(r, 0); ctx.lineTo(size - r, 0); ctx.quadraticCurveTo(size, 0, size, r);
+    ctx.lineTo(size, size - r); ctx.quadraticCurveTo(size, size, size - r, size);
+    ctx.lineTo(r, size); ctx.quadraticCurveTo(0, size, 0, size - r);
+    ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.closePath(); ctx.fill();
+    const shine = ctx.createLinearGradient(0, 0, 0, size * .55);
+    shine.addColorStop(0, "rgba(255,255,255,.38)"); shine.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = shine; ctx.fill();
+    ctx.drawImage(glCanvas, 0, 6, size, size);
+    const url = out.toDataURL("image/png");
+    document.querySelectorAll(".logo-img").forEach((img) => { img.src = url; });
+    const avatar = document.getElementById("ask-avatar");
+    if (avatar) avatar.src = url;
+    let fav = document.querySelector('link[rel="icon"]');
+    if (!fav) { fav = document.createElement("link"); fav.rel = "icon"; document.head.appendChild(fav); }
+    fav.type = "image/png"; fav.href = url;
+    renderer.dispose();
+    if (renderer.forceContextLoss) renderer.forceContextLoss();
+  } catch (e) { /* keep stub logo */ }
+}
+
+async function initTia3D() {
+  try {
+    THREE = await loadThree();
     tiaResources = createTiaResources();
   } catch (e) {
     console.warn("Tia 3D unavailable, using static pose fallback.", e);
     return;
   }
+  renderModelLogo();
+  if (reducedMotion()) return; // logo from model; mascots stay static pose
   if ("IntersectionObserver" in window) {
     tiaVisibilityObserver = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -945,15 +1023,8 @@ async function initTia3D() {
 initTia3D();
 
 
-// Brand logo, Ask-Tia avatar and favicon all use the embedded logo.
-document.querySelectorAll(".logo-img").forEach((img) => { img.src = TIA_ASSETS.logo; });
-const askAvatar = $("ask-avatar");
-if (askAvatar) askAvatar.src = TIA_ASSETS.logo;
-const favicon = document.createElement("link");
-favicon.rel = "icon";
-favicon.type = "image/webp";
-favicon.href = TIA_ASSETS.logo;
-document.head.appendChild(favicon);
+// Brand logo, Ask-Tia avatar and favicon are rendered from the 3D model
+// itself in renderModelLogo() once Three.js loads (no static logo image).
 function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
   const pose = mood === "idle" && sizeClass.includes("mascot-home")
     ? "walk"
@@ -1256,8 +1327,6 @@ function ensureTodaySet() {
 // Reduced-motion users get instant switches.
 const TAB_ORDER = ["home", "path", "practice", "library", "progress", "settings"];
 let currentTab = "home";
-const reducedMotion = () =>
-  !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 function navBars() {
   return [document.querySelector(".tabs"), document.querySelector(".bottom-nav")].filter(Boolean);
@@ -1685,28 +1754,9 @@ const PATH_CHUNK_SIZE = 10;
 const PATH_BASICS = new Set((
   "rot blau grün gelb schwarz weiß wer was wo wann warum wie " +
   "eins zwei drei vier fünf sechs sieben acht neun zehn zwanzig hundert").split(" "));
-const CURRICULUM = [
-  { id: "hallo", icon: "👋", title: "Hallo! পরিচয় ও শুভেচ্ছা", topics: ["Menschen"] },
-  { id: "zahlen", icon: "🔢", title: "সংখ্যা, রং ও প্রশ্ন", topics: ["Wörter"], basicsOnly: true },
-  { id: "familie", icon: "👨‍👩‍👧", title: "পরিবার", topics: ["Familie"] },
-  { id: "mein-tag", icon: "🌅", title: "আমার দিন", topics: ["Mein Tag"] },
-  { id: "essen", icon: "🍞", title: "খাবার ও পানীয়", topics: ["Essen und Trinken"] },
-  { id: "wohnen", icon: "🏠", title: "বাসা", topics: ["Wohnen"] },
-  { id: "stadt", icon: "🚌", title: "শহর ও যাতায়াত", topics: ["Stadt und Verkehr", "Stadt"] },
-  { id: "einkaufen", icon: "🛒", title: "কেনাকাটা", topics: ["Einkaufen"] },
-  { id: "beruf", icon: "🎓", title: "কাজ ও পড়াশোনা", topics: ["Studium und Beruf"] },
-  { id: "zeit", icon: "🕐", title: "সময়", topics: ["Zeit"] },
-  { id: "wetter", icon: "🌦️", title: "আবহাওয়া ও প্রকৃতি", topics: ["Wetter und Natur"] },
-  { id: "koerper", icon: "💪", title: "শরীর ও স্বাস্থ্য", topics: ["Körper und Gesundheit"] },
-  { id: "kleidung", icon: "👕", title: "পোশাক", topics: ["Kleidung"] },
-  { id: "freizeit", icon: "⚽", title: "অবসর", topics: ["Freizeit"] },
-  { id: "reisen", icon: "✈️", title: "ভ্রমণ", topics: ["Reisen"] },
-  { id: "kommunikation", icon: "💬", title: "যোগাযোগ", topics: ["Kommunikation"] },
-  { id: "eigenschaften", icon: "✨", title: "গুণ ও বর্ণনা", topics: ["Eigenschaften"] },
-  { id: "verben", icon: "🏃", title: "গুরুত্বপূর্ণ verb", topics: ["Verben"] },
-  { id: "woerter", icon: "🔤", title: "ছোট কিন্তু জরুরি শব্দ", topics: ["Wörter"], restOnly: true },
-];
+const CURRICULUM = COURSE;
 const PATH_NODE_META = {
+  lesson: { icon: "🎓", label: "Lesson" },
   learn: { icon: "📖", label: "শেখো" },
   recognize: { icon: "👀", label: "চেনো" },
   article: { icon: "🃏", label: "Article" },
@@ -1744,14 +1794,30 @@ function pathUnits() {
   const units = defs.map((def, index) => {
     const learned = def.words.filter((w) => progress.learned.includes(w.id)).length;
     const nodes = [];
-    for (let i = 0, chunkIndex = 0; i < def.words.length; i += PATH_CHUNK_SIZE, chunkIndex += 1) {
-      const chunk = def.words.slice(i, i + PATH_CHUNK_SIZE);
-      const nouns = chunk.filter((w) => w.type === "noun");
-      nodes.push({ id: `${def.id}:${chunkIndex}:learn`, type: "learn", chunkIndex, words: chunk });
-      nodes.push({ id: `${def.id}:${chunkIndex}:recognize`, type: "recognize", chunkIndex, words: chunk });
-      if (nouns.length >= 3) {
-        nodes.push({ id: `${def.id}:${chunkIndex}:article`, type: "article", chunkIndex, words: nouns });
-      }
+    // Literal course: each lesson teaches (Bengali explanation, examples,
+    // dialogue) before any practice; unit words are sliced across lessons.
+    let cursor = 0;
+    (def.lessons || []).forEach((lesson, li) => {
+      const count = lesson.wordCount || 0;
+      const words = def.words.slice(cursor, cursor + count);
+      cursor += words.length;
+      nodes.push({ id: `${def.id}:lesson:${lesson.id}`, type: "lesson",
+        chunkIndex: li, lesson, words });
+    });
+    // Any remaining unit words become extra vocabulary lessons so every
+    // word is taught inside the course.
+    let extra = 0;
+    while (cursor < def.words.length) {
+      const words = def.words.slice(cursor, cursor + PATH_CHUNK_SIZE);
+      cursor += words.length;
+      nodes.push({ id: `${def.id}:lesson:vocab-${extra}`, type: "lesson",
+        chunkIndex: nodes.length, words,
+        lesson: { id: `vocab-${extra}`, title: `আরও শব্দ ${bn(extra + 1)}`,
+          goal: "এই unit-এর বাকি শব্দগুলো শিখি",
+          steps: [{ type: "words" },
+            { type: "teach", title: "শব্দ শেখার কৌশল",
+              body: "প্রতিটা শব্দ <b>article সহ</b> মুখস্থ করো — যেমন শুধু <b>Stadt</b> না, <b>die Stadt</b>। তাহলেই পরে article নিয়ে আর ঝামেলা হবে না।" }] } });
+      extra += 1;
     }
     nodes.push({ id: `${def.id}:checkpoint`, type: "checkpoint", chunkIndex: -1, words: def.words });
     nodes.push({ id: `${def.id}:chest`, type: "chest", chunkIndex: -1, words: [] });
@@ -1823,6 +1889,7 @@ async function markPathNode(unit, node, ratio) {
 
 function pathNodeLabel(node) {
   const meta = PATH_NODE_META[node.type];
+  if (node.type === "lesson" && node.lesson) return `${meta.icon} ${node.lesson.title}`;
   return node.chunkIndex >= 0
     ? `${meta.icon} ${meta.label} ${bn(node.chunkIndex + 1)}`
     : `${meta.icon} ${meta.label}`;
@@ -1933,6 +2000,7 @@ function checkpointPool(unit) {
 function startPathNode(unit, node) {
   if (currentTab !== "path") switchTab("path");
   if (node.type === "chest") { claimPathChest(unit); return; }
+  if (node.type === "lesson") { startLesson(unit, node); return; }
   if (node.type === "learn") { startLearnNode(unit, node); return; }
 
   const kind = node.type === "recognize" ? "meaning"
@@ -1967,6 +2035,201 @@ function startPathNode(unit, node) {
       } : { label: "Path-এ ফিরো →", action: () => renderPath() };
     },
   });
+}
+
+
+// ---------- Course lesson player ----------
+// A lesson TEACHES first: Bengali explanation screens, German examples
+// with Bengali translation, mini dialogues, the lesson's new words,
+// guided practice questions, then a production step. Only after the
+// lesson come unit checkpoint tests.
+function startLesson(unit, node) {
+  const lesson = node.lesson;
+  const steps = [...(lesson.steps || [])];
+  // Words step: if lesson defines one, it uses node.words; if a lesson
+  // has words but no words step, insert one after the teaching steps.
+  if (node.words.length && !steps.some((st) => st.type === "words")) {
+    const teachCount = steps.filter((st) => st.type === "teach" || st.type === "dialogue").length;
+    steps.splice(Math.min(teachCount, steps.length), 0, { type: "words" });
+  }
+  let i = 0;
+  let wordIndex = 0;
+  const title = `Unit ${bn(unit.index + 1)} · ${unit.title}`;
+  const dots = () => `<div class="lesson-dots">${steps.map((_, d) =>
+    `<span class="lesson-dot ${d < i ? "done" : d === i ? "now" : ""}"></span>`).join("")}</div>`;
+  const nav = (nextLabel = "বুঝেছি, পরেরটা →", showPrev = true) => `
+    <div class="learn-actions">
+      ${showPrev ? `<button class="btn btn-ghost" id="lesson-prev" type="button" ${i === 0 ? "disabled" : ""}>← আগেরটা</button>` : "<span></span>"}
+      <button class="btn btn-primary btn-large" id="lesson-next" type="button">${nextLabel}</button>
+    </div>`;
+  const wireNav = (onNext) => {
+    const prev = $("lesson-prev");
+    if (prev) prev.addEventListener("click", () => { i = Math.max(0, i - 1); wordIndex = 0; show(); });
+    $("lesson-next").addEventListener("click", onNext || (() => { i += 1; wordIndex = 0; show(); }));
+  };
+
+  async function finish() {
+    await markPathNode(unit, node, 1);
+    sfx.fanfare();
+    pathShell(title, pathStage("celebrate", "Lesson শেষ! 🎉", `
+      <div class="progress-track"><div class="progress-fill" style="width:100%"></div></div>
+      <p class="game-question">🎓 ${esc(lesson.title)} — শেষ!</p>
+      <p class="muted">${esc(lesson.goal || "")}</p>
+      <div class="combined-actions">
+        <button class="btn btn-primary btn-large" id="lesson-continue" type="button">পরের ধাপে যাই →</button>
+      </div>`));
+    $("lesson-continue").addEventListener("click", () => {
+      const next = nextPathStep();
+      if (next) startPathNode(next.unit, next.node);
+      else renderPath();
+    });
+  }
+
+  function show() {
+    if (i >= steps.length) { finish(); return; }
+    const step = steps[i];
+    setContext(null, "library", true);
+    if (step.type === "teach") {
+      pathShell(title, pathStage(i === 0 ? "curious" : "idle",
+        i === 0 ? "আগে বুঝি, তারপর practice! 🎓" : "", `
+        ${dots()}
+        <article class="learn-card lesson-card">
+          <span class="question-label">🎓 ${esc(lesson.title)}</span>
+          <h3>${esc(step.title || "")}</h3>
+          <div class="lesson-body">${step.body || ""}</div>
+          ${(step.examples || []).length ? `<div class="lesson-examples">${step.examples.map(([de, bnText]) =>
+            `<div class="lesson-example"><span class="de">${esc(de)}</span><br><span class="bn">${esc(bnText)}</span></div>`).join("")}</div>` : ""}
+        </article>
+        ${nav()}`));
+      wireNav();
+    } else if (step.type === "dialogue") {
+      pathShell(title, pathStage("happy", "শুনে শুনে বলো! 💬", `
+        ${dots()}
+        <article class="learn-card lesson-card">
+          <span class="question-label">💬 ছোট্ট কথোপকথন</span>
+          <h3>${esc(step.title || "এভাবে কথা বলে")}</h3>
+          <div class="lesson-dialogue">${(step.lines || []).map(([who, de, bnText], li) =>
+            `<div class="lesson-line ${li % 2 ? "me" : ""}">
+              <div class="who">${esc(who)}</div>
+              <div class="de">${esc(de)}</div>
+              <div class="bn">${esc(bnText)}</div>
+            </div>`).join("")}</div>
+          ${step.note ? `<p class="lesson-body">${step.note}</p>` : ""}
+        </article>
+        ${nav()}`));
+      wireNav();
+    } else if (step.type === "words") {
+      const words = node.words;
+      if (!words.length) { i += 1; show(); return; }
+      const w = words[Math.min(wordIndex, words.length - 1)];
+      setContext(w, "library", true, "learn");
+      const marked = progress.learned.includes(w.id);
+      pathShell(title, pathStage(wordIndex === 0 ? "curious" : "idle",
+        wordIndex === 0 ? "এবার নতুন শব্দ শিখি 📖" : "", `
+        ${dots()}
+        <div class="game-progress">শব্দ ${bn(wordIndex + 1)}/${bn(words.length)}</div>
+        <article class="learn-card">
+          <span class="question-label">📖 নতুন শব্দ</span>
+          <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+          <div class="learn-meaning">${esc(w.meaning)}</div>
+          ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
+          <div class="learn-example"><span class="de">${esc(w.example)}</span><br>
+          <span class="bn">${esc(w.exampleBn)}</span></div>
+          <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="library" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
+        </article>
+        <div class="learn-actions">
+          <button class="btn btn-ghost" id="lesson-prev" type="button">← আগেরটা</button>
+          <button class="btn ${marked ? "btn-primary" : "btn-secondary"}" id="lesson-mark" type="button">
+            ${marked ? "✓ শিখেছি" : "জানি / শিখেছি"}</button>
+          <button class="btn btn-primary" id="lesson-next" type="button">
+            ${wordIndex >= words.length - 1 ? "বুঝেছি, পরেরটা →" : "পরের শব্দ →"}</button>
+        </div>`));
+      $("lesson-prev").addEventListener("click", () => {
+        if (wordIndex > 0) { wordIndex -= 1; show(); }
+        else { i = Math.max(0, i - 1); show(); }
+      });
+      $("lesson-next").addEventListener("click", () => {
+        if (wordIndex < words.length - 1) { wordIndex += 1; show(); }
+        else { i += 1; wordIndex = 0; show(); }
+      });
+      $("lesson-mark").addEventListener("click", async () => {
+        if (!progress.learned.includes(w.id)) {
+          progress.learned.push(w.id);
+          touchStreak();
+          progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
+          sfx.correct();
+          await persist(); renderHome(); renderProgress();
+        }
+        show();
+      });
+    } else if (step.type === "practice") {
+      const qs = step.questions || [];
+      let qi = 0, score = 0;
+      const showQ = () => {
+        if (qi >= qs.length) {
+          pathShell(title, pathStage(score === qs.length ? "celebrate" : "happy",
+            score === qs.length ? "সব ঠিক! 🎉" : "ভালো হচ্ছে! 💪", `
+            ${dots()}
+            <p class="game-question">Practice শেষ: ${bn(score)}/${bn(qs.length)} ঠিক ✅</p>
+            <p class="muted">ভুল হলেও সমস্যা নেই — শেখার জন্যই practice।</p>
+            ${nav("বুঝেছি, পরেরটা →", false)}`));
+          wireNav();
+          return;
+        }
+        const q = qs[qi];
+        pathShell(title, pathStage("curious", "", `
+          ${dots()}
+          <article class="learn-card lesson-card">
+            <span class="question-label">✏️ Practice ${bn(qi + 1)}/${bn(qs.length)}</span>
+            <div class="lesson-q">${q.q}</div>
+            <div class="lesson-options">${q.options.map((opt, oi) =>
+              `<button class="lesson-option" type="button" data-opt="${oi}">${esc(opt)}</button>`).join("")}</div>
+            <div class="lesson-feedback" id="lesson-feedback"></div>
+          </article>`));
+        document.querySelectorAll(".lesson-option").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const chosen = Number(btn.dataset.opt);
+            const correct = chosen === q.answer;
+            if (correct) { score += 1; sfx.correct(); } else sfx.wrong();
+            document.querySelectorAll(".lesson-option").forEach((b, oi) => {
+              b.disabled = true;
+              if (oi === q.answer) b.classList.add("correct");
+              else if (oi === chosen) b.classList.add("wrong");
+            });
+            $("lesson-feedback").innerHTML =
+              `${correct ? "✅ ঠিক!" : "❌ এটা না।"} ${q.explain || ""}
+               <div class="combined-actions"><button class="btn btn-primary btn-large" id="lesson-q-next" type="button">
+               ${qi >= qs.length - 1 ? "Practice শেষ →" : "পরের প্রশ্ন →"}</button></div>`;
+            $("lesson-q-next").addEventListener("click", () => { qi += 1; showQ(); });
+          });
+        });
+      };
+      showQ();
+    } else if (step.type === "produce") {
+      pathShell(title, pathStage("curious", "এবার তুমি বলো! 🗣️", `
+        ${dots()}
+        <article class="learn-card lesson-card">
+          <span class="question-label">🗣️ নিজে বলো</span>
+          <div class="lesson-q">${step.prompt || ""}</div>
+          <div id="lesson-answer" hidden>
+            <div class="lesson-examples"><div class="lesson-example">
+              <span class="de">${esc(step.answer || "")}</span><br>
+              <span class="bn">${esc(step.answerBn || "")}</span></div></div>
+            ${step.note ? `<p class="lesson-body">${step.note}</p>` : ""}
+          </div>
+        </article>
+        <div class="learn-actions">
+          <button class="btn btn-ghost" id="lesson-prev" type="button">← আগেরটা</button>
+          <button class="btn btn-secondary" id="lesson-reveal" type="button">উত্তর দেখো 👀</button>
+          <button class="btn btn-primary btn-large" id="lesson-next" type="button">বলেছি, পরেরটা →</button>
+        </div>`));
+      $("lesson-reveal").addEventListener("click", () => { $("lesson-answer").hidden = false; });
+      wireNav();
+    } else {
+      i += 1; show();
+    }
+  }
+  show();
 }
 
 // Learn node: teaching, not testing. One word at a time, full details,
