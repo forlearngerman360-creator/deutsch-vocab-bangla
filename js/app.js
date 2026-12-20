@@ -563,7 +563,7 @@ function reducedMotion() {
 
 
 // Mascot markup: AL's static pose image renders instantly and stays as
-// the fallback; the Gemini-generated 3D model (js/tia-model.js) draws on
+// the fallback; the GPT-generated 3D model (js/tia-model.js) draws on
 // the canvas over it once Three.js + WebGL are ready (.tia-3d class).
 // Logo/favicon/avatar are untouched: still AL's app icon (initBrandLogo).
 function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
@@ -627,7 +627,7 @@ function tiaTalk() {
   }, 5000);
 }
 
-// ---------- 3D Tia renderer (Gemini model, static-image fallback) ----------
+// ---------- 3D Tia renderer (GPT model, static-image fallback) ----------
 const TIA3D = {
   THREE: null, TiaModel: null, loading: null, failed: false,
   instances: new Map(), raf: 0, last: 0, observer: null,
@@ -676,16 +676,14 @@ async function initTiaInstance(el) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.setClearColor(0x000000, 0);
     const scene = new THREE.Scene();
+    // GPT model framing (measured headlessly): bbox y 0.04..2.88, celebrate
+    // bounce peaks at y≈3.35. Center y≈1.55 at distance 5.7 (fov 35, stage
+    // aspect 0.92) fits the whole model plus bounce/sparkles.
     const camera = new THREE.PerspectiveCamera(35, 0.92, 0.1, 50);
-    camera.position.set(0, 0.25, 4.9);
-    camera.lookAt(0, 0.12, 0);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x9fd8ae, 1.15));
-    const key = new THREE.DirectionalLight(0xffffff, 2.2);
-    key.position.set(3, 4, 5);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0x7be495, 0.9);
-    rim.position.set(-3, 2, -3);
-    scene.add(rim);
+    camera.position.set(0, 1.6, 5.7);
+    camera.lookAt(0, 1.55, 0);
+    // No scene lights: the GPT model carries its own studio lighting
+    // (ambient + key + fill + rim); adding more would blow it out.
     const model = new TIA3D.TiaModel();
     model.setMood(tiaMoodFor(el));
     scene.add(model.group);
