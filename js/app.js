@@ -692,6 +692,8 @@ async function initTiaInstance(el) {
     // (ambient + hemisphere + key + rim + fill); adding more would blow it out.
     const model = new TIA3D.TiaModel();
     model.setMood(tiaMoodFor(el));
+    await model.ready; // GLB parsed before revealing canvas over fallback
+    if (!el.isConnected) return;
     scene.add(model.group);
     const inst = { el, renderer, scene, camera, model, visible: true, w: 0, h: 0 };
     TIA3D.instances.set(el, inst);
