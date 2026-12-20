@@ -291,6 +291,16 @@ input:focus {
 .msg.error { color: var(--error); }
 .msg.ok { color: var(--accent-dark); }
 
+/* ---------- Set-password modal (after Google sign-in) ---------- */
+.pw-overlay { z-index: 70; }
+.pw-sheet { width: min(440px, 100%); }
+.pw-title { font-size: 1.3rem; margin: 0; }
+.pw-text { color: var(--muted); margin: 8px 0 4px; }
+.pw-label { margin-top: 14px; }
+.pw-input[readonly] { opacity: .75; }
+.pw-sheet .btn-wide { margin-top: 14px; }
+.pw-sheet .pw-skip { margin-top: 10px; }
+
 /* ---------- Setup / settings choices ---------- */
 .setup-card, .settings-card { max-width: 680px; margin: 12px auto 0; }
 .setup-card h2 { margin-bottom: 8px; }

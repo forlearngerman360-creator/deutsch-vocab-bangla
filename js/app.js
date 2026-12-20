@@ -1,7 +1,7 @@
 import { WORDS, LEVELS } from "./data.js";
 import { COURSE } from "./course.js";
 import {
-  FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle,
+  FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle, linkPassword,
   resetPassword, signOutUser, loadProgress, saveProgress,
 } from "./auth.js";
 
@@ -2508,7 +2508,8 @@ function friendlyError(err) {
     "auth/operation-not-allowed": "এই login পদ্ধতি এখন চালু নেই। Email দিয়ে login করো।",
     "auth/unauthorized-domain": "এই website থেকে Google login এখনো অনুমতি পায়নি। Email দিয়ে login করো।",
     "auth/account-exists-with-different-credential": "এই email দিয়ে আগেই অন্য পদ্ধতিতে account আছে। ওই পদ্ধতিতে login করো।",
-    "auth/credential-already-in-use": "এই account আগেই অন্য কারো সাথে যুক্ত আছে।",
+    "auth/credential-already-in-use": "এই email দিয়ে আগেই আলাদা account আছে। ওই account-এর password দিয়ে login করো, বা password reset করো।",
+    "auth/provider-already-linked": "তোমার account-এ password আগেই সেট করা আছে।",
     "auth/expired-action-code": "Link টার মেয়াদ শেষ হয়ে গেছে। আবার নতুন link পাঠাও।",
     "auth/invalid-action-code": "Link টা ঠিক নেই বা আগেই ব্যবহার হয়ে গেছে। আবার নতুন link পাঠাও।",
     "auth/requires-recent-login": "নিরাপত্তার জন্য আবার login করে চেষ্টা করো।",
@@ -2541,6 +2542,61 @@ function wireAuth() {
     try { authMsg(await resetPassword(email()), true); } catch (e) { authMsg(friendlyError(e)); }
   });
   $("logout-btn").addEventListener("click", () => signOutUser());
+}
+
+// After Google sign-in, offer to set a password for the same email so
+// email + password login also works (fixed username/password).
+function maybeOfferPassword(u) {
+  if (!FIREBASE_MODE || !u || !u.email) return;
+  const providers = u.providers || [];
+  if (!providers.includes("google.com") || providers.includes("password")) return;
+  const skipKey = "dvb_pw_skip_" + u.uid;
+  try { if (localStorage.getItem(skipKey)) return; } catch {}
+  if (document.querySelector(".pw-overlay")) return;
+
+  const overlay = document.createElement("div");
+  overlay.className = "ask-overlay pw-overlay";
+  overlay.innerHTML = `
+    <div class="ask-sheet pw-sheet" role="dialog" aria-modal="true" aria-label="Password সেট করো">
+      <h2 class="pw-title">তোমার email-এর জন্য একটা password সেট করো</h2>
+      <p class="pw-text">তাহলে পরে Google ছাড়াও এই email আর password দিয়ে সরাসরি login করতে পারবে।</p>
+      <label class="pw-label">Email</label>
+      <input class="pw-input" type="email" value="${esc(u.email)}" readonly autocomplete="email">
+      <label class="pw-label">নতুন password</label>
+      <input class="pw-input pw-new" type="password" autocomplete="new-password" placeholder="কমপক্ষে ৬ অক্ষর">
+      <label class="pw-label">Password টা আবার লেখো</label>
+      <input class="pw-input pw-confirm" type="password" autocomplete="new-password" placeholder="আবার একই password">
+      <p class="msg pw-msg" role="status"></p>
+      <button class="btn btn-primary btn-wide pw-save" type="button">Password সেট করো</button>
+      <button class="btn btn-ghost btn-wide pw-skip" type="button">পরে করবো</button>
+    </div>`;
+  document.body.appendChild(overlay);
+
+  const msg = overlay.querySelector(".pw-msg");
+  const saveBtn = overlay.querySelector(".pw-save");
+  const close = () => overlay.remove();
+  overlay.querySelector(".pw-skip").addEventListener("click", () => {
+    try { localStorage.setItem(skipKey, "1"); } catch {}
+    close();
+  });
+  saveBtn.addEventListener("click", async () => {
+    const pw = overlay.querySelector(".pw-new").value;
+    const confirm = overlay.querySelector(".pw-confirm").value;
+    msg.className = "msg pw-msg error";
+    if (pw.length < 6) { msg.textContent = "Password কমপক্ষে ৬ অক্ষরের হতে হবে।"; return; }
+    if (pw !== confirm) { msg.textContent = "দুইটা password মিলছে না। আবার লেখো।"; return; }
+    saveBtn.disabled = true;
+    try {
+      await linkPassword(pw);
+      msg.className = "msg pw-msg ok";
+      msg.textContent = "হয়ে গেছে! এখন থেকে এই email আর password দিয়েও login করতে পারবে।";
+      setTimeout(close, 1600);
+    } catch (e) {
+      msg.textContent = friendlyError(e);
+      saveBtn.disabled = false;
+    }
+  });
+  overlay.querySelector(".pw-new").focus();
 }
 
 // ---------- Setup UI ----------
@@ -2721,6 +2777,7 @@ initAuth(async (u) => {
     return;
   }
   $("user-email").textContent = u.email;
+  maybeOfferPassword(u);
   progress = (await loadProgress(u.uid)) || defaultProgress();
   if (!progress.setupDone) {
     show("setup-view");

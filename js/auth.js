@@ -58,7 +58,10 @@ export async function initAuth(onUser, onError) {
       if (onError) onError(err);
     }
     authMod.onAuthStateChanged(auth, (u) => {
-      onUser(u ? { uid: u.uid, email: u.email, displayName: u.displayName || "" } : null);
+      onUser(u ? {
+        uid: u.uid, email: u.email, displayName: u.displayName || "",
+        providers: (u.providerData || []).map((p) => p.providerId),
+      } : null);
     });
   } else {
     const email = localStorage.getItem(LS_SESSION);
@@ -124,6 +127,18 @@ export async function signInGoogle() {
     return;
   }
   throw new Error("Demo mode-এ Google login নেই। Firebase connect করলে চালু হবে। আপাতত email দিয়ে account খোলো।");
+}
+
+// Link an email/password credential to the currently signed-in user
+// (e.g. after Google sign-in), so they can also log in with
+// email + password from then on.
+export async function linkPassword(password) {
+  if (!FIREBASE_MODE) throw new Error("Demo mode-এ password সেট করা যায় না।");
+  const { auth, authMod } = await loadFirebase();
+  const u = auth.currentUser;
+  if (!u || !u.email) throw new Error("আগে login করো, তারপর password সেট করো।");
+  const credential = authMod.EmailAuthProvider.credential(u.email, password);
+  await authMod.linkWithCredential(u, credential);
 }
 
 export async function resetPassword(email) {
