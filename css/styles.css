@@ -2274,3 +2274,42 @@ html[data-theme="dark"] .weak-badge { color: #ffb98a; }
   box-shadow: 0 8px 0 #7d1233, 0 20px 30px -16px rgba(230,62,109,.5), inset 0 2px 3px rgba(255,255,255,.65); }
 .path-node.done { background: radial-gradient(circle at 35% 28%, #ffe27a, #f2b705 62%, #d97706); }
 .path-node.locked { background: radial-gradient(circle at 35% 28%, #cfd8d2, #9db3a6 62%, #7d9486); }
+
+/* ---------- Weekly XP Ranking (Tia League) ---------- */
+.league-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; margin: 14px 0 4px; padding: 14px 18px; text-align: left;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  border-radius: 20px; box-shadow: var(--glass-highlight), var(--shadow-sm);
+  color: var(--ink); font: inherit; font-weight: 700; cursor: pointer;
+  transition: transform .15s, border-color .15s;
+}
+.league-strip:hover { transform: translateY(-2px); border-color: var(--flag-gold); }
+.league-strip-arrow { font-size: 1.2rem; color: var(--primary-ink); }
+.league-sub { margin: 4px 0 10px; }
+.league-gap { font-weight: 800; margin: 6px 0 12px; }
+.league-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.league-row {
+  display: flex; align-items: center; gap: 12px; padding: 9px 14px;
+  background: var(--surface-soft); border: 1.5px solid transparent; border-radius: 16px;
+}
+.league-row.league-me {
+  border-color: var(--flag-gold);
+  background: linear-gradient(90deg, var(--accent-soft), var(--surface-soft));
+  box-shadow: var(--shadow-sm);
+}
+.league-rank { min-width: 34px; text-align: center; font-weight: 800; font-size: 1.05rem; }
+.league-avatar {
+  width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--accent-soft); color: var(--primary-ink);
+  font-weight: 800;
+}
+.league-me .league-avatar { background: var(--flag-gold); color: #3a2a00; }
+.league-name { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.league-me .league-name { font-weight: 800; }
+.league-xp { font-weight: 800; color: var(--primary-ink); white-space: nowrap; }
+.league-note { margin-top: 12px; }
+@media (max-width: 560px) {
+  .league-row { padding: 8px 10px; gap: 9px; }
+  .league-rank { min-width: 28px; }
+}

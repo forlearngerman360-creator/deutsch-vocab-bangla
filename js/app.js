@@ -1105,6 +1105,7 @@ function defaultProgress() {
     learned: [], learnedAt: {}, weak: {}, today: null,
     streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
     grammar: { done: [] }, stars: {}, dailyStars: {},
+    weeklyXp: { weekKey: "", xp: 0, lastTotal: 0 },
   };
 }
 
@@ -1155,6 +1156,14 @@ function sanitizeProgress(raw) {
         .filter(([d]) => /^\d{4}-\d{2}-\d{2}$/.test(d))
         .map(([d, v]) => [d, cleanStars(v)])
         .filter(([, v]) => Object.keys(v).length)) : {};
+  const wx = p.weeklyXp && typeof p.weeklyXp === "object" && !Array.isArray(p.weeklyXp)
+    ? p.weeklyXp : {};
+  p.weeklyXp = {
+    weekKey: typeof wx.weekKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(wx.weekKey) ? wx.weekKey : "",
+    xp: Number.isFinite(Number(wx.xp)) && Number(wx.xp) > 0 ? Math.floor(Number(wx.xp)) : 0,
+    lastTotal: Number.isFinite(Number(wx.lastTotal)) && Number(wx.lastTotal) > 0
+      ? Math.floor(Number(wx.lastTotal)) : 0,
+  };
   p.streak = Number.isFinite(p.streak) ? p.streak : 0;
   p.name = typeof p.name === "string" ? p.name.trim().slice(0, 40) : "";
   return p;
@@ -1232,7 +1241,10 @@ function renderGameStars() {
 }
 
 async function persist() {
-  if (user && progress) await saveProgress(user.uid, progress);
+  if (user && progress) {
+    syncWeeklyXp(); // fold any XP gains into this week's total before saving
+    await saveProgress(user.uid, progress);
+  }
 }
 
 // Single entry point for "this word is learned" (daily marking, Path,
@@ -1516,6 +1528,96 @@ function totalXp() {
     ((progress.chests || []).length * 50);
 }
 
+// ---------- Weekly XP + Tia League ----------
+// Real weekly XP per account: total XP is derived (learned/path/chests),
+// so gains are folded in by diffing against lastTotal. Week resets every
+// Monday (local time); a new week starts from a fresh baseline so old XP
+// never counts twice. Unmarking a word never subtracts weekly XP.
+// The rivals board is a clearly-labeled practice league ("Tia-র বন্ধুরা"),
+// NOT real users — a real cross-user leaderboard needs a public Firestore
+// collection + rules change, which is a later step.
+function weekKeyOf(date = new Date()) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // back to Monday
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function syncWeeklyXp() {
+  if (!progress) return 0;
+  if (!progress.weeklyXp || typeof progress.weeklyXp !== "object")
+    progress.weeklyXp = { weekKey: "", xp: 0, lastTotal: 0 };
+  const wx = progress.weeklyXp;
+  const key = weekKeyOf();
+  const total = totalXp();
+  if (wx.weekKey !== key) {
+    wx.weekKey = key;
+    wx.xp = 0;
+    wx.lastTotal = total; // baseline: only gains from now count this week
+  } else {
+    if (total > wx.lastTotal) wx.xp += total - wx.lastTotal;
+    wx.lastTotal = total;
+  }
+  return wx.xp;
+}
+// Deterministic seeded random so rivals are stable within a week and
+// reshuffle next week; their XP grows through the week at different
+// paces (some front-loaded, some late sprinters) so ranks keep moving.
+function seededRand(seedText) {
+  let h = 2166136261;
+  for (let i = 0; i < seedText.length; i++) {
+    h ^= seedText.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822519);
+    h ^= h >>> 13;
+    return (h >>> 0) / 4294967296;
+  };
+}
+const LEAGUE_RIVALS = ["Rafik", "Tanvir", "Nusrat", "Ariful", "Sharmin",
+  "Rakib", "Farhana", "Imran", "Sadia", "Mehedi"];
+function leagueBoard(now = new Date()) {
+  const weekKey = weekKeyOf(now);
+  const monday = new Date(`${weekKey}T00:00:00`);
+  const frac = Math.min(1, Math.max(0, (now - monday) / (7 * 86400000)));
+  const rivals = LEAGUE_RIVALS.map((name) => {
+    const rand = seededRand(`${weekKey}:${name}`);
+    const weeklyTarget = 160 + Math.round(rand() * 460); // 160-620 XP/week
+    const curve = 0.65 + rand() * 0.9; // <1 front-loaded, >1 late sprinter
+    const xp = Math.round(weeklyTarget * Math.pow(frac, curve));
+    return { name, xp, isUser: false };
+  });
+  const me = { name: firstName() || "তুমি", xp: syncWeeklyXp(), isUser: true };
+  const rows = [...rivals, me].sort((a, b) => b.xp - a.xp || (a.isUser ? -1 : 1));
+  rows.forEach((r, i) => { r.rank = i + 1; });
+  return { rows, me, rank: rows.indexOf(me) + 1, weekKey };
+}
+function renderLeague() {
+  const board = $("league-board");
+  const strip = $("league-strip-text");
+  if (!progress || (!board && !strip)) return;
+  const { rows, me, rank } = leagueBoard();
+  const above = rows[rank - 2];
+  const gapLine = rank === 1
+    ? "🏆 তুমি সবার উপরে! এই জায়গাটা ধরে রাখো!"
+    : `আর মাত্র ${bn(above.xp - me.xp + 1)} XP হলেই ${esc(above.name)}-কে ছাড়িয়ে যাবে! 💪`;
+  if (strip) strip.innerHTML =
+    `🏆 Tia League: এই সপ্তাহে <strong>${bn(me.xp)} XP</strong> · Rank <strong>#${bn(rank)}</strong> — ${gapLine}`;
+  if (!board) return;
+  const medals = ["🥇", "🥈", "🥉"];
+  board.innerHTML = `
+    <p class="league-gap">${gapLine}</p>
+    <ol class="league-list">
+      ${rows.map((r) => `
+      <li class="league-row${r.isUser ? " league-me" : ""}">
+        <span class="league-rank">${medals[r.rank - 1] || bn(r.rank)}</span>
+        <span class="league-avatar" aria-hidden="true">${esc(r.name.slice(0, 1).toUpperCase())}</span>
+        <span class="league-name">${r.isUser ? `তুমি (${esc(r.name)})` : esc(r.name)}</span>
+        <span class="league-xp">${bn(r.xp)} XP</span>
+      </li>`).join("")}
+    </ol>
+    <p class="muted league-note">সোমবার থেকে রবিবার — প্রতি সপ্তাহে নতুন করে শুরু। XP বাড়লেই rank উপরে উঠবে!</p>`;
+}
+
 function renderHome() {
   ensureTodaySet();
   if (!$("tab-home").classList.contains("hidden")) setContext(null, "home", true);
@@ -1549,6 +1651,7 @@ function renderHome() {
       <span class="week-circle">${x.count > 0 ? "✓" : bn(x.d.getDate())}</span>
     </span>`).join("");
   const xp = totalXp();
+  renderLeague();
   if ($("xp-total")) $("xp-total").textContent = `${bn(xp)} XP`;
   const maxCount = Math.max(1, ...last7.map((x) => x.count));
   if ($("xp-bars")) $("xp-bars").innerHTML = last7.map((x) => `
@@ -1938,6 +2041,7 @@ function renderProgress() {
     Grammar <strong>${["A1", "A2", "B1"].map((lv) => GRAMMAR_LEVELS[lv].length ? `${lv} ${bn(GRAMMAR_LEVELS[lv].filter((t) => progress.grammar && progress.grammar.done.includes(t.id)).length)}/${bn(GRAMMAR_LEVELS[lv].length)}` : `${lv} শীঘ্রই`).join(" · ")}</strong> ·
     Streak <strong>${bn(progress.streak)} দিন</strong> 🔥</p>
     <div class="progress-track progress-track-wide"><div class="progress-fill" style="width:${pct}%"></div></div>`;
+  renderLeague();
   renderMyWords();
   const weakIds = Object.keys(progress.weak);
   $("weak-list").innerHTML = weakIds.length
@@ -4058,6 +4162,8 @@ function wireApp() {
   if (goalEdit) goalEdit.addEventListener("click", () => switchTab("settings"));
   const quickAll = $("quick-see-all");
   if (quickAll) quickAll.addEventListener("click", () => switchTab("practice"));
+  const leagueStrip = $("league-strip");
+  if (leagueStrip) leagueStrip.addEventListener("click", () => switchTab("progress"));
   document.querySelectorAll(".practice-card").forEach((card) => {
     card.addEventListener("click", () => startGame(card.dataset.game));
   });
