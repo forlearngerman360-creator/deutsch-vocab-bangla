@@ -415,11 +415,34 @@
       <div class="card progress-card">
         <div id="progress-summary"></div>
       </div>
+      <div class="card progress-card my-words-card">
+        <div class="my-words-head">
+          <div>
+            <h3>📖 আমার শব্দ <span id="my-words-count" class="my-words-count"></span></h3>
+            <p class="muted">যা যা শিখেছো সব এখানে তোমার নামে জমা আছে। এগুলো দিয়েই আবার practice করো — ভুল হলে weak list-এ যাবে।</p>
+          </div>
+        </div>
+        <div class="my-words-actions" role="group" aria-label="আমার শব্দ দিয়ে practice">
+          <button class="btn btn-secondary" type="button" data-my-practice="flashcard">🃏 Flashcard</button>
+          <button class="btn btn-secondary" type="button" data-my-practice="article">der/die/das</button>
+          <button class="btn btn-secondary" type="button" data-my-practice="meaning">অর্থ game</button>
+          <button class="btn btn-secondary" type="button" data-my-practice="sentence">✍️ Sentence বানাও</button>
+        </div>
+        <div id="my-words-game"></div>
+        <div class="vocab-search my-words-search" role="search">
+          <span class="vocab-search-icon" aria-hidden="true">🔍</span>
+          <input id="my-words-search" type="search" autocomplete="off" spellcheck="false"
+            placeholder="আমার শব্দের মধ্যে খুঁজো — German বা বাংলা"
+            aria-label="আমার শব্দ search">
+          <button id="my-words-search-clear" class="vocab-search-clear hidden" type="button" aria-label="Search মুছে ফেলো">✕</button>
+        </div>
+        <div id="my-words-list"></div>
+      </div>
       <div class="card progress-card">
-        <h3>শেখা শব্দ</h3>
-        <div id="learned-list" class="chip-list"></div>
         <h3>Weak শব্দ <span class="muted">(আরও practice দরকার)</span></h3>
         <div id="weak-list" class="chip-list"></div>
+        <button class="btn btn-secondary weak-practice-btn" id="weak-practice-btn" type="button">↻ Weak শব্দ practice করো</button>
+        <p class="muted weak-note">Weak practice-এ ঠিক উত্তর দিলে শব্দটা আস্তে আস্তে weak list থেকে বের হয়ে যাবে।</p>
       </div>
     </div>
 

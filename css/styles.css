@@ -2160,3 +2160,42 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
 /* PWA install */
 .install-btn { margin-top: 10px; }
 .install-pill { font: inherit; cursor: pointer; }
+
+/* ---------- আমার শব্দ (My Words) ---------- */
+.my-words-head h3 { margin-bottom: 6px; }
+.my-words-count { color: var(--accent-dark); font-size: .95rem; }
+.my-words-actions {
+  display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 6px;
+}
+.my-words-actions .btn { flex: 1 1 140px; }
+.my-words-actions .btn:disabled { opacity: .45; cursor: not-allowed; }
+.my-words-search { margin: 16px 0 8px; }
+.my-words-level { margin: 26px 0 4px; }
+.my-words-topic { margin: 18px 0 10px; font-size: 1.02rem; }
+.my-words-topic .muted { font-weight: 600; font-size: .9rem; }
+.my-words-note { margin-top: 10px; }
+.my-words-empty { margin-top: 14px; }
+.weak-badge {
+  display: inline-block; vertical-align: middle; margin-left: 6px;
+  padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 800;
+  color: #9a4a1f; background: var(--weak-bg); border: 1px solid var(--weak-line);
+}
+html[data-theme="dark"] .weak-badge { color: #ffb98a; }
+.learned-date { font-weight: 700; }
+.weak-practice-btn { margin-top: 16px; }
+.weak-practice-btn:disabled { opacity: .45; cursor: not-allowed; }
+.weak-note { margin-top: 8px; font-size: .92rem; }
+.sentence-card { position: relative; }
+.sentence-label { display: block; margin: 16px 0 8px; font-weight: 800; }
+.sentence-input {
+  width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 16px;
+  border: 2px solid var(--line-strong); background: var(--surface-soft);
+  color: var(--ink); font: inherit; font-size: 1.05rem; resize: vertical;
+}
+.sentence-input:focus { outline: 3px solid var(--primary-soft); border-color: var(--accent); }
+.sentence-feedback { line-height: 1.55; }
+.sentence-feedback .de { font-weight: 800; }
+#my-words-game:not(:empty) { margin: 14px 0 4px; }
+@media (max-width: 640px) {
+  .my-words-actions .btn { flex: 1 1 44%; padding-inline: 8px; }
+}

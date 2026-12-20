@@ -1038,7 +1038,7 @@ let setupChoice = { level: "A1", dailyTarget: 10 };
 function defaultProgress() {
   return {
     setupDone: false, level: "A1", dailyTarget: 10, name: "",
-    learned: [], weak: {}, today: null,
+    learned: [], learnedAt: {}, weak: {}, today: null,
     streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
     grammar: { done: [] },
   };
@@ -1055,7 +1055,15 @@ function sanitizeProgress(raw) {
   p.learned = Array.isArray(p.learned)
     ? [...new Set(p.learned.filter((id) => validIds.has(id)))] : [];
   p.weak = p.weak && typeof p.weak === "object" && !Array.isArray(p.weak)
-    ? Object.fromEntries(Object.entries(p.weak).filter(([id]) => validIds.has(id))) : {};
+    ? Object.fromEntries(Object.entries(p.weak)
+        .filter(([id, n]) => validIds.has(id) && Number.isFinite(Number(n)) && Number(n) > 0)
+        .map(([id, n]) => [id, Math.floor(Number(n))])) : {};
+  // learnedAt: wordId -> "YYYY-MM-DD" (added 2026-12-21; older learned
+  // words simply have no date and show without one).
+  p.learnedAt = p.learnedAt && typeof p.learnedAt === "object" && !Array.isArray(p.learnedAt)
+    ? Object.fromEntries(Object.entries(p.learnedAt)
+        .filter(([id, d]) => validIds.has(id) && p.learned.includes(id) &&
+          typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))) : {};
   if (p.today && typeof p.today === "object" && Array.isArray(p.today.ids)) {
     const ids = [...new Set(p.today.ids.filter((id) => validIds.has(id)))];
     p.today = ids.length ? { date: p.today.date, ids } : null;
@@ -1079,6 +1087,20 @@ function sanitizeProgress(raw) {
 
 async function persist() {
   if (user && progress) await saveProgress(user.uid, progress);
+}
+
+// Single entry point for "this word is learned" (daily marking, Path,
+// correct practice answers) so আমার শব্দ + learned date stay truthful.
+function markLearned(id) {
+  if (!progress.learnedAt || typeof progress.learnedAt !== "object") progress.learnedAt = {};
+  const isNew = !progress.learned.includes(id);
+  if (isNew) progress.learned.push(id);
+  if (!progress.learnedAt[id]) progress.learnedAt[id] = todayStr();
+  return isNew;
+}
+function unmarkLearned(id) {
+  progress.learned = progress.learned.filter((x) => x !== id);
+  if (progress.learnedAt) delete progress.learnedAt[id];
 }
 
 // ---------- Display name + time-of-day greeting ----------
@@ -1401,9 +1423,9 @@ function renderHome() {
       let justLearned = false;
       let streakAdvanced = false;
       if (progress.learned.includes(id)) {
-        progress.learned = progress.learned.filter((x) => x !== id);
+        unmarkLearned(id);
       } else {
-        progress.learned.push(id);
+        markLearned(id);
         streakAdvanced = touchStreak();
         progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
         justLearned = true;
@@ -1427,6 +1449,252 @@ function renderHome() {
   });
 }
 
+
+// ---------- আমার শব্দ (My Words): profile list of learned words ----------
+// Everything in progress.learned (daily marking, Path, correct practice)
+// shows here, grouped by level/topic, searchable, and practicable on its
+// own. Mistakes go to the weak list via recordAnswer; correct weak
+// answers bring the weak count down until the word leaves the list.
+let myWordsQuery = "";
+
+function myWords() {
+  return progress.learned.map(wordById).filter(Boolean);
+}
+
+function renderMyWords() {
+  const list = $("my-words-list");
+  if (!list || !progress) return;
+  const words = myWords();
+  const countEl = $("my-words-count");
+  if (countEl) countEl.textContent = words.length ? `· মোট ${bn(words.length)}টা` : "";
+  const nounCount = words.filter((w) => w.type === "noun").length;
+  document.querySelectorAll("[data-my-practice]").forEach((b) => {
+    b.disabled = !words.length ||
+      (b.dataset.myPractice === "article" && !nounCount);
+    b.title = !words.length ? "আগে কিছু শব্দ শেখো"
+      : b.dataset.myPractice === "article" && !nounCount
+        ? "আমার শব্দে এখনো কোনো noun নেই" : "";
+  });
+  const weakBtn = $("weak-practice-btn");
+  if (weakBtn) weakBtn.disabled = !Object.keys(progress.weak).length;
+
+  if (!words.length) {
+    list.innerHTML = `<div class="search-empty my-words-empty">
+      <div class="search-empty-icon" aria-hidden="true">🦜</div>
+      <h3>এখনো কোনো শব্দ শেখা হয়নি</h3>
+      <p class="muted">আজকের শব্দ পড়ে “শিখেছি” চাপ দাও, বা Learning Path থেকে শেখো —
+      শেখা প্রতিটা শব্দ এখানে তোমার নামে জমা হবে, তারপর এগুলো দিয়েই flashcard আর practice করতে পারবে।</p>
+    </div>`;
+    return;
+  }
+  const q = normalizeSearch(myWordsQuery);
+  const qExpanded = expandedSearch(myWordsQuery);
+  const filtered = !q ? words : words.filter((w) => {
+    const fields = [w.word, `${w.article || ""} ${w.word}`, w.meaning, w.example,
+      w.exampleBn, w.topic, w.level, w.plural || "", wordType(w)];
+    return fields.map(normalizeSearch).join(" | ").includes(q) ||
+      fields.map(expandedSearch).join(" | ").includes(qExpanded);
+  });
+  if (!filtered.length) {
+    list.innerHTML = `<div class="search-empty">
+      <div class="search-empty-icon" aria-hidden="true">🔍</div>
+      <h3>আমার শব্দে পাওয়া যায়নি</h3>
+      <p class="muted">“${esc(myWordsQuery.trim())}” তোমার শেখা ${bn(words.length)}টা শব্দের মধ্যে নেই। বানান বদলে দেখো।</p>
+    </div>`;
+    return;
+  }
+  const shown = filtered.slice(0, 300);
+  const byDate = (a, b) =>
+    String((progress.learnedAt || {})[b.id] || "").localeCompare(
+      String((progress.learnedAt || {})[a.id] || "")) ||
+    a.word.localeCompare(b.word, "de");
+  let html = filtered.length > shown.length
+    ? `<p class="muted my-words-note">${bn(filtered.length)}টার মধ্যে প্রথম ${bn(shown.length)}টা দেখাচ্ছি — search দিয়ে নির্দিষ্ট শব্দ খুঁজো।</p>` : "";
+  for (const level of ["A1", "A2", "B1"]) {
+    const inLevel = shown.filter((w) => w.level === level);
+    if (!inLevel.length) continue;
+    html += `<h3 class="library-topic my-words-level">${level} <span class="muted">(${bn(inLevel.length)}টা)</span></h3>`;
+    for (const topic of [...new Set(inLevel.map((w) => w.topic))]) {
+      const inTopic = inLevel.filter((w) => w.topic === topic).sort(byDate);
+      html += `<h4 class="my-words-topic">${esc(topic)} <span class="muted">(${bn(inTopic.length)}টা)</span></h4>
+        <div class="word-list">${inTopic.map((w) => libraryWordCard(w, { myWords: true })).join("")}</div>`;
+    }
+  }
+  list.innerHTML = html;
+}
+
+function myWordsShell(title, body) {
+  gameShell(title, body, "my-words-game");
+}
+function closeMyWordsGame() {
+  $("my-words-game").innerHTML = "";
+  setContext(null, "mywords", true);
+  renderMyWords();
+}
+function startMyWordsPractice(kind) {
+  const words = myWords();
+  if (!words.length) { renderMyWords(); return; }
+  const area = $("my-words-game");
+  const titles = {
+    flashcard: "আমার শব্দ · Flashcard",
+    article: "আমার শব্দ · Article + অর্থ",
+    meaning: "আমার শব্দ · অর্থ game",
+  };
+  if (kind === "sentence") { startSentenceMaking(words); return; }
+  if (kind === "flashcard") {
+    startFlashcards({ pool: words, containerId: "my-words-game",
+      mascotId: "my-words-mascot", title: titles.flashcard,
+      onReturn: closeMyWordsGame, returnLabel: "← আমার শব্দে ফিরো" });
+  } else {
+    startQuiz(kind, { pool: words, containerId: "my-words-game",
+      mascotId: "my-words-mascot", title: titles[kind],
+      onReturn: closeMyWordsGame, returnLabel: "← আমার শব্দে ফিরো" });
+  }
+  area.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+}
+
+// Sentence making: user writes a German sentence with a learned word,
+// Tia AI checks it (structured correct/feedback). If AI is unavailable,
+// self-check fallback: reveal the example and mark পারলাম / পারলাম না.
+// Either way the result goes through recordAnswer -> weak list wiring.
+function startSentenceMaking(words) {
+  const cards = shuffle(words).slice(0, 10);
+  let i = 0, score = 0;
+  const area = $("my-words-game");
+  const stage = (mood, bubble, main) => gameStage(mood, bubble, main, "my-words-mascot");
+
+  function finish() {
+    setContext(null, "sentence", true);
+    myWordsShell("আমার শব্দ · Sentence বানাও", stage(
+      score === cards.length ? "celebrate" : "happy",
+      score === cards.length ? "হুররে! 🎉" : "ভালো হচ্ছে! 💪", `
+      <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
+      <p class="game-question">Sentence practice শেষ: ${bn(score)}/${bn(cards.length)} ঠিক ✍️</p>
+      <p class="muted">${score === cards.length
+        ? "সব sentence ঠিক! অসাধারণ 🎉"
+        : "যেগুলো পারোনি সেগুলো weak list-এ গেছে — weak practice-এ ঠিক করলেই বের হয়ে যাবে।"}</p>
+      <div class="combined-actions">
+        <button class="btn btn-ghost btn-large" id="sentence-return" type="button">← আমার শব্দে ফিরো</button>
+        <button class="btn btn-primary btn-large" id="sentence-again" type="button">আবার খেলো</button>
+      </div>`));
+    if (score === cards.length) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
+    area.querySelector("#sentence-return").addEventListener("click", closeMyWordsGame);
+    area.querySelector("#sentence-again").addEventListener("click",
+      () => startSentenceMaking(myWords()));
+  }
+
+  function show() {
+    if (i >= cards.length) { finish(); return; }
+    const w = cards[i];
+    setContext(w, "sentence", true, "sentence");
+    let settled = false;
+    myWordsShell("আমার শব্দ · Sentence বানাও", stage("curious",
+      i === 0 ? "শব্দটা দিয়ে নিজে sentence বানাও! ✍️" : "", `
+      <div class="game-progress">Sentence ${bn(i + 1)}/${bn(cards.length)} · Score ${bn(score)}</div>
+      <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / cards.length) * 100)}" style="width:${Math.round((i / cards.length) * 100)}%"></div></div>
+      <article class="learn-card sentence-card">
+        ${askTiaPill(w, "mywords")}
+        <span class="question-label">✍️ এই শব্দ দিয়ে sentence বানাও</span>
+        <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+        <div class="learn-meaning">${esc(w.meaning)}</div>
+        ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
+      </article>
+      <label class="sentence-label" for="sentence-input">তোমার German sentence:</label>
+      <textarea id="sentence-input" class="sentence-input" rows="2" maxlength="300"
+        placeholder="যেমন: ${esc(w.example)}"></textarea>
+      <div class="game-feedback sentence-feedback" id="sentence-feedback" role="status"></div>
+      <div class="combined-actions">
+        <button class="btn btn-ghost btn-large" id="sentence-reveal" type="button">Example দেখো 👀</button>
+        <button class="btn btn-primary btn-large" id="sentence-check" type="button">Tia check করুক ✓</button>
+        <button class="btn btn-primary btn-large hidden" id="sentence-next" type="button">পরের শব্দ →</button>
+      </div>
+      <div class="answer-row hidden" id="sentence-self">
+        <button class="answer-btn correct" id="sentence-know" type="button">পারলাম ✓</button>
+        <button class="answer-btn wrong" id="sentence-dont" type="button">পারলাম না ✗</button>
+      </div>`));
+    const input = area.querySelector("#sentence-input");
+    const feedback = area.querySelector("#sentence-feedback");
+    input.focus();
+
+    async function settle(correct, html) {
+      if (settled) return;
+      settled = true;
+      if (correct) score += 1;
+      feedback.innerHTML = html;
+      if (correct) { sfx.correct(); setMascot("my-words-mascot", "happy", pick(MASCOT_PRAISE)); }
+      else { sfx.wrong(); setMascot("my-words-mascot", "sad", pick(MASCOT_COMFORT)); }
+      await recordAnswer(w, correct);
+      area.querySelector("#sentence-check").classList.add("hidden");
+      area.querySelector("#sentence-reveal").classList.add("hidden");
+      area.querySelector("#sentence-self").classList.add("hidden");
+      const next = area.querySelector("#sentence-next");
+      next.classList.remove("hidden");
+      next.focus();
+    }
+    function selfCheck(note) {
+      if (settled) return;
+      feedback.innerHTML = `${esc(note)}<br><span class="de">${esc(w.example)}</span><br>
+        <span class="bn">${esc(w.exampleBn)}</span><br>নিজের sentence-এর সাথে মিলিয়ে বলো, পারলে কিনা:`;
+      area.querySelector("#sentence-self").classList.remove("hidden");
+    }
+
+    area.querySelector("#sentence-reveal").addEventListener("click", () =>
+      selfCheck("Example টা দেখো:"));
+    area.querySelector("#sentence-know").addEventListener("click", () =>
+      settle(true, "✓ বাহ, নিজেই পেরেছো! +১০ XP"));
+    area.querySelector("#sentence-dont").addEventListener("click", () =>
+      settle(false, `✗ কোনো ব্যাপার না — শব্দটা weak list-এ রাখলাম, পরে আবার practice হবে।<br><span class="de">${esc(w.example)}</span>`));
+    area.querySelector("#sentence-next").addEventListener("click", () => { i += 1; show(); });
+    area.querySelector("#sentence-check").addEventListener("click", async () => {
+      if (settled) return;
+      const text = input.value.trim();
+      if (!text) { feedback.textContent = "আগে sentence টা লেখো তো! ✍️"; input.focus(); return; }
+      if (aiCountToday() >= AI_DAILY_LIMIT) {
+        selfCheck(`আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা) — নিজে check করো:`);
+        return;
+      }
+      const btn = area.querySelector("#sentence-check");
+      btn.disabled = true;
+      btn.textContent = "Tia check করছে… 🦜";
+      setMascot("my-words-mascot", "curious", "দেখছি… 🤔");
+      try {
+        const res = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "sentence", message: text,
+            context: { wordId: w.id, word: w.word, article: w.article || "",
+              plural: w.plural || "", meaning: w.meaning, topic: w.topic,
+              type: w.type, level: w.level, source: "sentence", answered: true } }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.sentence) {
+          bumpAiCount();
+          const r = data.sentence;
+          await settle(Boolean(r.correct),
+            `${r.correct ? "✓ ঠিক হয়েছে! +১০ XP" : "✗ একটু ভুল আছে — শব্দটা weak list-এ রাখলাম।"}` +
+            (r.feedback ? `<br>${esc(r.feedback)}` : "") +
+            (r.corrected && r.corrected !== text
+              ? `<br><span class="de">${esc(r.corrected)}</span>` : ""));
+          return;
+        }
+        btn.disabled = false;
+        btn.textContent = "Tia check করুক ✓";
+        selfCheck(data.error === "ai_not_configured"
+          ? "AI এখনো চালু হয়নি — নিজে check করো:"
+          : data.error === "quota" || data.error === "rate_limited"
+            ? "আজ অনেক AI check হয়ে গেছে — নিজে check করো:"
+            : "AI check-এ সমস্যা হলো — নিজে check করো:");
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = "Tia check করুক ✓";
+        selfCheck("Internet-এ সমস্যা হচ্ছে — নিজে check করো:");
+      }
+    });
+  }
+  show();
+  area.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+}
+
 function renderProgress() {
   const total = WORDS.filter((w) => w.level === progress.level).length;
   const pct = total ? Math.round((progress.learned.length / total) * 100) : 0;
@@ -1436,9 +1704,7 @@ function renderProgress() {
     Grammar <strong>${["A1", "A2", "B1"].map((lv) => GRAMMAR_LEVELS[lv].length ? `${lv} ${bn(GRAMMAR_LEVELS[lv].filter((t) => progress.grammar && progress.grammar.done.includes(t.id)).length)}/${bn(GRAMMAR_LEVELS[lv].length)}` : `${lv} শীঘ্রই`).join(" · ")}</strong> ·
     Streak <strong>${bn(progress.streak)} দিন</strong> 🔥</p>
     <div class="progress-track progress-track-wide"><div class="progress-fill" style="width:${pct}%"></div></div>`;
-  $("learned-list").innerHTML = progress.learned.length
-    ? progress.learned.map((id) => { const w = wordById(id); return w ? `<span class="chip">${articleChip(w)}${esc(w.word)}${typePill(w)}</span>` : ""; }).join("")
-    : `<span class="muted">এখনো কোনো শব্দ শেখা হয়নি।</span>`;
+  renderMyWords();
   const weakIds = Object.keys(progress.weak);
   $("weak-list").innerHTML = weakIds.length
     ? weakIds.map((id) => { const w = wordById(id); return w ? `<span class="chip weak">${articleChip(w)}${esc(w.word)}${typePill(w)} (${bn(progress.weak[id])} বার ভুল)</span>` : ""; }).join("")
@@ -1760,14 +2026,19 @@ function searchWords(query) {
 function verbformenLink(word) {
   return `<a class="verbformen-link" href="https://www.verbformen.de/?w=${encodeURIComponent(word)}" target="_blank" rel="noopener noreferrer">verbformen.de-তে দেখো ↗</a>`;
 }
-function libraryWordCard(w) {
+function libraryWordCard(w, opts = {}) {
+  const weakCount = progress && progress.weak ? progress.weak[w.id] : 0;
+  const learnedDate = opts.myWords && progress && progress.learnedAt
+    ? progress.learnedAt[w.id] : "";
   return `
     <article class="word-card">
-      ${askTiaPill(w, "library")}
+      ${askTiaPill(w, opts.myWords ? "mywords" : "library")}
       <div class="word-main">
-        <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+        <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}${
+          opts.myWords && weakCount ? ` <span class="weak-badge">↻ weak · ${bn(weakCount)} বার ভুল</span>` : ""}</div>
         <div class="word-meta">${esc(w.level)} · ${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}${
-          progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}</div>
+          progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}${
+          learnedDate ? ` · <span class="learned-date">শিখেছো ${bn(learnedDate)}</span>` : ""}</div>
         <div class="word-meaning">${esc(w.meaning)}</div>
         <div class="word-example">
           <span class="de">${esc(w.example)}</span><br>
@@ -2382,7 +2653,7 @@ function startLesson(unit, node) {
       });
       $("lesson-mark").addEventListener("click", async () => {
         if (!progress.learned.includes(w.id)) {
-          progress.learned.push(w.id);
+          markLearned(w.id);
           touchStreak();
           progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
           sfx.correct();
@@ -2521,9 +2792,9 @@ function startLearnNode(unit, node) {
     $("learn-next").addEventListener("click", () => { i += 1; showWord(); });
     $("learn-mark").addEventListener("click", async () => {
       if (progress.learned.includes(w.id)) {
-        progress.learned = progress.learned.filter((x) => x !== w.id);
+        unmarkLearned(w.id);
       } else {
-        progress.learned.push(w.id);
+        markLearned(w.id);
         touchStreak();
         progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
         sfx.correct();
@@ -2547,6 +2818,9 @@ function practicePool() {
 
 async function recordAnswer(word, correct) {
   if (correct) {
+    // A correct practice answer means the word is learned: it joins
+    // আমার শব্দ (with date) and any weak count goes down by one.
+    markLearned(word.id);
     if (progress.weak[word.id]) {
       progress.weak[word.id] -= 1;
       if (progress.weak[word.id] <= 0) delete progress.weak[word.id];
@@ -2655,7 +2929,7 @@ function startQuiz(kind, opts = {}) {
   const titles = {
     article: opts.title || "Article card — article আর অর্থ বেছে নাও",
     meaning: opts.title || "অর্থ game",
-    weak: "Weak শব্দ revision",
+    weak: opts.title || "Weak শব্দ revision",
     checkpoint: opts.title || "Checkpoint",
   };
 
@@ -2692,7 +2966,7 @@ function startQuiz(kind, opts = {}) {
       ${wrong.length ? `<h3 class="result-head bad">✗ যেগুলো ভুল হয়েছে (${bn(wrong.length)}টা)</h3><ul class="result-list">${wrong.map(row).join("")}</ul>` : ""}
       ${right.length ? `<h3 class="result-head ok">✓ যেগুলো ঠিক হয়েছে (${bn(right.length)}টা)</h3><ul class="result-list">${right.map(row).join("")}</ul>` : ""}
       <div class="combined-actions">
-        ${opts.onReturn ? `<button class="btn btn-ghost btn-large" id="game-return" type="button">← Path-এ ফিরো</button>` : ""}
+        ${opts.onReturn ? `<button class="btn btn-ghost btn-large" id="game-return" type="button">${esc(opts.returnLabel || "← Path-এ ফিরো")}</button>` : ""}
         <button class="btn ${completionAction ? "btn-secondary" : "btn-primary"} btn-large" id="game-again" type="button">${opts.onComplete ? "আবার চেষ্টা করো" : "আবার খেলো"}</button>
         ${completionAction ? `<button class="btn btn-primary btn-large" id="game-next-step" type="button">${esc(completionAction.label)}</button>` : ""}
       </div>`));
@@ -2883,10 +3157,18 @@ function startQuiz(kind, opts = {}) {
 }
 
 
-function startFlashcards() {
-  const pool = practicePool();
+function startFlashcards(opts = {}) {
+  const containerId = opts.containerId || "game-area";
+  const container = $(containerId);
+  const mascotId = opts.mascotId || "game-mascot";
+  const title = opts.title || "Flashcard";
+  const shell = (t, body) => gameShell(t, body, containerId);
+  const stage = (mood, bubble, main) => gameStage(mood, bubble, main, mascotId);
+  const pool = opts.pool ? [...opts.pool] : practicePool();
   if (pool.length === 0) {
-    gameShell("Flashcard", `<p class="muted">আগে আজকের শব্দগুলো পড়ো, তারপর flashcard খেলো।</p>`);
+    shell(title, `<p class="muted">${opts.pool
+      ? "আমার শব্দে এখনো কিছু নেই। আগে কিছু শব্দ শেখো!"
+      : "আগে আজকের শব্দগুলো পড়ো, তারপর flashcard খেলো।"}</p>`);
     return;
   }
   lastGameProgress = 0;
@@ -2896,17 +3178,24 @@ function startFlashcards() {
   function next() {
     if (i >= cards.length) {
       setContext(null, "flashcard", true);
-      gameShell("Flashcard", gameStage("celebrate", "হুররে! 🎉", `
+      shell(title, stage("celebrate", "হুররে! 🎉", `
         <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
         <p class="game-question">শেষ! 🎉</p>
-        <button class="btn btn-primary" id="game-again">আবার শুরু করো</button>`));
+        <p class="muted">“জানি না” বলা শব্দগুলো weak list-এ গেছে, পরে আবার revision হবে।</p>
+        <div class="combined-actions">
+          ${opts.onReturn ? `<button class="btn btn-ghost btn-large" id="flash-return" type="button">${esc(opts.returnLabel || "← ফিরো")}</button>` : ""}
+          <button class="btn btn-primary btn-large" id="game-again" type="button">আবার শুরু করো</button>
+        </div>`));
       sfx.fanfare(); setTimeout(() => sfx.hurray(), 650);
-      $("game-again").addEventListener("click", startFlashcards);
+      container.querySelector("#game-again").addEventListener("click",
+        () => startFlashcards(opts));
+      if (opts.onReturn) container.querySelector("#flash-return")
+        .addEventListener("click", opts.onReturn);
       return;
     }
     const w = cards[i];
     setContext(w, "flashcard", false, "flashcard");
-    gameShell("Flashcard", gameStage("idle",
+    shell(title, stage("idle",
       i === 0 ? "কার্ডটা উল্টে দেখো!" : "", `
       <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(cards.length)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / cards.length) * 100)}" style="width:${Math.round((i / cards.length) * 100)}%"></div></div>
@@ -2935,29 +3224,29 @@ function startFlashcards() {
       </div>`));
     const flip = () => {
       sfx.flip();
-      const card = $("flashcard");
+      const card = container.querySelector("#flashcard");
       card.classList.toggle("flipped");
-      $("flash-actions").classList.remove("hidden");
+      container.querySelector("#flash-actions").classList.remove("hidden");
       if (card.classList.contains("flipped")) {
         setContext(w, "flashcard", true, "flashcard");
-        setMascot("game-mascot", "curious", "বাহ! অর্থটা দেখো 👀");
+        setMascot(mascotId, "curious", "বাহ! অর্থটা দেখো 👀");
       } else {
         setContext(w, "flashcard", false, "flashcard");
-        setMascot("game-mascot", "idle", "");
+        setMascot(mascotId, "idle", "");
       }
     };
-    $("flashcard").addEventListener("click", flip);
-    $("flashcard").addEventListener("keydown", (e) => {
+    container.querySelector("#flashcard").addEventListener("click", flip);
+    container.querySelector("#flashcard").addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); }
     });
-    $("flash-know").addEventListener("click", async () => {
+    container.querySelector("#flash-know").addEventListener("click", async () => {
       setContext(w, "flashcard", true, "flashcard");
-      sfx.correct(); setMascot("game-mascot", "happy", pick(MASCOT_PRAISE));
+      sfx.correct(); setMascot(mascotId, "happy", pick(MASCOT_PRAISE));
       await recordAnswer(w, true); i += 1; setTimeout(next, 650);
     });
-    $("flash-dont").addEventListener("click", async () => {
+    container.querySelector("#flash-dont").addEventListener("click", async () => {
       setContext(w, "flashcard", true, "flashcard");
-      sfx.wrong(); setMascot("game-mascot", "sad", pick(MASCOT_COMFORT));
+      sfx.wrong(); setMascot(mascotId, "sad", pick(MASCOT_COMFORT));
       await recordAnswer(w, false); i += 1; setTimeout(next, 900);
     });
   }
@@ -3214,6 +3503,35 @@ function wireApp() {
   });
   const gameBack = $("game-back");
   if (gameBack) gameBack.addEventListener("click", exitGame);
+  document.querySelectorAll("[data-my-practice]").forEach((b) =>
+    b.addEventListener("click", () => startMyWordsPractice(b.dataset.myPractice)));
+  const weakPracticeBtn = $("weak-practice-btn");
+  if (weakPracticeBtn) weakPracticeBtn.addEventListener("click", () => {
+    switchTab("practice");
+    startGame("weak");
+  });
+  const mySearch = $("my-words-search");
+  const mySearchClear = $("my-words-search-clear");
+  if (mySearch) {
+    mySearch.addEventListener("input", () => {
+      myWordsQuery = mySearch.value;
+      if (mySearchClear) mySearchClear.classList.toggle("hidden", !myWordsQuery);
+      renderMyWords();
+    });
+    mySearch.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && myWordsQuery) {
+        mySearch.value = ""; myWordsQuery = "";
+        if (mySearchClear) mySearchClear.classList.add("hidden");
+        renderMyWords();
+      }
+    });
+  }
+  if (mySearchClear) mySearchClear.addEventListener("click", () => {
+    if (mySearch) { mySearch.value = ""; mySearch.focus(); }
+    myWordsQuery = "";
+    mySearchClear.classList.add("hidden");
+    renderMyWords();
+  });
   document.querySelectorAll("#settings-targets .option").forEach((b) => {
     b.addEventListener("click", async () => {
       progress.dailyTarget = Number(b.dataset.target);

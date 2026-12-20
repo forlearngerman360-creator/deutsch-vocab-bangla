@@ -7,8 +7,8 @@
 // Without the key this returns { error: "ai_not_configured" } and the site
 // keeps working normally; the Ask-Tia panel shows a friendly Bengali note.
 
-const ACTIONS = ["chat", "example", "explain", "check", "dictionary"];
-const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice"];
+const ACTIONS = ["chat", "example", "explain", "check", "dictionary", "sentence"];
+const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice", "mywords", "sentence"];
 const LEVELS = ["A1", "A2", "B1"];
 
 // Best-effort per-IP rate limiting. Serverless instances are ephemeral, so
@@ -64,7 +64,7 @@ function validate(body) {
   if (!body || typeof body !== "object") return null;
   const action = ACTIONS.includes(body.action) ? body.action : "chat";
   const message = cleanStr(body.message, 500);
-  if ((action === "chat" || action === "check" || action === "dictionary") && !message) return null;
+  if ((action === "chat" || action === "check" || action === "dictionary" || action === "sentence") && !message) return null;
   return {
     action,
     message,
@@ -101,6 +101,18 @@ function buildPrompt({ action, message, context }) {
       "শুধু hint দাও: শব্দটা কোন topic-এর, মনে রাখার কৌশল, বা কাছাকাছি পরিচিত শব্দের সাথে তুলনা — উত্তর ফাঁস না করে। " +
       "শিক্ষার্থী সরাসরি উত্তর চাইলেও হেসে বলো, আগে নিজে চেষ্টা করো, আমি hint দিচ্ছি।"
     );
+  }
+
+  if (action === "sentence") {
+    return [
+      "তুমি Tia, বাঙালি শিক্ষার্থীদের জার্মান শেখার বন্ধু। শিক্ষার্থী একটা নির্দিষ্ট জার্মান শব্দ দিয়ে নিজে sentence বানিয়েছে।",
+      context.word ? `শব্দটা: "${context.word}"` + (context.article ? ` (article: ${context.article})` : "") +
+        (context.meaning ? `, বাংলা অর্থ: ${context.meaning}` : "") + "।" : "",
+      "শুধু একটা JSON object উত্তর দাও, আর কিছু না। Format:",
+      '{"correct":true,"feedback":"সহজ বাংলায় ১-৩ লাইন: ঠিক হলে প্রশংসা, ভুল হলে কোথায় ভুল বুঝিয়ে দাও","corrected":"ঠিক জার্মান sentence (ঠিক থাকলে শিক্ষার্থীরটাই)"}',
+      "correct true হবে শুধু যদি sentence-এ শব্দটা ঠিকভাবে ব্যবহার হয়েছে আর grammar মোটামুটি ঠিক থাকে (ছোটখাটো বানান ভুলে false করো না)। শব্দটা না থাকলে বা ভুল অর্থে ব্যবহার হলে false।",
+      `শিক্ষার্থীর level ${level}; feedback সহজ বাংলায়, উৎসাহমূলক।`,
+    ].filter(Boolean).join("\n");
   }
 
   if (action === "dictionary") {
@@ -147,7 +159,7 @@ function userTurn({ action, message, context }) {
   if (action === "dictionary") return `শব্দটা: ${message}`;
   if (action === "example") return `শব্দটা দিয়ে নতুন একটা example দাও: ${context.word || ""}`;
   if (action === "explain") return `এই শব্দটা বুঝিয়ে দাও: ${context.word || ""}`;
-  if (action === "check") return `আমার sentence টা check করো: ${message}`;
+  if (action === "check" || action === "sentence") return `আমার sentence টা check করো: ${message}`;
   return message;
 }
 
@@ -212,10 +224,22 @@ async function handler(req, res) {
       apiKey,
       model,
       prompt: buildPrompt(input),
-      history: input.action === "dictionary" ? [] : input.history,
+      history: input.action === "dictionary" || input.action === "sentence" ? [] : input.history,
       turn: userTurn(input),
-      json: input.action === "dictionary",
+      json: input.action === "dictionary" || input.action === "sentence",
     });
+    if (input.action === "sentence") {
+      let parsed = null;
+      try { parsed = JSON.parse(reply); } catch (e) { /* fall through */ }
+      if (!parsed || typeof parsed !== "object" || typeof parsed.correct !== "boolean") {
+        return res.status(502).json({ error: "ai_error" });
+      }
+      return res.status(200).json({ sentence: {
+        correct: parsed.correct,
+        feedback: cleanStr(parsed.feedback, 600),
+        corrected: cleanStr(parsed.corrected, 300),
+      } });
+    }
     if (input.action === "dictionary") {
       let parsed = null;
       try { parsed = JSON.parse(reply); } catch (e) { /* fall through */ }
