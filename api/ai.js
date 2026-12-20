@@ -7,7 +7,7 @@
 // Without the key this returns { error: "ai_not_configured" } and the site
 // keeps working normally; the Ask-Tia panel shows a friendly Bengali note.
 
-const ACTIONS = ["chat", "example", "explain", "check"];
+const ACTIONS = ["chat", "example", "explain", "check", "dictionary"];
 const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice"];
 const LEVELS = ["A1", "A2", "B1"];
 
@@ -64,7 +64,7 @@ function validate(body) {
   if (!body || typeof body !== "object") return null;
   const action = ACTIONS.includes(body.action) ? body.action : "chat";
   const message = cleanStr(body.message, 500);
-  if ((action === "chat" || action === "check") && !message) return null;
+  if ((action === "chat" || action === "check" || action === "dictionary") && !message) return null;
   return {
     action,
     message,
@@ -103,6 +103,20 @@ function buildPrompt({ action, message, context }) {
     );
   }
 
+  if (action === "dictionary") {
+    return [
+      "তুমি একটা জার্মান-বাংলা dictionary। শিক্ষার্থী একটা জার্মান শব্দ খুঁজছে।",
+      "শুধু একটা JSON object উত্তর দাও, আর কিছু না। Format:",
+      '{"found":true,"word":"Handtuch","label":"noun","article":"das","plural":"die Handtücher","verbForms":null,"meaning":"তোয়ালে","example":"Das Handtuch ist im Bad.","exampleBn":"তোয়ালেটা বাথরুমে আছে।","level":"A1"}',
+      "label হবে noun/verb/adjective/adverb/preposition/pronoun/question word/number/conjunction-এর একটা।",
+      "noun হলে article (der/die/das) আর plural দাও (plural না থাকলে \"—\"); noun না হলে article/plural খালি string।",
+      "verb হলে verbForms: {\"ich\":\"...\",\"du\":\"...\",\"er\":\"...\",\"wir\":\"...\",\"ihr\":\"...\",\"sie\":\"...\",\"preterite\":\"er/sie ...\",\"perfect\":\"er/sie hat/ist ...\"} (Präsens-এর ছয়টা রূপ শুধু verb form, pronoun ছাড়া); verb না হলে null।",
+      "noun হলে genitive দাও (যেমন \"des Handtuchs\"), না জানলে খালি string; adjective হলে comparative আর superlative দাও (যেমন \"größer\", \"am größten\"), অন্য label-এ খালি string।",
+      "meaning সহজ বাংলায়, example সহজ জার্মান sentence + বাংলা অনুবাদ, level আনুমানিক A1/A2/B1/B2।",
+      "শব্দটা জার্মান না হলে বা না থাকলে শুধু {\"found\":false} দাও। বানান ঠিক করে মূল রূপ (infinitive/singular) দাও।",
+    ].join("\n");
+  }
+
   if (action === "example") {
     lines.push(
       "কাজ: এখনকার শব্দটা দিয়ে একটা নতুন, সহজ জার্মান example sentence বানাও " +
@@ -130,13 +144,14 @@ function buildPrompt({ action, message, context }) {
 }
 
 function userTurn({ action, message, context }) {
+  if (action === "dictionary") return `শব্দটা: ${message}`;
   if (action === "example") return `শব্দটা দিয়ে নতুন একটা example দাও: ${context.word || ""}`;
   if (action === "explain") return `এই শব্দটা বুঝিয়ে দাও: ${context.word || ""}`;
   if (action === "check") return `আমার sentence টা check করো: ${message}`;
   return message;
 }
 
-async function callGemini({ apiKey, model, prompt, history, turn }) {
+async function callGemini({ apiKey, model, prompt, history, turn, json }) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const contents = [
     ...history.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
@@ -148,7 +163,8 @@ async function callGemini({ apiKey, model, prompt, history, turn }) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: prompt }] },
       contents,
-      generationConfig: { temperature: 0.8, maxOutputTokens: 500 },
+      generationConfig: { temperature: json ? 0.2 : 0.8, maxOutputTokens: 500,
+        ...(json ? { responseMimeType: "application/json" } : {}) },
     }),
   });
   if (!res.ok) {
@@ -196,9 +212,43 @@ async function handler(req, res) {
       apiKey,
       model,
       prompt: buildPrompt(input),
-      history: input.history,
+      history: input.action === "dictionary" ? [] : input.history,
       turn: userTurn(input),
+      json: input.action === "dictionary",
     });
+    if (input.action === "dictionary") {
+      let parsed = null;
+      try { parsed = JSON.parse(reply); } catch (e) { /* fall through */ }
+      if (!parsed || typeof parsed !== "object") {
+        return res.status(502).json({ error: "ai_error" });
+      }
+      if (!parsed.found) return res.status(200).json({ dictionary: { found: false } });
+      const vf = parsed.verbForms && typeof parsed.verbForms === "object" ? {
+        ich: cleanStr(parsed.verbForms.ich, 60),
+        du: cleanStr(parsed.verbForms.du, 60),
+        er: cleanStr(parsed.verbForms.er, 60),
+        wir: cleanStr(parsed.verbForms.wir, 60),
+        ihr: cleanStr(parsed.verbForms.ihr, 60),
+        sie: cleanStr(parsed.verbForms.sie, 60),
+        preterite: cleanStr(parsed.verbForms.preterite, 80),
+        perfect: cleanStr(parsed.verbForms.perfect, 80),
+      } : null;
+      return res.status(200).json({ dictionary: {
+        found: true,
+        word: cleanStr(parsed.word, 60),
+        label: cleanStr(parsed.label, 20),
+        article: ["der", "die", "das"].includes(parsed.article) ? parsed.article : "",
+        plural: cleanStr(parsed.plural, 80),
+        verbForms: vf,
+        meaning: cleanStr(parsed.meaning, 160),
+        example: cleanStr(parsed.example, 240),
+        exampleBn: cleanStr(parsed.exampleBn, 240),
+        level: cleanStr(parsed.level, 4),
+        genitive: cleanStr(parsed.genitive, 80),
+        comparative: cleanStr(parsed.comparative, 60),
+        superlative: cleanStr(parsed.superlative, 60),
+      } });
+    }
     return res.status(200).json({ reply });
   } catch (e) {
     if (e && e.status === 429) return res.status(429).json({ error: "quota" });

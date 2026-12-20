@@ -192,7 +192,7 @@ button { font-family: inherit; }
 }
 .theme-toggle:hover { transform: translateY(-1px); background: var(--primary-soft); }
 .user-box { display: flex; gap: 9px; align-items: center; min-width: 0; }
-.user-email {
+.user-name {
   color: var(--muted); font-size: .9rem; max-width: 200px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -1263,7 +1263,7 @@ h1, h2 { color: var(--headline); }
   .card { padding: 24px 20px; }
   .brand-sub { display: none; }
   .brand-text { font-size: 1rem; }
-  .user-email { display: none; }
+  .user-name { display: none; }
   #library-btn { display: none; }
   /* Header pill: tighten so logo+title+icons+Logout fit one row */
   .topbar { padding: 0 10px; }
@@ -1914,3 +1914,27 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
     right: 5px; width: 26px; height: 26px; font-size: 1.1rem;
   }
 }
+
+/* AI dictionary (Library search fallback) + verbformen link */
+.ai-dict-box { margin-top: 18px; display: grid; gap: 10px; justify-items: start; }
+.ai-dict-box .word-card { width: 100%; }
+.ai-dict-btn { min-height: 42px; }
+.ai-answer-badge {
+  font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  background: linear-gradient(135deg, #16a34a, #65a30d); color: #fff;
+  vertical-align: middle; white-space: nowrap;
+}
+.ai-dict-forms {
+  display: grid; gap: 4px; margin: 8px 0; padding: 10px 12px;
+  border-radius: 14px; background: var(--glass, rgba(255,255,255,.35));
+  border: 1px solid var(--glass-border, rgba(0,0,0,.08)); font-size: .94rem;
+}
+.ai-dict-forms span { font-weight: 700; opacity: .75; margin-right: 6px; }
+.verbformen-link {
+  display: inline-block; margin-top: 10px; font-size: .85rem; font-weight: 600;
+  color: var(--accent, #15803d); text-decoration: none;
+}
+.verbformen-link:hover { text-decoration: underline; }
+.ai-dict-grammar-title { font-weight: 800; opacity: .8; }
+.ai-dict-conj { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; }
+@media (max-width: 560px) { .ai-dict-conj { grid-template-columns: 1fr; } }

@@ -1080,16 +1080,17 @@ function cleanName(value) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, 40);
 }
 function fallbackName(u) {
-  const google = cleanName(u && u.displayName);
-  if (google) return google;
-  const prefix = String((u && u.email) || "").split("@")[0]
-    .replace(/[._-]+/g, " ").replace(/\d+$/g, "").trim();
-  return prefix
-    ? prefix.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
-    : "";
+  // Privacy: never derive a shown name from the email address.
+  return cleanName(u && u.displayName);
 }
 function displayName() {
   return cleanName(progress && progress.name) || fallbackName(user);
+}
+function renderHeaderName() {
+  const el = $("user-name");
+  if (el) el.textContent = displayName() || "শিক্ষার্থী";
+  const em = $("settings-email");
+  if (em) em.textContent = (user && user.email) || "";
 }
 function firstName() {
   return displayName().split(" ")[0] || "";
@@ -1540,6 +1541,9 @@ function searchWords(query) {
   return scored.sort((a, b) => b.score - a.score || a.w.word.localeCompare(b.w.word, "de"))
     .map((x) => x.w);
 }
+function verbformenLink(word) {
+  return `<a class="verbformen-link" href="https://www.verbformen.de/?w=${encodeURIComponent(word)}" target="_blank" rel="noopener noreferrer">verbformen.de-তে দেখো ↗</a>`;
+}
 function libraryWordCard(w) {
   return `
     <article class="word-card">
@@ -1553,8 +1557,106 @@ function libraryWordCard(w) {
           <span class="de">${esc(w.example)}</span><br>
           <span class="bn">${esc(w.exampleBn)}</span>
         </div>
+        ${verbformenLink(w.word)}
       </div>
     </article>`;
+}
+
+// ---------- AI dictionary (Library search fallback) ----------
+// verbformen.de has no official API and scraping is rate-limited/fragile,
+// so unknown words go through our own /api/ai dictionary action instead.
+let aiDict = null; // { query, status: loading|done|error, result, error }
+function aiDictCache() {
+  try { return JSON.parse(localStorage.getItem("dw-ai-dict-v2") || "{}"); }
+  catch (e) { return {}; }
+}
+function aiDictCard(d) {
+  const rows = [];
+  if (d.label === "verb" && d.verbForms) {
+    const vf = d.verbForms;
+    const conj = [["ich", vf.ich], ["du", vf.du], ["er/sie/es", vf.er],
+      ["wir", vf.wir], ["ihr", vf.ihr], ["sie/Sie", vf.sie]]
+      .filter(([, v]) => v)
+      .map(([k, v]) => `<div><span>${k}</span> ${esc(v)}</div>`).join("");
+    if (conj) rows.push(`<div class="ai-dict-grammar-title">Präsens</div><div class="ai-dict-conj">${conj}</div>`);
+    if (vf.preterite) rows.push(`<div><span>Präteritum</span> ${esc(vf.preterite)}</div>`);
+    if (vf.perfect) rows.push(`<div><span>Perfekt</span> ${esc(vf.perfect)}</div>`);
+  }
+  if (d.label === "noun") {
+    if (d.plural) rows.push(`<div><span>Plural</span> ${esc(d.plural)}</div>`);
+    if (d.genitive) rows.push(`<div><span>Genitiv</span> ${esc(d.genitive)}</div>`);
+  }
+  if (d.label === "adjective") {
+    if (d.comparative) rows.push(`<div><span>Komparativ</span> ${esc(d.comparative)}</div>`);
+    if (d.superlative) rows.push(`<div><span>Superlativ</span> ${esc(d.superlative)}</div>`);
+  }
+  const grammar = rows.length
+    ? `<div class="ai-dict-forms">${rows.join("")}</div>` : "";
+  return `<article class="word-card ai-dict-card">
+      <button class="ask-tia-pill" data-ai-ask type="button" title="Tia-কে জিজ্ঞেস করো" aria-label="Ask Tia about ${esc(d.word)}"><img src="${TIA_ASSETS.logo}" alt="" aria-hidden="true">Ask Tia</button>
+      <div class="word-main">
+        <div class="word-title">${d.article ? `<span class="art ${esc(d.article)}">${esc(d.article)}</span> ` : ""}${esc(d.word)}${d.label ? ` <span class="type-pill type-${esc(d.label.replace(" ", "-"))}">${esc(d.label)}</span>` : ""} <span class="ai-answer-badge">AI উত্তর</span></div>
+        <div class="word-meta">${d.level ? `${esc(d.level)} (আনুমানিক)` : "AI dictionary"}${d.plural ? ` · Plural: ${esc(d.plural)}` : ""}</div>
+        <div class="word-meaning">${esc(d.meaning)}</div>
+        ${d.example ? `<div class="word-example"><span class="de">${esc(d.example)}</span><br><span class="bn">${esc(d.exampleBn || "")}</span></div>` : ""}
+        ${grammar}
+        ${verbformenLink(d.word)}
+      </div>
+    </article>`;
+}
+function aiDictHtml(query) {
+  if (aiDict && aiDict.query === query) {
+    if (aiDict.status === "loading")
+      return `<div class="ai-dict-box"><p class="muted">🦜 Tia dictionary-তে খুঁজছে…</p></div>`;
+    if (aiDict.status === "error")
+      return `<div class="ai-dict-box"><p class="muted">${esc(aiDict.error)}</p>
+        <button class="btn btn-secondary ai-dict-btn" data-ai-dict type="button">আবার AI দিয়ে খোঁজো</button></div>`;
+    if (aiDict.result && aiDict.result.found)
+      return `<div class="ai-dict-box">${aiDictCard(aiDict.result)}</div>`;
+    return `<div class="ai-dict-box"><p class="muted">AI-ও এই শব্দটা খুঁজে পেল না। বানানটা দেখে আবার লিখো।</p></div>`;
+  }
+  return `<div class="ai-dict-box">
+    <p class="muted">আমাদের list-এ না থাকলেও Tia AI dictionary দিয়ে খুঁজে দিতে পারে।</p>
+    <button class="btn btn-secondary ai-dict-btn" data-ai-dict type="button">🤖 AI দিয়ে খোঁজো</button>
+  </div>`;
+}
+async function runAiDictionary(query) {
+  const key = normalizeSearch(query);
+  const cached = aiDictCache()[key];
+  if (cached) { aiDict = { query, status: "done", result: cached }; renderLibrary(); return; }
+  if (aiCountToday() >= AI_DAILY_LIMIT) {
+    aiDict = { query, status: "error",
+      error: `আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা)। কাল আবার খুঁজো।` };
+    renderLibrary(); return;
+  }
+  aiDict = { query, status: "loading" };
+  renderLibrary();
+  try {
+    const res = await fetch("/api/ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "dictionary", message: query,
+        context: { level: progress?.level || "A1", source: "library", answered: true } }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.dictionary) {
+      bumpAiCount();
+      aiDict = { query, status: "done", result: data.dictionary };
+      if (data.dictionary.found) {
+        const all = aiDictCache(); all[key] = data.dictionary;
+        try { localStorage.setItem("dw-ai-dict-v2", JSON.stringify(all)); } catch (e) {}
+      }
+    } else if (data.error === "quota" || data.error === "rate_limited") {
+      aiDict = { query, status: "error", error: "আজ অনেক AI খোঁজা হয়ে গেছে, একটু পরে আবার চেষ্টা করো।" };
+    } else if (data.error === "ai_not_configured") {
+      aiDict = { query, status: "error", error: "AI dictionary এখনো চালু হয়নি।" };
+    } else {
+      aiDict = { query, status: "error", error: "AI দিয়ে খুঁজতে সমস্যা হলো। আবার চেষ্টা করো।" };
+    }
+  } catch (e) {
+    aiDict = { query, status: "error", error: "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!" };
+  }
+  if (libraryQuery.trim() === query) renderLibrary();
 }
 
 function renderLibrary() {
@@ -1578,8 +1680,21 @@ function renderLibrary() {
              <div class="search-empty-icon" aria-hidden="true">🦜</div>
              <h3>পাওয়া যায়নি</h3>
              <p class="muted">বানানটা একটু বদলে দেখো — umlaut ছাড়াও চলবে (universitat), অথবা বাংলা অর্থ লিখে খুঁজো।</p>
-           </div>`}`;
+           </div>`}
+      ${aiDictHtml(libraryQuery.trim())}`;
     wireLibraryTypeChips(box);
+    box.querySelector("[data-ai-dict]")?.addEventListener("click",
+      () => runAiDictionary(libraryQuery.trim()));
+    box.querySelector("[data-ai-ask]")?.addEventListener("click", () => {
+      const d = aiDict?.result;
+      if (!d?.found) return;
+      setContext({ id: "ai-dict", word: d.word, article: d.article || "",
+        plural: d.plural || "", meaning: d.meaning, topic: "AI dictionary",
+        type: d.label === "noun" ? "noun" : d.label === "verb" ? "verb" : "other",
+        level: ["A1", "A2", "B1"].includes(d.level) ? d.level : (progress?.level || "A1") },
+        "library", true);
+      openAskTia();
+    });
     return;
   }
   if (!libraryLevel) {
@@ -1690,7 +1805,7 @@ function pathUnits() {
       const count = lesson.wordCount || 0;
       const words = def.words.slice(cursor, cursor + count);
       cursor += words.length;
-      nodes.push({ id: `${def.id}:lesson:${lesson.id}`, type: "lesson",
+      nodes.push({ id: `${progress.level}:${def.id}:lesson:${lesson.id}`, type: "lesson",
         chunkIndex: li, lesson, words });
     });
     // Any remaining unit words become extra vocabulary lessons so every
@@ -1699,7 +1814,7 @@ function pathUnits() {
     while (cursor < def.words.length) {
       const words = def.words.slice(cursor, cursor + PATH_CHUNK_SIZE);
       cursor += words.length;
-      nodes.push({ id: `${def.id}:lesson:vocab-${extra}`, type: "lesson",
+      nodes.push({ id: `${progress.level}:${def.id}:lesson:vocab-${extra}`, type: "lesson",
         chunkIndex: nodes.length, words,
         lesson: { id: `vocab-${extra}`, title: `আরও শব্দ ${bn(extra + 1)}`,
           goal: "এই unit-এর বাকি শব্দগুলো শিখি",
@@ -1708,15 +1823,17 @@ function pathUnits() {
               body: "প্রতিটা শব্দ <b>article সহ</b> মুখস্থ করো — যেমন শুধু <b>Stadt</b> না, <b>die Stadt</b>। তাহলেই পরে article নিয়ে আর ঝামেলা হবে না।" }] } });
       extra += 1;
     }
-    nodes.push({ id: `${def.id}:checkpoint`, type: "checkpoint", chunkIndex: -1, words: def.words });
-    nodes.push({ id: `${def.id}:chest`, type: "chest", chunkIndex: -1, words: [] });
+    nodes.push({ id: `${progress.level}:${def.id}:checkpoint`, type: "checkpoint", chunkIndex: -1, words: def.words });
+    nodes.push({ id: `${progress.level}:${def.id}:chest`, type: "chest", chunkIndex: -1, words: [] });
     return { ...def, index, learned, ratio: def.words.length ? learned / def.words.length : 0,
       nodes, unlocked: false, complete: false, nodeRatio: 0 };
   });
 
   let prev = null;
   for (const unit of units) {
-    const storedInUnit = unit.nodes.some((n) => progress.path.done[n.id]);
+    const legacyId = (id) => id.replace(/^A1:/, "");
+    const storedInUnit = unit.nodes.some((n) => progress.path.done[n.id] ||
+      (progress.level === "A1" && progress.path.done[legacyId(n.id)]));
     unit.unlocked = unit.index === 0 || !prev || prev.complete ||
       prev.nodeRatio >= .75 || unit.learned > 0 || storedInUnit;
     let previousComplete = unit.unlocked;
@@ -1724,13 +1841,16 @@ function pathUnits() {
       const chunkLearned = node.words.length
         ? node.words.filter((w) => progress.learned.includes(w.id)).length / node.words.length : 0;
       node.complete = node.type === "chest"
-        ? progress.chests.includes(unit.id) || progress.chests.includes(unit.topics[0])
-        : Boolean(progress.path.done[node.id]) ||
+        ? progress.chests.includes(`${progress.level}:${unit.id}`) ||
+          (progress.level === "A1" && (progress.chests.includes(unit.id) ||
+            progress.chests.includes(unit.topics[0])))
+        : Boolean(progress.path.done[node.id] ||
+            (progress.level === "A1" && progress.path.done[legacyId(node.id)])) ||
           (node.type === "learn" && chunkLearned >= .8);
       node.unlocked = node.type === "chest"
         ? unit.nodes.find((n) => n.type === "checkpoint")?.complete && !node.complete
         : previousComplete;
-      node.best = progress.path.scores[node.id] || null;
+      node.best = progress.path.scores[node.id] || (progress.level === "A1" ? progress.path.scores[legacyId(node.id)] : null) || null;
       if (node.type !== "chest") previousComplete = node.complete;
     }
     const scored = unit.nodes.filter((n) => n.type !== "chest");
@@ -1870,8 +1990,9 @@ function startPathStep() {
 
 async function claimPathChest(unit) {
   ensurePathProgress();
-  if (progress.chests.includes(unit.id)) return;
-  progress.chests.push(unit.id);
+  const chestId = `${progress.level}:${unit.id}`;
+  if (progress.chests.includes(chestId)) return;
+  progress.chests.push(chestId);
   await persist();
   sfx.fanfare(); setTimeout(() => sfx.hurray(), 650);
   renderPath(); renderHome();
@@ -2721,6 +2842,7 @@ function maybeAskName(u, onDone) {
     progress.name = cleanName(name) || fallbackName(u);
     await persist();
     overlay.remove();
+    renderHeaderName();
     if (progress.setupDone) { renderHome(); renderSettings(); }
     done();
   };
@@ -2899,6 +3021,7 @@ function wireApp() {
     await persist();
     msg.className = "msg ok";
     msg.textContent = `হয়ে গেছে! এখন থেকে Tia তোমাকে ${name.split(" ")[0]} বলে ডাকবে। 🦜`;
+    renderHeaderName();
     renderHome();
   });
   $("settings-custom-target-btn").addEventListener("click", async () => {
@@ -2990,8 +3113,8 @@ initAuth(async (u) => {
     show("auth-view");
     return;
   }
-  $("user-email").textContent = u.email;
   progress = sanitizeProgress(await loadProgress(u.uid));
+  renderHeaderName();
   if (!progress.setupDone) {
     show("setup-view");
   } else {

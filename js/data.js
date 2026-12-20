@@ -1,18 +1,23 @@
 // Vocabulary data — A1 words from the Goethe-Institut exam Wortliste
 // (Goethe-Zertifikat A1 Start Deutsch 1 Wortliste, Deutsch/English/Bangla PDF
-// supplied by AL). Bengali meanings from that Wortliste; examples original.
-// Future levels (A2/B1) will also come from the Goethe Wortliste per level.
+// supplied by AL; audited 2026-12-21, missing entries restored, plus
+// das Handtuch as a genuine A1 extra not in that PDF).
+// A2 words: Goethe-Zertifikat A2 Wortliste (official goethe.de PDF),
+// only words not already in A1 (no doubles across levels); Bengali
+// meanings and examples written for this site.
 // Each word: id, level, topic, type (noun/verb/other), label (specific type:
 // noun/verb/adjective/adverb/preposition/pronoun/question word/number/
 // conjunction), word, article+plural (nouns), meaning (Bengali),
 // example (German), exampleBn (Bengali).
 export const LEVELS = [
   { id: "A1", label: "A1", available: true },
-  { id: "A2", label: "A2", available: false },
+  { id: "A2", label: "A2", available: true },
   { id: "B1", label: "B1", available: false },
 ];
 
 export const WORDS = [
+
+  // ===== A1 =====
   // Menschen
   { id:"a1-001", level:"A1", topic:"Menschen", type:"other", label:"adverb", word:"Achtung", meaning:"সাবধান, সতর্কতা", example:"Das Wort „Achtung“ ist wichtig.", exampleBn:"“Achtung” শব্দটা গুরুত্বপূর্ণ।" },
   { id:"a1-002", level:"A1", topic:"Menschen", type:"noun", label:"noun", word:"Adresse", article:"die", plural:"die Adressen", meaning:"ঠিকানা", example:"Wie ist deine Adresse?", exampleBn:"তোমার ঠিকানা কী?" },
@@ -153,7 +158,6 @@ export const WORDS = [
   { id:"a1-136", level:"A1", topic:"Wörter", type:"noun", label:"noun", word:"Kindergarten", article:"der", plural:"die Kindergärten", meaning:"কিন্ডারগার্টে ন, শিশুতোষ বিদ্যালয়", example:"Ich sehe den Kindergarten.", exampleBn:"আমি কিন্ডারগার্টে ন দেখছি।" },
   { id:"a1-137", level:"A1", topic:"Wörter", type:"other", label:"adverb", word:"lange", meaning:"দীর্ঘক্ষণ, অনেক সময় ধরে", example:"Das Wort „lange“ ist wichtig.", exampleBn:"“lange” শব্দটা গুরুত্বপূর্ণ।" },
   { id:"a1-138", level:"A1", topic:"Wörter", type:"noun", label:"noun", word:"Leben", article:"das", plural:"die Leben", meaning:"জীবন", example:"Sie lebt in Deutschland.", exampleBn:"সে জার্মানিতে থাকে।" },
-  { id:"a1-139", level:"A1", topic:"Wörter", type:"other", label:"adverb", word:"leider leise", meaning:"দুর্ভাগ্যবশত শান্তভাবে, নিচু স্বরে", example:"Ich lerne das Wort „leider leise“.", exampleBn:"আমি “leider leise” শব্দটা শিখছি।" },
   { id:"a1-140", level:"A1", topic:"Wörter", type:"other", label:"pronoun", word:"letzt-", meaning:"শেষ, বিগত", example:"Das Wort „letzt-“ ist wichtig.", exampleBn:"“letzt-” শব্দটা গুরুত্বপূর্ণ।" },
   { id:"a1-141", level:"A1", topic:"Wörter", type:"noun", label:"noun", word:"Licht", article:"das", plural:"die Lichter", meaning:"আলো, বাতি", example:"Ich brauche das Licht.", exampleBn:"আমার আলো দরকার।" },
   { id:"a1-142", level:"A1", topic:"Wörter", type:"other", label:"adverb", word:"lieber", meaning:"বরং , বেশি পছন্দ করে", example:"Das Wort „lieber“ ist wichtig.", exampleBn:"“lieber” শব্দটা গুরুত্বপূর্ণ।" },
@@ -826,7 +830,6 @@ export const WORDS = [
   { id:"a1-792", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"müssen", meaning:"হবে, করতেই হবে (বাধ্যবাধকতা)", example:"Ich muss jetzt gehen.", exampleBn:"আমাকে এখন যেতে হবে।" },
   { id:"a1-793", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"nehmen", meaning:"নেওয়া, গ্রহণ করা", example:"Ich nehme den Bus.", exampleBn:"আমি বাসটি নিই।" },
   { id:"a1-794", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"oben", meaning:"উপরে, ওপরের তলায়", example:"Das Buch ist oben.", exampleBn:"বইটি উপরে আছে।" },
-  { id:"a1-795", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"oder öffnen", meaning:"অথবা, নাকি খোলা", example:"Er will oder öffnen.", exampleBn:"সে অথবা চায়।" },
   { id:"a1-796", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"Rad fahren", meaning:"সাইকেল চালানো", example:"Ich möchte Rad fahren.", exampleBn:"আমি সাইকেল চালানো চাই।" },
   { id:"a1-797", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"rauchen", meaning:"ধূমপান করা", example:"Er will rauchen.", exampleBn:"সে ধূমপান করা চায়।" },
   { id:"a1-798", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"reparieren", meaning:"মেরামত করা", example:"Ich möchte reparieren.", exampleBn:"আমি মেরামত করা চাই।" },
@@ -849,4 +852,1286 @@ export const WORDS = [
   { id:"a1-815", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"wohnen", meaning:"বাস করা, থাকা", example:"Wir wohnen in Dhaka.", exampleBn:"আমরা ঢাকায় থাকি।" },
   { id:"a1-816", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"wollen", meaning:"চাওয়া, ইচ্ছা পোষণ করা", example:"Ich will Wasser trinken.", exampleBn:"আমি পানি পান করতে চাই।" },
   { id:"a1-817", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"überweisen", meaning:"টাকা ট্রান্সফার করা (ব্যাংক)", example:"Wir können überweisen.", exampleBn:"আমরা টাকা ট্রান্সফার করা (ব্যাংক) পারি।" },
+  // Wörter
+  { id:"a1-818", level:"A1", topic:"Wörter", type:"other", label:"adverb", word:"usw.", meaning:"ইত্যাদি", example:"Ich brauche Brot, Milch usw.", exampleBn:"আমার রুটি, দুধ ইত্যাদি দরকার।" },
+  { id:"a1-819", level:"A1", topic:"Wörter", type:"other", label:"number", word:"neunzehnhundertneunundneunzig", meaning:"উনিশ শত নিরানব্বই (১৯৯৯)", example:"Er ist neunzehnhundertneunundneunzig geboren.", exampleBn:"সে ১৯৯৯ সালে জন্মেছে।" },
+  { id:"a1-820", level:"A1", topic:"Wörter", type:"other", label:"number", word:"zweitausendvierzehn", meaning:"দুই হাজার চৌদ্দ (২০১৪)", example:"Sie ist zweitausendvierzehn geboren.", exampleBn:"সে ২০১৪ সালে জন্মেছে।" },
+  { id:"a1-821", level:"A1", topic:"Wörter", type:"other", label:"number", word:"null", meaning:"শূন্য (০)", example:"Meine Telefonnummer beginnt mit null.", exampleBn:"আমার ফোন নম্বর শূন্য দিয়ে শুরু হয়।" },
+  { id:"a1-822", level:"A1", topic:"Wörter", type:"other", label:"number", word:"vierundzwanzig", meaning:"চব্বিশ (২৪)", example:"Ein Tag hat vierundzwanzig Stunden.", exampleBn:"এক দিনে চব্বিশ ঘণ্টা থাকে।" },
+  // Zeit
+  { id:"a1-823", level:"A1", topic:"Zeit", type:"noun", label:"noun", word:"Sonnabend", article:"der", plural:"die Sonnabende", meaning:"শনিবার (Samstag-এর আরেক নাম)", example:"Am Sonnabend habe ich frei.", exampleBn:"শনিবারে আমার ছুটি থাকে।" },
+  // Wetter und Natur
+  { id:"a1-824", level:"A1", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Null", article:"die", plural:"die Nullen", meaning:"শূন্য (তাপমাত্রায়, যেমন unter Null)", example:"Es ist unter Null Grad.", exampleBn:"তাপমাত্রা শূন্য ডিগ্রির নিচে।" },
+  { id:"a1-825", level:"A1", topic:"Wetter und Natur", type:"other", label:"adverb", word:"minus", meaning:"মাইনাস (তাপমাত্রায়, যেমন minus ein Grad)", example:"Heute ist es minus zwei Grad.", exampleBn:"আজ তাপমাত্রা মাইনাস দুই ডিগ্রি।" },
+  { id:"a1-826", level:"A1", topic:"Wetter und Natur", type:"other", label:"adverb", word:"plus", meaning:"প্লাস (তাপমাত্রায়, যেমন plus vier Grad)", example:"Morgen sind es plus zehn Grad.", exampleBn:"আগামীকাল তাপমাত্রা প্লাস দশ ডিগ্রি হবে।" },
+  // Einkaufen
+  { id:"a1-827", level:"A1", topic:"Einkaufen", type:"noun", label:"noun", word:"Kilogramm", article:"das", plural:"die Kilogramme", meaning:"কিলোগ্রাম / কেজি (Kilo-র পূর্ণ রূপ)", example:"Ich brauche ein Kilogramm Reis.", exampleBn:"আমার এক কিলোগ্রাম চাল দরকার।" },
+  // Reisen
+  { id:"a1-828", level:"A1", topic:"Reisen", type:"noun", label:"noun", word:"Deutscher", article:"der", plural:"die Deutschen", meaning:"জার্মান নাগরিক (পুরুষ, ein Deutscher)", example:"Er ist Deutscher.", exampleBn:"তিনি একজন জার্মান নাগরিক।" },
+  // Eigenschaften
+  { id:"a1-829", level:"A1", topic:"Eigenschaften", type:"other", label:"adverb", word:"ca.", meaning:"প্রায়, আনুমানিক (circa-র সংক্ষেপ)", example:"Die Fahrt dauert ca. eine Stunde.", exampleBn:"যাত্রাটা প্রায় এক ঘণ্টা লাগে।" },
+  // Wörter
+  { id:"a1-830", level:"A1", topic:"Wörter", type:"other", label:"adverb", word:"dorther", meaning:"ওখান থেকে", example:"Ich komme dorther.", exampleBn:"আমি ওখান থেকে আসছি।" },
+  { id:"a1-831", level:"A1", topic:"Wörter", type:"other", label:"adverb", word:"dorthin", meaning:"ওখানে, সেদিকে", example:"Wir gehen dorthin.", exampleBn:"আমরা ওখানে যাচ্ছি।" },
+  { id:"a1-832", level:"A1", topic:"Wörter", type:"other", label:"adverb", word:"gerne", meaning:"স্বাচ্ছন্দ্যে, পছন্দ করে (gern-এর আরেক রূপ)", example:"Ich trinke gerne Tee.", exampleBn:"আমি চা পান করতে পছন্দ করি।" },
+  { id:"a1-833", level:"A1", topic:"Wörter", type:"other", label:"adverb", word:"leider", meaning:"দুর্ভাগ্যবশত", example:"Leider habe ich heute keine Zeit.", exampleBn:"দুর্ভাগ্যবশত আজ আমার সময় নেই।" },
+  // Eigenschaften
+  { id:"a1-834", level:"A1", topic:"Eigenschaften", type:"other", label:"adjective", word:"leise", meaning:"শান্তভাবে, নিচু স্বরে", example:"Bitte sprich leise!", exampleBn:"দয়া করে আস্তে কথা বলো!" },
+  // Stadt und Verkehr
+  { id:"a1-835", level:"A1", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Lastkraftwagen", article:"der", plural:"die Lastkraftwagen", meaning:"ট্রাক, লরি (Lkw-র পূর্ণ রূপ)", example:"Der Lastkraftwagen ist sehr lang.", exampleBn:"ট্রাকটি খুব লম্বা।" },
+  // Wörter
+  { id:"a1-836", level:"A1", topic:"Wörter", type:"other", label:"conjunction", word:"oder", meaning:"অথবা, নাকি", example:"Möchtest du Tee oder Kaffee?", exampleBn:"তুমি চা নাকি কফি চাও?" },
+  // Verben
+  { id:"a1-837", level:"A1", topic:"Verben", type:"verb", label:"verb", word:"öffnen", meaning:"খোলা", example:"Kannst du bitte das Fenster öffnen?", exampleBn:"তুমি কি দয়া করে জানালাটা খুলতে পারো?" },
+  // Wohnen
+  { id:"a1-838", level:"A1", topic:"Wohnen", type:"noun", label:"noun", word:"Stockwerk", article:"das", plural:"die Stockwerke", meaning:"তলা (ভবনের, Stock-এর আরেক রূপ)", example:"Unsere Wohnung ist im zweiten Stockwerk.", exampleBn:"আমাদের ফ্ল্যাট দ্বিতীয় তলায়।" },
+  { id:"a1-839", level:"A1", topic:"Wohnen", type:"noun", label:"noun", word:"Handtuch", article:"das", plural:"die Handtücher", meaning:"তোয়ালে", example:"Das Handtuch hängt im Bad.", exampleBn:"তোয়ালেটা বাথরুমে ঝুলছে।" },
+  // ===== A2 =====
+  // Verben
+  { id:"a2-001", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"abschließen", meaning:"তালা দিয়ে বন্ধ করা, শেষ করা", example:"Ich schließe die Tür ab.", exampleBn:"আমি দরজাটা তালা দিয়ে বন্ধ করি।" },
+  // Wörter
+  { id:"a2-002", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Ahnung", article:"die", plural:"die Ahnungen", meaning:"ধারণা, আন্দাজ", example:"Ich habe keine Ahnung.", exampleBn:"আমার কোনো ধারণা নেই।" },
+  // Eigenschaften
+  { id:"a2-003", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"aktiv", meaning:"সক্রিয়", example:"Er ist sehr aktiv.", exampleBn:"সে খুব সক্রিয়।" },
+  { id:"a2-004", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"aktuell", meaning:"বর্তমান, হালনাগাদ", example:"Das ist aktuell.", exampleBn:"এটা হালনাগাদ তথ্য।" },
+  // Wörter
+  { id:"a2-005", level:"A2", topic:"Wörter", type:"other", label:"conjunction", word:"als", meaning:"যখন, হিসেবে, চেয়ে", example:"Er ist größer als ich.", exampleBn:"সে আমার চেয়ে বড়।" },
+  // Stadt und Verkehr
+  { id:"a2-006", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Ampel", article:"die", plural:"die Ampeln", meaning:"ট্রাফিক লাইট", example:"Die Ampel ist grün.", exampleBn:"ট্রাফিক লাইট সবুজ।" },
+  // Verben
+  { id:"a2-007", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"ändern", meaning:"বদলানো, পরিবর্তন করা", example:"Ich ändere meinen Plan.", exampleBn:"আমি আমার পরিকল্পনা বদলাই।" },
+  // Wörter
+  { id:"a2-008", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"anders", meaning:"অন্যভাবে, ভিন্ন", example:"Heute ist alles anders.", exampleBn:"আজ সবকিছু ভিন্ন।" },
+  // Menschen
+  { id:"a2-009", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Angst", article:"die", plural:"die Ängste", meaning:"ভয়, আতঙ্ক", example:"Ich habe Angst vor Hunden.", exampleBn:"আমার কুকুরে ভয় লাগে।" },
+  // Verben
+  { id:"a2-010", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"ansehen", meaning:"দেখা, তাকিয়ে দেখা", example:"Wir sehen uns den Film an.", exampleBn:"আমরা সিনেমাটা দেখি।" },
+  // Kleidung
+  { id:"a2-011", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Anzug", article:"der", plural:"die Anzüge", meaning:"স্যুট (পুরুষের পোশাক)", example:"Er trägt einen Anzug.", exampleBn:"সে একটি স্যুট পরে আছে।" },
+  // Stadt
+  { id:"a2-012", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Apotheke", article:"die", plural:"die Apotheken", meaning:"ওষুধের দোকান, ফার্মেসি", example:"Die Apotheke ist offen.", exampleBn:"ওষুধের দোকান খোলা আছে।" },
+  // Kommunikation
+  { id:"a2-013", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Apparat", article:"der", plural:"die Apparate", meaning:"যন্ত্র, ডিভাইস", example:"Der Apparat ist neu.", exampleBn:"যন্ত্রটা নতুন।" },
+  // Verben
+  { id:"a2-014", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"(sich) ärgern", meaning:"রাগ করা, বিরক্ত হওয়া", example:"Ich ärgere mich über den Lärm.", exampleBn:"শব্দে আমি বিরক্ত হই।" },
+  // Eigenschaften
+  { id:"a2-015", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"arm", meaning:"গরিব, দরিদ্র", example:"Die Familie ist arm.", exampleBn:"পরিবারটি গরিব।" },
+  // Wörter
+  { id:"a2-016", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Artikel", article:"der", plural:"die Artikel", meaning:"আর্টিকেল (der/die/das), প্রবন্ধ", example:"Der Artikel ist schwer.", exampleBn:"আর্টিকেলটা কঠিন।" },
+  { id:"a2-017", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"auf jeden Fall", meaning:"অবশ্যই, যেকোনোভাবেই", example:"Ich komme auf jeden Fall.", exampleBn:"আমি অবশ্যই আসব।" },
+  { id:"a2-018", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"auf keinen Fall", meaning:"কোনোভাবেই না, কখনোই না", example:"Das mache ich auf keinen Fall.", exampleBn:"এটা আমি কোনোভাবেই করব না।" },
+  // Verben
+  { id:"a2-019", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"aufmachen", meaning:"খোলা (দরজা/জানালা)", example:"Mach bitte das Fenster auf!", exampleBn:"দয়া করে জানালাটা খোলো!" },
+  { id:"a2-020", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"aufpassen", meaning:"সাবধান থাকা, খেয়াল রাখা", example:"Pass gut auf!", exampleBn:"ভালো করে খেয়াল রাখো!" },
+  { id:"a2-021", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"aufräumen", meaning:"গোছানো, পরিষ্কার করে সাজানো", example:"Ich räume mein Zimmer auf.", exampleBn:"আমি আমার ঘর গোছাই।" },
+  // Eigenschaften
+  { id:"a2-022", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"aufregend", meaning:"রোমাঞ্চকর, উত্তেজনাপূর্ণ", example:"Der Film ist aufregend.", exampleBn:"সিনেমাটা রোমাঞ্চকর।" },
+  // Studium und Beruf
+  { id:"a2-023", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Ausbildung", article:"die", plural:"die Ausbildungen", meaning:"পেশাগত প্রশিক্ষণ", example:"Sie macht eine Ausbildung.", exampleBn:"সে পেশাগত প্রশিক্ষণ নিচ্ছে।" },
+  // Verben
+  { id:"a2-024", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"ausgeben", meaning:"খরচ করা (টাকা)", example:"Ich gebe viel Geld aus.", exampleBn:"আমি অনেক টাকা খরচ করি।" },
+  { id:"a2-025", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"ausgehen", meaning:"বাইরে যাওয়া, বেরোনো", example:"Wir gehen heute Abend aus.", exampleBn:"আজ সন্ধ্যায় আমরা বাইরে যাব।" },
+  { id:"a2-026", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"auspacken", meaning:"খুলে বের করা (ব্যাগ থেকে)", example:"Ich packe meinen Koffer aus.", exampleBn:"আমি আমার স্যুটকেস খুলে জিনিস বের করি।" },
+  { id:"a2-027", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"(sich) ausruhen", meaning:"বিশ্রাম নেওয়া", example:"Ich ruhe mich zu Hause aus.", exampleBn:"আমি বাড়িতে বিশ্রাম নিই।" },
+  // Wörter
+  { id:"a2-028", level:"A2", topic:"Wörter", type:"other", label:"preposition", word:"außer", meaning:"ছাড়া, ব্যতীত", example:"Alle außer mir sind da.", exampleBn:"আমি ছাড়া সবাই আছে।" },
+  { id:"a2-029", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"außerdem", meaning:"এছাড়াও, তার ওপর", example:"Außerdem lerne ich Deutsch.", exampleBn:"এছাড়াও আমি জার্মান শিখি।" },
+  { id:"a2-030", level:"A2", topic:"Wörter", type:"other", label:"preposition", word:"außerhalb", meaning:"বাইরে (কোনো জায়গার)", example:"Er wohnt außerhalb der Stadt.", exampleBn:"সে শহরের বাইরে থাকে।" },
+  // Verben
+  { id:"a2-031", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"aussprechen", meaning:"উচ্চারণ করা", example:"Sprich das Wort langsam aus!", exampleBn:"শব্দটা ধীরে উচ্চারণ করো!" },
+  // Freizeit
+  { id:"a2-032", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Ausstellung", article:"die", plural:"die Ausstellungen", meaning:"প্রদর্শনী", example:"Die Ausstellung ist interessant.", exampleBn:"প্রদর্শনীটা আকর্ষণীয়।" },
+  // Verben
+  { id:"a2-033", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"austragen", meaning:"পৌঁছে দেওয়া, বিলি করা", example:"Er trägt Zeitungen aus.", exampleBn:"সে খবরের কাগজ বিলি করে।" },
+  // Familie
+  { id:"a2-034", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Babysitter", article:"der", plural:"die Babysitter", meaning:"শিশু দেখাশোনাকারী (পুরুষ)", example:"Der Babysitter kommt um sechs.", exampleBn:"শিশু দেখাশোনাকারী ছয়টায় আসবেন।" },
+  // Essen und Trinken
+  { id:"a2-035", level:"A2", topic:"Essen und Trinken", type:"verb", label:"verb", word:"backen", meaning:"বেক করা, সেঁকা", example:"Wir backen einen Kuchen.", exampleBn:"আমরা একটি কেক বেক করি।" },
+  // Freizeit
+  { id:"a2-036", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Ball", article:"der", plural:"die Bälle", meaning:"বল", example:"Der Ball ist rund.", exampleBn:"বলটা গোল।" },
+  { id:"a2-037", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Band", article:"die", plural:"die Bands", meaning:"ব্যান্ড, গানের দল", example:"Die Band spielt heute.", exampleBn:"ব্যান্ডটা আজ বাজাবে।" },
+  { id:"a2-038", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Basketball", article:"der", plural:"die Basketbälle", meaning:"বাস্কেটবল", example:"Ich spiele gern Basketball.", exampleBn:"আমি বাস্কেটবল খেলতে পছন্দ করি।" },
+  { id:"a2-039", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"basteln", meaning:"হাতে তৈরি করা (শখে)", example:"Die Kinder basteln ein Haus.", exampleBn:"বাচ্চারা হাতে একটি বাড়ি তৈরি করছে।" },
+  // Verben
+  { id:"a2-040", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"bauen", meaning:"তৈরি করা, নির্মাণ করা", example:"Sie bauen ein Haus.", exampleBn:"তারা একটি বাড়ি তৈরি করছে।" },
+  // Stadt
+  { id:"a2-041", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Baustelle", article:"die", plural:"die Baustellen", meaning:"নির্মাণস্থল", example:"Die Baustelle ist laut.", exampleBn:"নির্মাণস্থলটা শব্দময়।" },
+  // Kommunikation
+  { id:"a2-042", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"beantworten", meaning:"উত্তর দেওয়া (প্রশ্নের)", example:"Beantworte bitte die Frage!", exampleBn:"দয়া করে প্রশ্নটার উত্তর দাও!" },
+  // Menschen
+  { id:"a2-043", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"(sich) bedanken", meaning:"ধন্যবাদ জানানো (sich bedanken)", example:"Ich bedanke mich bei dir.", exampleBn:"আমি তোমাকে ধন্যবাদ জানাই।" },
+  // Verben
+  { id:"a2-044", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"(sich) beeilen", meaning:"তাড়াতাড়ি করা", example:"Beeil dich bitte!", exampleBn:"দয়া করে তাড়াতাড়ি করো!" },
+  { id:"a2-045", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"beenden", meaning:"শেষ করা, সমাপ্ত করা", example:"Wir beenden die Arbeit um fünf.", exampleBn:"আমরা পাঁচটায় কাজ শেষ করি।" },
+  { id:"a2-046", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"begründen", meaning:"কারণ ব্যাখ্যা করা", example:"Begründe bitte deine Antwort!", exampleBn:"দয়া করে তোমার উত্তরের কারণ ব্যাখ্যা করো!" },
+  // Eigenschaften
+  { id:"a2-047", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"beliebt", meaning:"জনপ্রিয়", example:"Der Lehrer ist beliebt.", exampleBn:"শিক্ষকটি জনপ্রিয়।" },
+  { id:"a2-048", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"bequem", meaning:"আরামদায়ক", example:"Der Stuhl ist bequem.", exampleBn:"চেয়ারটা আরামদায়ক।" },
+  // Verben
+  { id:"a2-049", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"beraten", meaning:"পরামর্শ দেওয়া", example:"Sie berät die Kunden.", exampleBn:"তিনি গ্রাহকদের পরামর্শ দেন।" },
+  // Wetter und Natur
+  { id:"a2-050", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Berg", article:"der", plural:"die Berge", meaning:"পাহাড়", example:"Der Berg ist hoch.", exampleBn:"পাহাড়টা উঁচু।" },
+  // Kommunikation
+  { id:"a2-051", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"berichten", meaning:"প্রতিবেদন করা, জানানো", example:"Er berichtet über die Reise.", exampleBn:"সে ভ্রমণ সম্পর্কে জানাচ্ছে।" },
+  // Eigenschaften
+  { id:"a2-052", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"berühmt", meaning:"বিখ্যাত", example:"Der Sänger ist berühmt.", exampleBn:"গায়কটি বিখ্যাত।" },
+  // Kommunikation
+  { id:"a2-053", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Bescheid", article:"der", plural:"die Bescheide", meaning:"খবর, জানিয়ে দেওয়া", example:"Gib mir bitte Bescheid!", exampleBn:"দয়া করে আমাকে জানিয়ে দিও!" },
+  { id:"a2-054", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"beschreiben", meaning:"বর্ণনা করা", example:"Beschreibe dein Zimmer!", exampleBn:"তোমার ঘরের বর্ণনা দাও!" },
+  // Verben
+  { id:"a2-055", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"(sich) beschweren", meaning:"অভিযোগ করা", example:"Ich beschwere mich über das Essen.", exampleBn:"আমি খাবার নিয়ে অভিযোগ করি।" },
+  // Wörter
+  { id:"a2-056", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"besonders", meaning:"বিশেষভাবে, বিশেষ করে", example:"Das ist besonders wichtig.", exampleBn:"এটা বিশেষভাবে গুরুত্বপূর্ণ।" },
+  // Verben
+  { id:"a2-057", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"bestätigen", meaning:"নিশ্চিত করা", example:"Bitte bestätigen Sie den Termin.", exampleBn:"দয়া করে অ্যাপয়েন্টমেন্টটা নিশ্চিত করুন।" },
+  // Studium und Beruf
+  { id:"a2-058", level:"A2", topic:"Studium und Beruf", type:"verb", label:"verb", word:"bestehen", meaning:"পাস করা (পরীক্ষায়), টিকে থাকা", example:"Sie besteht die Prüfung.", exampleBn:"সে পরীক্ষায় পাস করে।" },
+  // Familie
+  { id:"a2-059", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Besuch", article:"der", plural:"die Besuche", meaning:"সাক্ষাৎ, বেড়াতে আসা", example:"Wir bekommen Besuch.", exampleBn:"আমাদের বাড়িতে অতিথি আসছেন।" },
+  // Studium und Beruf
+  { id:"a2-060", level:"A2", topic:"Studium und Beruf", type:"verb", label:"verb", word:"(sich) bewerben", meaning:"আবেদন করা (চাকরির জন্য)", example:"Ich bewerbe mich um die Stelle.", exampleBn:"আমি চাকরিটার জন্য আবেদন করি।" },
+  { id:"a2-061", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Bewerbung", article:"die", plural:"die Bewerbungen", meaning:"চাকরির আবেদন", example:"Meine Bewerbung ist fertig.", exampleBn:"আমার চাকরির আবেদন তৈরি।" },
+  // Wetter und Natur
+  { id:"a2-062", level:"A2", topic:"Wetter und Natur", type:"other", label:"adjective", word:"bewölkt", meaning:"মেঘলা", example:"Der Himmel ist bewölkt.", exampleBn:"আকাশ মেঘলা।" },
+  { id:"a2-063", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Wolke", article:"die", plural:"die Wolken", meaning:"মেঘ", example:"Die Wolke ist weiß.", exampleBn:"মেঘটা সাদা।" },
+  // Studium und Beruf
+  { id:"a2-064", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Bibliothek", article:"die", plural:"die Bibliotheken", meaning:"গ্রন্থাগার, লাইব্রেরি", example:"Ich lerne in der Bibliothek.", exampleBn:"আমি লাইব্রেরিতে পড়ি।" },
+  // Wetter und Natur
+  { id:"a2-065", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Blatt", article:"das", plural:"die Blätter", meaning:"পাতা, কাগজের পৃষ্ঠা", example:"Das Blatt ist grün.", exampleBn:"পাতাটা সবুজ।" },
+  // Eigenschaften
+  { id:"a2-066", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"blöd", meaning:"বোকা, বিরক্তিকর (কথ্য)", example:"Das ist blöd.", exampleBn:"এটা বিরক্তিকর।" },
+  // Kommunikation
+  { id:"a2-067", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Blog", article:"der", plural:"die Blogs", meaning:"ব্লগ", example:"Ich schreibe einen Blog.", exampleBn:"আমি একটি ব্লগ লিখি।" },
+  // Eigenschaften
+  { id:"a2-068", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"blond", meaning:"সোনালি চুলের", example:"Sie hat blonde Haare.", exampleBn:"তার সোনালি চুল আছে।" },
+  // Kleidung
+  { id:"a2-069", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Bluse", article:"die", plural:"die Blusen", meaning:"ব্লাউজ", example:"Die Bluse ist rot.", exampleBn:"ব্লাউজটা লাল।" },
+  // Essen und Trinken
+  { id:"a2-070", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Bohne", article:"die", plural:"die Bohnen", meaning:"শিম, বরবটি জাতীয় ডাল", example:"Die Bohne ist grün.", exampleBn:"শিমটা সবুজ।" },
+  { id:"a2-071", level:"A2", topic:"Essen und Trinken", type:"verb", label:"verb", word:"braten", meaning:"ভাজা", example:"Ich brate ein Ei.", exampleBn:"আমি একটি ডিম ভাজি।" },
+  // Körper und Gesundheit
+  { id:"a2-072", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Brille", article:"die", plural:"die Brillen", meaning:"চশমা", example:"Meine Brille ist neu.", exampleBn:"আমার চশমা নতুন।" },
+  // Stadt und Verkehr
+  { id:"a2-073", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Brücke", article:"die", plural:"die Brücken", meaning:"সেতু, ব্রিজ", example:"Die Brücke ist lang.", exampleBn:"সেতুটা লম্বা।" },
+  // Reisen
+  { id:"a2-074", level:"A2", topic:"Reisen", type:"verb", label:"verb", word:"buchen", meaning:"বুক করা, সংরক্ষণ করা", example:"Wir buchen ein Zimmer.", exampleBn:"আমরা একটি ঘর বুক করি।" },
+  // Eigenschaften
+  { id:"a2-075", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"bunt", meaning:"রঙিন", example:"Das Kleid ist bunt.", exampleBn:"পোশাকটা রঙিন।" },
+  // Studium und Beruf
+  { id:"a2-076", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Büro", article:"das", plural:"die Büros", meaning:"অফিস", example:"Mein Büro ist klein.", exampleBn:"আমার অফিস ছোট।" },
+  // Essen und Trinken
+  { id:"a2-077", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Cafeteria", article:"die", plural:"die Cafeterias", meaning:"ক্যাফেটেরিয়া", example:"Wir essen in der Cafeteria.", exampleBn:"আমরা ক্যাফেটেরিয়ায় খাই।" },
+  // Kommunikation
+  { id:"a2-078", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"chatten", meaning:"চ্যাট করা", example:"Ich chatte mit Freunden.", exampleBn:"আমি বন্ধুদের সঙ্গে চ্যাট করি।" },
+  // Freizeit
+  { id:"a2-079", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Club", article:"der", plural:"die Clubs", meaning:"ক্লাব", example:"Der Club ist heute offen.", exampleBn:"ক্লাবটা আজ খোলা।" },
+  { id:"a2-080", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Comic", article:"das", plural:"die Comics", meaning:"কমিকস", example:"Das Comic ist lustig.", exampleBn:"কমিকসটা মজার।" },
+  // Körper und Gesundheit
+  { id:"a2-081", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Creme", article:"die", plural:"die Cremes", meaning:"ক্রিম", example:"Die Creme riecht gut.", exampleBn:"ক্রিমটার গন্ধ ভালো।" },
+  // Wörter
+  { id:"a2-082", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"da(r)", meaning:"সেটার ওপর/সম্পর্কে (darauf, darüber)", example:"Wir sprechen darüber.", exampleBn:"আমরা সেটা সম্পর্কে কথা বলি।" },
+  { id:"a2-083", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"dabei", meaning:"সঙ্গে থাকা, উপস্থিত থাকা", example:"Ich bin morgen dabei.", exampleBn:"আমি আগামীকাল সঙ্গে থাকব।" },
+  { id:"a2-084", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"dafür", meaning:"এর পক্ষে, এর জন্য", example:"Ich bin dafür.", exampleBn:"আমি এর পক্ষে।" },
+  { id:"a2-085", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"dagegen", meaning:"এর বিপক্ষে, এর বিরুদ্ধে", example:"Ich bin dagegen.", exampleBn:"আমি এর বিপক্ষে।" },
+  // Zeit
+  { id:"a2-086", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"damals", meaning:"তখন, সেই সময়ে", example:"Damals war ich jung.", exampleBn:"তখন আমি তরুণ ছিলাম।" },
+  // Wörter
+  { id:"a2-087", level:"A2", topic:"Wörter", type:"other", label:"conjunction", word:"dass", meaning:"যে (অধীন বাক্যে)", example:"Ich weiß, dass er kommt.", exampleBn:"আমি জানি যে সে আসবে।" },
+  // Kommunikation
+  { id:"a2-088", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Datei", article:"die", plural:"die Dateien", meaning:"ফাইল (কম্পিউটারের)", example:"Die Datei ist groß.", exampleBn:"ফাইলটা বড়।" },
+  // Verben
+  { id:"a2-089", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"denken", meaning:"ভাবা, চিন্তা করা", example:"Ich denke an dich.", exampleBn:"আমি তোমার কথা ভাবি।" },
+  // Wörter
+  { id:"a2-090", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"deshalb", meaning:"তাই, সেই কারণে", example:"Es regnet, deshalb bleibe ich zu Hause.", exampleBn:"বৃষ্টি হচ্ছে, তাই আমি বাড়িতে থাকি।" },
+  // Eigenschaften
+  { id:"a2-091", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"deutlich", meaning:"স্পষ্ট", example:"Sprich bitte deutlich!", exampleBn:"দয়া করে স্পষ্ট করে বলো!" },
+  { id:"a2-092", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"dick", meaning:"মোটা", example:"Das Buch ist dick.", exampleBn:"বইটা মোটা।" },
+  // Wörter
+  { id:"a2-093", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Ding", article:"das", plural:"die Dinge", meaning:"জিনিস, বস্তু", example:"Das Ding ist klein.", exampleBn:"জিনিসটা ছোট।" },
+  // Eigenschaften
+  { id:"a2-094", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"direkt", meaning:"সরাসরি", example:"Der Bus fährt direkt.", exampleBn:"বাসটা সরাসরি যায়।" },
+  // Kommunikation
+  { id:"a2-095", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"diskutieren", meaning:"আলোচনা করা", example:"Wir diskutieren über den Plan.", exampleBn:"আমরা পরিকল্পনা নিয়ে আলোচনা করি।" },
+  // Wörter
+  { id:"a2-096", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"doch", meaning:"তবুও, অবশ্যই (জোর দিয়ে)", example:"Komm doch mit!", exampleBn:"চলো তো সঙ্গে!" },
+  // Eigenschaften
+  { id:"a2-097", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"dringend", meaning:"জরুরি", example:"Das ist dringend.", exampleBn:"এটা জরুরি।" },
+  // Wörter
+  { id:"a2-098", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"drinnen", meaning:"ভেতরে", example:"Die Kinder sind drinnen.", exampleBn:"বাচ্চারা ভেতরে আছে।" },
+  { id:"a2-099", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"drüben", meaning:"ওপাশে, ওদিকে", example:"Das Haus ist drüben.", exampleBn:"বাড়িটা ওপাশে।" },
+  // Eigenschaften
+  { id:"a2-100", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"dumm", meaning:"বোকা", example:"Das war dumm von mir.", exampleBn:"এটা আমার বোকামি ছিল।" },
+  { id:"a2-101", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"dunkel", meaning:"অন্ধকার", example:"Das Zimmer ist dunkel.", exampleBn:"ঘরটা অন্ধকার।" },
+  { id:"a2-102", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"dünn", meaning:"পাতলা, চিকন", example:"Das Buch ist dünn.", exampleBn:"বইটা পাতলা।" },
+  // Kommunikation
+  { id:"a2-103", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"E-Book", article:"das", plural:"die E-Books", meaning:"ই-বুক", example:"Ich lese ein E-Book.", exampleBn:"আমি একটি ই-বুক পড়ি।" },
+  // Eigenschaften
+  { id:"a2-104", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"echt", meaning:"আসল, সত্যিই", example:"Das ist echt gut.", exampleBn:"এটা সত্যিই ভালো।" },
+  { id:"a2-105", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"egal", meaning:"যাই হোক, কিছু যায় আসে না", example:"Das ist mir egal.", exampleBn:"আমার কিছু যায় আসে না।" },
+  // Familie
+  { id:"a2-106", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Ehepartner", article:"der", plural:"die Ehepartner", meaning:"জীবনসঙ্গী (স্বামী)", example:"Ihr Ehepartner arbeitet hier.", exampleBn:"তার স্বামী এখানে কাজ করেন।" },
+  // Eigenschaften
+  { id:"a2-107", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"eigen-", meaning:"নিজের, নিজস্ব", example:"Das ist mein eigenes Zimmer.", exampleBn:"এটা আমার নিজের ঘর।" },
+  // Wörter
+  { id:"a2-108", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"eigentlich", meaning:"আসলে, মূলত", example:"Eigentlich habe ich keine Zeit.", exampleBn:"আসলে আমার সময় নেই।" },
+  // Eigenschaften
+  { id:"a2-109", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"einig-", meaning:"কয়েকটি, কিছু", example:"Einige Leute kommen später.", exampleBn:"কয়েকজন লোক পরে আসবেন।" },
+  // Einkaufen
+  { id:"a2-110", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Einkaufszentrum", article:"das", plural:"die Einkaufszentren", meaning:"শপিং সেন্টার", example:"Das Einkaufszentrum ist groß.", exampleBn:"শপিং সেন্টারটা বড়।" },
+  // Verben
+  { id:"a2-111", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"einpacken", meaning:"গুছিয়ে ভরা (ব্যাগে)", example:"Ich packe meine Tasche ein.", exampleBn:"আমি আমার ব্যাগ গুছিয়ে ভরি।" },
+  { id:"a2-112", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"(sich) eintragen", meaning:"নাম লেখানো, তালিকায় ওঠা", example:"Ich trage mich in die Liste ein.", exampleBn:"আমি তালিকায় নাম লেখাই।" },
+  // Eigenschaften
+  { id:"a2-113", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"einverstanden", meaning:"সম্মত, রাজি", example:"Ich bin einverstanden.", exampleBn:"আমি সম্মত।" },
+  { id:"a2-114", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"einzel-", meaning:"একক, আলাদা আলাদা", example:"Jeder einzelne Schüler lernt.", exampleBn:"প্রতিটি আলাদা ছাত্র পড়ে।" },
+  // Wohnen
+  { id:"a2-115", level:"A2", topic:"Wohnen", type:"verb", label:"verb", word:"einziehen", meaning:"নতুন বাসায় ওঠা", example:"Wir ziehen morgen ein.", exampleBn:"আমরা আগামীকাল নতুন বাসায় উঠব।" },
+  // Essen und Trinken
+  { id:"a2-116", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Eis", article:"das", plural:"—", meaning:"আইসক্রিম, বরফ", example:"Ich esse gern Eis.", exampleBn:"আমি আইসক্রিম খেতে পছন্দ করি।" },
+  // Zeit
+  { id:"a2-117", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"endlich", meaning:"অবশেষে", example:"Endlich bist du da!", exampleBn:"অবশেষে তুমি এসেছ!" },
+  // Eigenschaften
+  { id:"a2-118", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"eng", meaning:"সংকীর্ণ, আঁটসাঁট", example:"Die Hose ist eng.", exampleBn:"প্যান্টটা আঁটসাঁট।" },
+  // Wohnen
+  { id:"a2-119", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Erdgeschoss", article:"das", plural:"die Erdgeschosse", meaning:"নিচতলা", example:"Wir wohnen im Erdgeschoss.", exampleBn:"আমরা নিচতলায় থাকি।" },
+  // Studium und Beruf
+  { id:"a2-120", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Erfahrung", article:"die", plural:"die Erfahrungen", meaning:"অভিজ্ঞতা", example:"Sie hat viel Erfahrung.", exampleBn:"তার অনেক অভিজ্ঞতা আছে।" },
+  // Verben
+  { id:"a2-121", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"(sich) erinnern", meaning:"মনে করা, স্মরণ করা", example:"Ich erinnere mich an den Tag.", exampleBn:"আমি দিনটার কথা মনে করি।" },
+  // Körper und Gesundheit
+  { id:"a2-122", level:"A2", topic:"Körper und Gesundheit", type:"other", label:"adjective", word:"erkältet", meaning:"সর্দি লেগেছে এমন", example:"Ich bin erkältet.", exampleBn:"আমার সর্দি লেগেছে।" },
+  // Eigenschaften
+  { id:"a2-123", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"erlaubt", meaning:"অনুমোদিত, অনুমতি আছে এমন", example:"Rauchen ist hier nicht erlaubt.", exampleBn:"এখানে ধূমপান অনুমোদিত নয়।" },
+  // Wörter
+  { id:"a2-124", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Erlaubnis", article:"die", plural:"—", meaning:"অনুমতি", example:"Ich brauche eine Erlaubnis.", exampleBn:"আমার অনুমতি দরকার।" },
+  // Einkaufen
+  { id:"a2-125", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Ermäßigung", article:"die", plural:"die Ermäßigungen", meaning:"ছাড়, মূল্যহ্রাস", example:"Studenten bekommen eine Ermäßigung.", exampleBn:"ছাত্ররা ছাড় পায়।" },
+  // Verben
+  { id:"a2-126", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"erreichen", meaning:"পৌঁছানো, ধরতে পারা", example:"Wir erreichen den Zug.", exampleBn:"আমরা ট্রেনটা ধরতে পারি।" },
+  // Zeit
+  { id:"a2-127", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"erst", meaning:"মাত্র, প্রথমে, কেবল", example:"Es ist erst acht Uhr.", exampleBn:"মাত্র আটটা বাজে।" },
+  // Wörter
+  { id:"a2-128", level:"A2", topic:"Wörter", type:"other", label:"pronoun", word:"etwas", meaning:"কিছু, কোনো কিছু", example:"Ich möchte etwas trinken.", exampleBn:"আমি কিছু পান করতে চাই।" },
+  // Studium und Beruf
+  { id:"a2-129", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Fach", article:"das", plural:"die Fächer", meaning:"বিষয় (পড়ার), তাক", example:"Deutsch ist mein Fach.", exampleBn:"জার্মান আমার বিষয়।" },
+  // Stadt und Verkehr
+  { id:"a2-130", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Fahrplan", article:"der", plural:"die Fahrpläne", meaning:"সময়সূচি (বাস/ট্রেনের)", example:"Der Fahrplan hängt dort.", exampleBn:"সময়সূচিটা ওখানে ঝুলছে।" },
+  // Verben
+  { id:"a2-131", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"fallen", meaning:"পড়ে যাওয়া", example:"Das Kind fällt hin.", exampleBn:"বাচ্চাটা পড়ে যায়।" },
+  // Freizeit
+  { id:"a2-132", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Fan", article:"der", plural:"die Fans", meaning:"ভক্ত, অনুরাগী", example:"Er ist ein Fan von Fußball.", exampleBn:"সে ফুটবলের ভক্ত।" },
+  // Eigenschaften
+  { id:"a2-133", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"fantastisch", meaning:"অসাধারণ, দারুণ", example:"Das Essen ist fantastisch.", exampleBn:"খাবারটা অসাধারণ।" },
+  // Wörter
+  { id:"a2-134", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"fast", meaning:"প্রায়", example:"Es ist fast neun Uhr.", exampleBn:"প্রায় নয়টা বাজে।" },
+  // Eigenschaften
+  { id:"a2-135", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"faul", meaning:"অলস", example:"Er ist heute faul.", exampleBn:"সে আজ অলস।" },
+  // Wohnen
+  { id:"a2-136", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Fenster", article:"das", plural:"die Fenster", meaning:"জানালা", example:"Das Fenster ist offen.", exampleBn:"জানালাটা খোলা।" },
+  // Zeit
+  { id:"a2-137", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Ferien", article:"die", plural:"die Ferien", meaning:"ছুটি (স্কুলের)", example:"Die Ferien beginnen morgen.", exampleBn:"ছুটি আগামীকাল শুরু হবে।" },
+  // Kommunikation
+  { id:"a2-138", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Fernseher", article:"der", plural:"die Fernseher", meaning:"টেলিভিশন, টিভি", example:"Der Fernseher ist neu.", exampleBn:"টিভিটা নতুন।" },
+  // Freizeit
+  { id:"a2-139", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Fest", article:"das", plural:"die Feste", meaning:"উৎসব, অনুষ্ঠান", example:"Das Fest ist am Samstag.", exampleBn:"উৎসবটা শনিবারে।" },
+  { id:"a2-140", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Festival", article:"das", plural:"die Festivals", meaning:"উৎসব (সংগীত/চলচ্চিত্রের)", example:"Das Festival dauert drei Tage.", exampleBn:"উৎসবটা তিন দিন চলবে।" },
+  // Eigenschaften
+  { id:"a2-141", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"fett", meaning:"চর্বিযুক্ত, মোটা (খাবার)", example:"Das Fleisch ist fett.", exampleBn:"মাংসটা চর্বিযুক্ত।" },
+  // Körper und Gesundheit
+  { id:"a2-142", level:"A2", topic:"Körper und Gesundheit", type:"other", label:"adjective", word:"fit", meaning:"ফিট, সুস্থ ও সক্রিয়", example:"Sie ist sehr fit.", exampleBn:"সে খুব ফিট।" },
+  // Eigenschaften
+  { id:"a2-143", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"fleißig", meaning:"পরিশ্রমী", example:"Der Schüler ist fleißig.", exampleBn:"ছাত্রটা পরিশ্রমী।" },
+  // Einkaufen
+  { id:"a2-144", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Flohmarkt", article:"der", plural:"die Flohmärkte", meaning:"পুরনো জিনিসের বাজার", example:"Der Flohmarkt ist am Sonntag.", exampleBn:"পুরনো জিনিসের বাজার রবিবারে।" },
+  // Reisen
+  { id:"a2-145", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Flug", article:"der", plural:"die Flüge", meaning:"ফ্লাইট, বিমানযাত্রা", example:"Der Flug dauert zwei Stunden.", exampleBn:"ফ্লাইটটা দুই ঘণ্টা লাগে।" },
+  // Wetter und Natur
+  { id:"a2-146", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Fluss", article:"der", plural:"die Flüsse", meaning:"নদী", example:"Der Fluss ist breit.", exampleBn:"নদীটা প্রশস্ত।" },
+  // Kommunikation
+  { id:"a2-147", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Fotoapparat", article:"der", plural:"die Fotoapparate", meaning:"ক্যামেরা (ছবি তোলার)", example:"Mein Fotoapparat ist alt.", exampleBn:"আমার ক্যামেরা পুরনো।" },
+  // Freizeit
+  { id:"a2-148", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"fotografieren", meaning:"ছবি তোলা", example:"Ich fotografiere die Stadt.", exampleBn:"আমি শহরের ছবি তুলি।" },
+  // Eigenschaften
+  { id:"a2-149", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"freiwillig", meaning:"স্বেচ্ছায়, স্বেচ্ছাসেবী", example:"Sie arbeitet freiwillig.", exampleBn:"সে স্বেচ্ছায় কাজ করে।" },
+  { id:"a2-150", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"freundlich", meaning:"বন্ধুসুলভ, ভদ্র", example:"Die Frau ist freundlich.", exampleBn:"মহিলাটি বন্ধুসুলভ।" },
+  { id:"a2-151", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"frisch", meaning:"তাজা, সতেজ", example:"Das Brot ist frisch.", exampleBn:"রুটিটা তাজা।" },
+  { id:"a2-152", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"froh", meaning:"খুশি, আনন্দিত", example:"Ich bin froh.", exampleBn:"আমি খুশি।" },
+  // Zeit
+  { id:"a2-153", level:"A2", topic:"Zeit", type:"other", label:"adjective", word:"früh", meaning:"ভোরে, আগেভাগে", example:"Ich stehe früh auf.", exampleBn:"আমি ভোরে উঠি।" },
+  // Körper und Gesundheit
+  { id:"a2-154", level:"A2", topic:"Körper und Gesundheit", type:"verb", label:"verb", word:"(sich) fühlen", meaning:"অনুভব করা", example:"Ich fühle mich gut.", exampleBn:"আমি ভালো অনুভব করি।" },
+  // Stadt und Verkehr
+  { id:"a2-155", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Führerschein", article:"der", plural:"die Führerscheine", meaning:"ড্রাইভিং লাইসেন্স", example:"Er hat einen Führerschein.", exampleBn:"তার ড্রাইভিং লাইসেন্স আছে।" },
+  // Stadt
+  { id:"a2-156", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Fundsachen", article:"die", plural:"die Fundsachen", meaning:"হারানো জিনিসপত্র", example:"Die Fundsachen sind im Büro.", exampleBn:"হারানো জিনিসপত্র অফিসে আছে।" },
+  // Eigenschaften
+  { id:"a2-157", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"furchtbar", meaning:"ভয়ানক, ভীষণ খারাপ", example:"Das Wetter ist furchtbar.", exampleBn:"আবহাওয়া ভীষণ খারাপ।" },
+  // Essen und Trinken
+  { id:"a2-158", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Gabel", article:"die", plural:"die Gabeln", meaning:"কাঁটাচামচ", example:"Die Gabel liegt links.", exampleBn:"কাঁটাচামচটা বাঁয়ে আছে।" },
+  // Eigenschaften
+  { id:"a2-159", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"ganz", meaning:"পুরো, সম্পূর্ণ", example:"Ich habe den ganzen Tag Zeit.", exampleBn:"আমার সারাদিন সময় আছে।" },
+  // Wohnen
+  { id:"a2-160", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Garage", article:"die", plural:"die Garagen", meaning:"গ্যারেজ", example:"Das Auto steht in der Garage.", exampleBn:"গাড়িটা গ্যারেজে আছে।" },
+  // Familie
+  { id:"a2-161", level:"A2", topic:"Familie", type:"other", label:"noun", word:"Geburts-", meaning:"জন্ম- (Geburtsjahr, Geburtsort, Geburtstag)", example:"Mein Geburtstag ist im Mai.", exampleBn:"আমার জন্মদিন মে মাসে।" },
+  // Kommunikation
+  { id:"a2-162", level:"A2", topic:"Kommunikation", type:"other", label:"adjective", word:"geehrt-", meaning:"সম্মানিত (চিঠিতে: Sehr geehrte...)", example:"Sehr geehrte Frau Müller,", exampleBn:"সম্মানিত মিসেস মুলার," },
+  // Eigenschaften
+  { id:"a2-163", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"gefährlich", meaning:"বিপজ্জনক", example:"Die Straße ist gefährlich.", exampleBn:"রাস্তাটা বিপজ্জনক।" },
+  // Wörter
+  { id:"a2-164", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Gegenteil", article:"das", plural:"die Gegenteile", meaning:"বিপরীত, উল্টো", example:"Das Gegenteil ist richtig.", exampleBn:"উল্টোটাই ঠিক।" },
+  { id:"a2-165", level:"A2", topic:"Wörter", type:"other", label:"preposition", word:"gegenüber", meaning:"বিপরীতে, মুখোমুখি", example:"Das Café ist gegenüber dem Bahnhof.", exampleBn:"ক্যাফেটা স্টেশনের বিপরীতে।" },
+  // Studium und Beruf
+  { id:"a2-166", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Gehalt", article:"das", plural:"die Gehälter", meaning:"বেতন", example:"Mein Gehalt kommt am Monatsende.", exampleBn:"আমার বেতন মাসের শেষে আসে।" },
+  // Einkaufen
+  { id:"a2-167", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Geldbörse", article:"die", plural:"die Geldbörsen", meaning:"মানিব্যাগ, পার্স", example:"Meine Geldbörse ist leer.", exampleBn:"আমার মানিব্যাগ খালি।" },
+  // Eigenschaften
+  { id:"a2-168", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"genau", meaning:"ঠিক, নির্ভুল", example:"Das ist genau richtig.", exampleBn:"এটা একদম ঠিক।" },
+  // Wörter
+  { id:"a2-169", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"genug", meaning:"যথেষ্ট", example:"Ich habe genug Zeit.", exampleBn:"আমার যথেষ্ট সময় আছে।" },
+  // Kommunikation
+  { id:"a2-170", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Gerät", article:"das", plural:"die Geräte", meaning:"যন্ত্রপাতি, সরঞ্জাম", example:"Das Gerät funktioniert gut.", exampleBn:"যন্ত্রটা ভালো কাজ করে।" },
+  // Essen und Trinken
+  { id:"a2-171", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Gericht", article:"das", plural:"die Gerichte", meaning:"খাবার পদ, আদালত", example:"Das Gericht schmeckt gut.", exampleBn:"খাবার পদটা সুস্বাদু।" },
+  // Studium und Beruf
+  { id:"a2-172", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Geschichte", article:"die", plural:"die Geschichten", meaning:"ইতিহাস, গল্প", example:"Ich lese eine Geschichte.", exampleBn:"আমি একটি গল্প পড়ি।" },
+  // Essen und Trinken
+  { id:"a2-173", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Geschirr", article:"das", plural:"—", meaning:"বাসনপত্র", example:"Das Geschirr ist sauber.", exampleBn:"বাসনপত্র পরিষ্কার।" },
+  // Körper und Gesundheit
+  { id:"a2-174", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Gesicht", article:"das", plural:"die Gesichter", meaning:"মুখ, মুখমণ্ডল", example:"Ihr Gesicht ist freundlich.", exampleBn:"তার মুখ বন্ধুসুলভ দেখায়।" },
+  { id:"a2-175", level:"A2", topic:"Körper und Gesundheit", type:"other", label:"adjective", word:"gesund", meaning:"সুস্থ, স্বাস্থ্যকর", example:"Obst ist gesund.", exampleBn:"ফল স্বাস্থ্যকর।" },
+  { id:"a2-176", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Gesundheit", article:"die", plural:"—", meaning:"স্বাস্থ্য", example:"Gesundheit ist wichtig.", exampleBn:"স্বাস্থ্য গুরুত্বপূর্ণ।" },
+  // Wetter und Natur
+  { id:"a2-177", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Gewitter", article:"das", plural:"die Gewitter", meaning:"বজ্রঝড়", example:"Das Gewitter kommt heute Nacht.", exampleBn:"আজ রাতে বজ্রঝড় আসবে।" },
+  // Freizeit
+  { id:"a2-178", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Gitarre", article:"die", plural:"die Gitarren", meaning:"গিটার", example:"Sie spielt Gitarre.", exampleBn:"সে গিটার বাজায়।" },
+  // Körper und Gesundheit
+  { id:"a2-179", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Grippe", article:"die", plural:"—", meaning:"ফ্লু, ইনফ্লুয়েঞ্জা", example:"Er hat die Grippe.", exampleBn:"তার ফ্লু হয়েছে।" },
+  { id:"a2-180", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Hals", article:"der", plural:"die Hälse", meaning:"গলা, ঘাড়", example:"Mein Hals tut weh.", exampleBn:"আমার গলা ব্যথা করছে।" },
+  // Essen und Trinken
+  { id:"a2-181", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Hamburger", article:"der", plural:"die Hamburger", meaning:"হ্যামবার্গার", example:"Ich esse einen Hamburger.", exampleBn:"আমি একটি হ্যামবার্গার খাই।" },
+  // Verben
+  { id:"a2-182", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"hängen", meaning:"ঝুলানো, ঝুলে থাকা", example:"Das Bild hängt an der Wand.", exampleBn:"ছবিটা দেয়ালে ঝুলছে।" },
+  // Eigenschaften
+  { id:"a2-183", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"hart", meaning:"শক্ত, কঠিন", example:"Das Brot ist hart.", exampleBn:"রুটিটা শক্ত।" },
+  { id:"a2-184", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"hässlich", meaning:"কুৎসিত, দেখতে খারাপ", example:"Das Haus ist hässlich.", exampleBn:"বাড়িটা দেখতে খারাপ।" },
+  // Stadt
+  { id:"a2-185", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Hauptstadt", article:"die", plural:"die Hauptstädte", meaning:"রাজধানী", example:"Dhaka ist die Hauptstadt.", exampleBn:"ঢাকা রাজধানী।" },
+  // Wohnen
+  { id:"a2-186", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Haushalt", article:"der", plural:"die Haushalte", meaning:"সংসার, গৃহস্থালি", example:"Sie führt den Haushalt.", exampleBn:"তিনি সংসার চালান।" },
+  // Studium und Beruf
+  { id:"a2-187", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Heft", article:"das", plural:"die Hefte", meaning:"খাতা", example:"Mein Heft ist voll.", exampleBn:"আমার খাতা ভরে গেছে।" },
+  // Wetter und Natur
+  { id:"a2-188", level:"A2", topic:"Wetter und Natur", type:"other", label:"adjective", word:"heiß", meaning:"গরম (আবহাওয়া/খাবার)", example:"Der Tee ist heiß.", exampleBn:"চা গরম।" },
+  // Wohnen
+  { id:"a2-189", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Heizung", article:"die", plural:"die Heizungen", meaning:"হিটার, তাপব্যবস্থা", example:"Die Heizung ist an.", exampleBn:"হিটার চালু আছে।" },
+  // Kleidung
+  { id:"a2-190", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Hemd", article:"das", plural:"die Hemden", meaning:"শার্ট", example:"Das Hemd ist weiß.", exampleBn:"শার্টটা সাদা।" },
+  // Wörter
+  { id:"a2-191", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"her", meaning:"এদিকে, এখানে (আসা বোঝাতে)", example:"Komm bitte her!", exampleBn:"দয়া করে এদিকে এসো!" },
+  { id:"a2-192", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"heraus", meaning:"বাইরে (ভেতর থেকে)", example:"Komm bitte heraus!", exampleBn:"দয়া করে বাইরে এসো!" },
+  { id:"a2-193", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"herein", meaning:"ভেতরে (বাইরে থেকে)", example:"Komm bitte herein!", exampleBn:"দয়া করে ভেতরে এসো!" },
+  // Studium und Beruf
+  { id:"a2-194", level:"A2", topic:"Studium und Beruf", type:"verb", label:"verb", word:"herstellen", meaning:"উৎপাদন করা, তৈরি করা (কারখানায়)", example:"Die Firma stellt Autos her.", exampleBn:"কোম্পানিটা গাড়ি উৎপাদন করে।" },
+  // Kommunikation
+  { id:"a2-195", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"herunterladen", meaning:"ডাউনলোড করা", example:"Ich lade die Datei herunter.", exampleBn:"আমি ফাইলটা ডাউনলোড করি।" },
+  // Wetter und Natur
+  { id:"a2-196", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Himmel", article:"der", plural:"—", meaning:"আকাশ", example:"Der Himmel ist blau.", exampleBn:"আকাশ নীল।" },
+  // Wörter
+  { id:"a2-197", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"hin", meaning:"ওদিকে, সেখানে (যাওয়া বোঝাতে)", example:"Geh bitte hin!", exampleBn:"দয়া করে ওদিকে যাও!" },
+  { id:"a2-198", level:"A2", topic:"Wörter", type:"other", label:"preposition", word:"hinter", meaning:"পেছনে (কোনো কিছুর)", example:"Der Garten ist hinter dem Haus.", exampleBn:"বাগানটা বাড়ির পেছনে।" },
+  // Verben
+  { id:"a2-199", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"hoffen", meaning:"আশা করা", example:"Ich hoffe auf gutes Wetter.", exampleBn:"আমি ভালো আবহাওয়ার আশা করি।" },
+  // Wörter
+  { id:"a2-200", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"hoffentlich", meaning:"আশা করি", example:"Hoffentlich kommt er bald.", exampleBn:"আশা করি সে শীঘ্রই আসবে।" },
+  // Kommunikation
+  { id:"a2-201", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Homepage", article:"die", plural:"die Homepages", meaning:"হোমপেজ, ওয়েবসাইটের প্রথম পৃষ্ঠা", example:"Die Homepage ist neu.", exampleBn:"হোমপেজটা নতুন।" },
+  // Kleidung
+  { id:"a2-202", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Hose", article:"die", plural:"die Hosen", meaning:"প্যান্ট", example:"Die Hose ist blau.", exampleBn:"প্যান্টটা নীল।" },
+  // Körper und Gesundheit
+  { id:"a2-203", level:"A2", topic:"Körper und Gesundheit", type:"verb", label:"verb", word:"husten", meaning:"কাশি দেওয়া", example:"Er hustet viel.", exampleBn:"সে অনেক কাশি দিচ্ছে।" },
+  // Wörter
+  { id:"a2-204", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Idee", article:"die", plural:"die Ideen", meaning:"ধারণা, আইডিয়া (ভাবনা)", example:"Das ist eine gute Idee.", exampleBn:"এটা একটি ভালো আইডিয়া।" },
+  // Kommunikation
+  { id:"a2-205", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"(sich) informieren", meaning:"তথ্য নেওয়া, জানা", example:"Ich informiere mich über den Kurs.", exampleBn:"আমি কোর্স সম্পর্কে তথ্য নিই।" },
+  // Reisen
+  { id:"a2-206", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Insel", article:"die", plural:"die Inseln", meaning:"দ্বীপ", example:"Die Insel ist klein.", exampleBn:"দ্বীপটা ছোট।" },
+  // Freizeit
+  { id:"a2-207", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Instrument", article:"das", plural:"die Instrumente", meaning:"বাদ্যযন্ত্র", example:"Sie spielt ein Instrument.", exampleBn:"সে একটি বাদ্যযন্ত্র বাজায়।" },
+  // Eigenschaften
+  { id:"a2-208", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"intelligent", meaning:"বুদ্ধিমান", example:"Das Kind ist intelligent.", exampleBn:"বাচ্চাটা বুদ্ধিমান।" },
+  // Wörter
+  { id:"a2-209", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Interesse", article:"das", plural:"die Interessen", meaning:"আগ্রহ", example:"Ich habe Interesse an Musik.", exampleBn:"সংগীতে আমার আগ্রহ আছে।" },
+  // Verben
+  { id:"a2-210", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"(sich) interessieren", meaning:"আগ্রহী হওয়া", example:"Ich interessiere mich für Deutsch.", exampleBn:"আমি জার্মান ভাষায় আগ্রহী।" },
+  // Eigenschaften
+  { id:"a2-211", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"interessant", meaning:"আকর্ষণীয়, মজার (বিষয়)", example:"Das Buch ist interessant.", exampleBn:"বইটা আকর্ষণীয়।" },
+  // Kommunikation
+  { id:"a2-212", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Interview", article:"das", plural:"die Interviews", meaning:"সাক্ষাৎকার, ইন্টারভিউ", example:"Das Interview dauert zehn Minuten.", exampleBn:"সাক্ষাৎকারটা দশ মিনিট চলবে।" },
+  // Kleidung
+  { id:"a2-213", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Jeans", article:"die", plural:"die Jeans", meaning:"জিন্স প্যান্ট", example:"Die Jeans ist neu.", exampleBn:"জিন্স প্যান্টটা নতুন।" },
+  // Wörter
+  { id:"a2-214", level:"A2", topic:"Wörter", type:"other", label:"pronoun", word:"jeder", meaning:"প্রত্যেকে, প্রতিটি (পুংলিঙ্গ)", example:"Jeder Tag ist wichtig.", exampleBn:"প্রতিটি দিন গুরুত্বপূর্ণ।" },
+  { id:"a2-215", level:"A2", topic:"Wörter", type:"other", label:"pronoun", word:"jemand", meaning:"কেউ, কেউ একজন", example:"Jemand wartet draußen.", exampleBn:"কেউ বাইরে অপেক্ষা করছে।" },
+  // Freizeit
+  { id:"a2-216", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"joggen", meaning:"জগিং করা, ধীরে দৌড়ানো", example:"Ich jogge im Park.", exampleBn:"আমি পার্কে জগিং করি।" },
+  // Reisen
+  { id:"a2-217", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Jugendherberge", article:"die", plural:"die Jugendherbergen", meaning:"যুব হোস্টেল", example:"Die Jugendherberge ist billig.", exampleBn:"যুব হোস্টেলটা সস্তা।" },
+  // Menschen
+  { id:"a2-218", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Jugendliche", article:"die", plural:"die Jugendlichen", meaning:"কিশোরী, তরুণী", example:"Die Jugendliche lernt Deutsch.", exampleBn:"কিশোরীটি জার্মান শেখে।" },
+  // Zeit
+  { id:"a2-219", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Kalender", article:"der", plural:"die Kalender", meaning:"ক্যালেন্ডার, পঞ্জিকা", example:"Der Kalender hängt an der Wand.", exampleBn:"ক্যালেন্ডারটা দেয়ালে ঝুলছে।" },
+  // Wetter und Natur
+  { id:"a2-220", level:"A2", topic:"Wetter und Natur", type:"other", label:"adjective", word:"kalt", meaning:"ঠান্ডা", example:"Es ist heute kalt.", exampleBn:"আজ ঠান্ডা।" },
+  // Kommunikation
+  { id:"a2-221", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Kamera", article:"die", plural:"die Kameras", meaning:"ক্যামেরা (ডিজিটাল)", example:"Meine Kamera ist klein.", exampleBn:"আমার ক্যামেরা ছোট।" },
+  // Essen und Trinken
+  { id:"a2-222", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Käse", article:"der", plural:"—", meaning:"পনির, চিজ", example:"Ich esse gern Käse.", exampleBn:"আমি পনির খেতে পছন্দ করি।" },
+  // Wetter und Natur
+  { id:"a2-223", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Katze", article:"die", plural:"die Katzen", meaning:"বিড়াল", example:"Die Katze schläft.", exampleBn:"বিড়ালটা ঘুমাচ্ছে।" },
+  // Einkaufen
+  { id:"a2-224", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Kaufhaus", article:"das", plural:"die Kaufhäuser", meaning:"ডিপার্টমেন্ট স্টোর", example:"Das Kaufhaus ist in der Stadt.", exampleBn:"ডিপার্টমেন্ট স্টোরটা শহরে।" },
+  // Wohnen
+  { id:"a2-225", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Keller", article:"der", plural:"die Keller", meaning:"বেসমেন্ট, মাটির নিচের ঘর", example:"Der Keller ist dunkel.", exampleBn:"বেসমেন্টটা অন্ধকার।" },
+  // Studium und Beruf
+  { id:"a2-226", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Kenntnisse", article:"die", plural:"die Kenntnisse", meaning:"জ্ঞান, দক্ষতা (ভাষা/বিষয়ে)", example:"Sie hat gute Deutschkenntnisse.", exampleBn:"তার জার্মান জ্ঞান ভালো।" },
+  // Kleidung
+  { id:"a2-227", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Kette", article:"die", plural:"die Ketten", meaning:"শিকল, গলার হার", example:"Die Kette ist aus Gold.", exampleBn:"হারটা সোনার।" },
+  // Stadt
+  { id:"a2-228", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Kirche", article:"die", plural:"die Kirchen", meaning:"গির্জা", example:"Die Kirche ist alt.", exampleBn:"গির্জাটা পুরনো।" },
+  // Verben
+  { id:"a2-229", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"klappen", meaning:"সফল হওয়া, ঠিকঠাক চলা", example:"Das klappt gut.", exampleBn:"এটা ভালোভাবে চলছে।" },
+  // Freizeit
+  { id:"a2-230", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Klavier", article:"das", plural:"die Klaviere", meaning:"পিয়ানো", example:"Sie spielt Klavier.", exampleBn:"সে পিয়ানো বাজায়।" },
+  // Kleidung
+  { id:"a2-231", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Kleid", article:"das", plural:"die Kleider", meaning:"পোশাক, ড্রেস (মেয়েদের)", example:"Das Kleid ist schön.", exampleBn:"ড্রেসটা সুন্দর।" },
+  // Eigenschaften
+  { id:"a2-232", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"klug", meaning:"চালাক, জ্ঞানী", example:"Das war klug.", exampleBn:"এটা চালাকির কাজ ছিল।" },
+  { id:"a2-233", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"komisch", meaning:"অদ্ভুত, হাস্যকর", example:"Das ist komisch.", exampleBn:"এটা অদ্ভুত।" },
+  // Kommunikation
+  { id:"a2-234", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Kontakt", article:"der", plural:"die Kontakte", meaning:"যোগাযোগ, সংস্পর্শ", example:"Wir haben Kontakt.", exampleBn:"আমাদের যোগাযোগ আছে।" },
+  // Verben
+  { id:"a2-235", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"kontrollieren", meaning:"পরীক্ষা করা, নিয়ন্ত্রণ করা", example:"Er kontrolliert die Tickets.", exampleBn:"সে টিকিটগুলো পরীক্ষা করে।" },
+  // Freizeit
+  { id:"a2-236", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Konzert", article:"das", plural:"die Konzerte", meaning:"কনসার্ট, সংগীতানুষ্ঠান", example:"Das Konzert beginnt um acht.", exampleBn:"কনসার্ট আটটায় শুরু হবে।" },
+  // Körper und Gesundheit
+  { id:"a2-237", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Körper", article:"der", plural:"die Körper", meaning:"শরীর, দেহ", example:"Sport ist gut für den Körper.", exampleBn:"খেলাধুলা শরীরের জন্য ভালো।" },
+  { id:"a2-238", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Kosmetik", article:"die", plural:"—", meaning:"প্রসাধনী", example:"Sie kauft Kosmetik.", exampleBn:"সে প্রসাধনী কেনে।" },
+  // Einkaufen
+  { id:"a2-239", level:"A2", topic:"Einkaufen", type:"other", label:"adjective", word:"kostenlos", meaning:"বিনামূল্যে, ফ্রি", example:"Der Kurs ist kostenlos.", exampleBn:"কোর্সটা বিনামূল্যে।" },
+  // Körper und Gesundheit
+  { id:"a2-240", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Krankenhaus", article:"das", plural:"die Krankenhäuser", meaning:"হাসপাতাল", example:"Das Krankenhaus ist groß.", exampleBn:"হাসপাতালটা বড়।" },
+  { id:"a2-241", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Krankenkasse", article:"die", plural:"die Krankenkassen", meaning:"স্বাস্থ্যবিমা প্রতিষ্ঠান", example:"Die Krankenkasse zahlt das.", exampleBn:"স্বাস্থ্যবিমা প্রতিষ্ঠান এটা পরিশোধ করে।" },
+  { id:"a2-242", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Krankheit", article:"die", plural:"die Krankheiten", meaning:"অসুখ, রোগ", example:"Die Krankheit ist gefährlich.", exampleBn:"রোগটা বিপজ্জনক।" },
+  // Einkaufen
+  { id:"a2-243", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Kredit", article:"der", plural:"die Kredite", meaning:"ঋণ, ক্রেডিট", example:"Er braucht einen Kredit.", exampleBn:"তার ঋণ দরকার।" },
+  // Stadt und Verkehr
+  { id:"a2-244", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Kreuzung", article:"die", plural:"die Kreuzungen", meaning:"চৌরাস্তা, মোড়", example:"Die Kreuzung ist gefährlich.", exampleBn:"মোড়টা বিপজ্জনক।" },
+  // Freizeit
+  { id:"a2-245", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Krimi", article:"der", plural:"die Krimis", meaning:"অপরাধমূলক গল্প/সিনেমা", example:"Der Krimi ist spannend.", exampleBn:"অপরাধমূলক সিনেমাটা রোমাঞ্চকর।" },
+  // Wetter und Natur
+  { id:"a2-246", level:"A2", topic:"Wetter und Natur", type:"other", label:"adjective", word:"kühl", meaning:"শীতল, ঠান্ডা (হালকা)", example:"Es ist kühl heute.", exampleBn:"আজ শীতল।" },
+  // Freizeit
+  { id:"a2-247", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Kultur", article:"die", plural:"die Kulturen", meaning:"সংস্কৃতি", example:"Ich mag die deutsche Kultur.", exampleBn:"আমি জার্মান সংস্কৃতি পছন্দ করি।" },
+  // Studium und Beruf
+  { id:"a2-248", level:"A2", topic:"Studium und Beruf", type:"verb", label:"verb", word:"kündigen", meaning:"চাকরি/চুক্তি বাতিল করা, ছেড়ে দেওয়া", example:"Sie kündigt ihren Job.", exampleBn:"সে তার চাকরি ছেড়ে দেয়।" },
+  // Freizeit
+  { id:"a2-249", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Kunst", article:"die", plural:"die Künste", meaning:"শিল্পকলা", example:"Kunst ist interessant.", exampleBn:"শিল্পকলা আকর্ষণীয়।" },
+  // Wohnen
+  { id:"a2-250", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Lampe", article:"die", plural:"die Lampen", meaning:"বাতি, ল্যাম্প", example:"Die Lampe ist hell.", exampleBn:"বাতিটা উজ্জ্বল।" },
+  // Wetter und Natur
+  { id:"a2-251", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Landschaft", article:"die", plural:"die Landschaften", meaning:"প্রাকৃতিক দৃশ্য, ভূদৃশ্য", example:"Die Landschaft ist schön.", exampleBn:"প্রাকৃতিক দৃশ্যটা সুন্দর।" },
+  // Eigenschaften
+  { id:"a2-252", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"langweilig", meaning:"একঘেয়ে, বিরক্তিকর (সময়)", example:"Der Film ist langweilig.", exampleBn:"সিনেমাটা একঘেয়ে।" },
+  // Kommunikation
+  { id:"a2-253", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Laptop", article:"der", plural:"die Laptops", meaning:"ল্যাপটপ", example:"Mein Laptop ist neu.", exampleBn:"আমার ল্যাপটপ নতুন।" },
+  // Verben
+  { id:"a2-254", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"lassen", meaning:"ছেড়ে দেওয়া, করতে দেওয়া, রেখে যাওয়া", example:"Lass mich bitte gehen!", exampleBn:"দয়া করে আমাকে যেতে দাও!" },
+  // Eigenschaften
+  { id:"a2-255", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"leer", meaning:"খালি", example:"Das Glas ist leer.", exampleBn:"গ্লাসটা খালি।" },
+  // Menschen
+  { id:"a2-256", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"leidtun", meaning:"দুঃখিত হওয়া, খারাপ লাগা", example:"Es tut mir leid.", exampleBn:"আমি দুঃখিত।" },
+  // Verben
+  { id:"a2-257", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"leihen", meaning:"ধার দেওয়া/নেওয়া", example:"Kannst du mir Geld leihen?", exampleBn:"তুমি কি আমাকে টাকা ধার দিতে পারো?" },
+  // Einkaufen
+  { id:"a2-258", level:"A2", topic:"Einkaufen", type:"verb", label:"verb", word:"liefern", meaning:"সরবরাহ করা, পৌঁছে দেওয়া (পণ্য)", example:"Die Firma liefert das Paket.", exampleBn:"কোম্পানিটা প্যাকেটটা পৌঁছে দেয়।" },
+  // Kommunikation
+  { id:"a2-259", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Link", article:"der", plural:"die Links", meaning:"লিংক (ওয়েবের)", example:"Der Link funktioniert nicht.", exampleBn:"লিংকটা কাজ করছে না।" },
+  // Essen und Trinken
+  { id:"a2-260", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Löffel", article:"der", plural:"die Löffel", meaning:"চামচ", example:"Der Löffel ist sauber.", exampleBn:"চামচটা পরিষ্কার।" },
+  // Menschen
+  { id:"a2-261", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Lüge", article:"die", plural:"die Lügen", meaning:"মিথ্যা কথা", example:"Das ist eine Lüge.", exampleBn:"এটা মিথ্যা কথা।" },
+  { id:"a2-262", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"lügen", meaning:"মিথ্যা বলা", example:"Er lügt oft.", exampleBn:"সে প্রায়ই মিথ্যা বলে।" },
+  { id:"a2-263", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Lust", article:"die", plural:"—", meaning:"ইচ্ছা, মন চাওয়া", example:"Ich habe Lust auf Tee.", exampleBn:"আমার চা খেতে মন চাইছে।" },
+  // Körper und Gesundheit
+  { id:"a2-264", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Magen", article:"der", plural:"die Mägen", meaning:"পাকস্থলী, পেট (ভেতরের)", example:"Mein Magen tut weh.", exampleBn:"আমার পেট ব্যথা করছে।" },
+  // Kommunikation
+  { id:"a2-265", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Mailbox", article:"die", plural:"die Mailboxen", meaning:"ভয়েসমেইল বাক্স", example:"Sprich auf die Mailbox!", exampleBn:"ভয়েসমেইলে বার্তা রাখো!" },
+  // Wörter
+  { id:"a2-266", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"mal", meaning:"একবার, তো (কথ্য জোর)", example:"Komm mal her!", exampleBn:"একবার এদিকে এসো তো!" },
+  // Zeit
+  { id:"a2-267", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Mal", article:"das", plural:"die Male", meaning:"বার, দফা", example:"Das erste Mal war schwer.", exampleBn:"প্রথমবার কঠিন ছিল।" },
+  // Freizeit
+  { id:"a2-268", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"malen", meaning:"আঁকা, রং করা", example:"Die Kinder malen ein Bild.", exampleBn:"বাচ্চারা একটি ছবি আঁকছে।" },
+  // Wörter
+  { id:"a2-269", level:"A2", topic:"Wörter", type:"other", label:"pronoun", word:"manch-", meaning:"কোনো কোনো, অনেকেই", example:"Manche Leute kommen zu spät.", exampleBn:"কোনো কোনো লোক দেরি করে আসে।" },
+  // Zeit
+  { id:"a2-270", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"manchmal", meaning:"মাঝে মাঝে", example:"Manchmal regnet es.", exampleBn:"মাঝে মাঝে বৃষ্টি হয়।" },
+  // Freizeit
+  { id:"a2-271", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Mannschaft", article:"die", plural:"die Mannschaften", meaning:"দল, টিম (খেলার)", example:"Die Mannschaft gewinnt.", exampleBn:"দলটা জেতে।" },
+  // Kleidung
+  { id:"a2-272", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Mantel", article:"der", plural:"die Mäntel", meaning:"কোট, লম্বা জ্যাকেট", example:"Der Mantel ist warm.", exampleBn:"কোটটা গরম।" },
+  // Einkaufen
+  { id:"a2-273", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Markt", article:"der", plural:"die Märkte", meaning:"বাজার", example:"Der Markt ist am Samstag.", exampleBn:"বাজার শনিবারে বসে।" },
+  // Körper und Gesundheit
+  { id:"a2-274", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Medikament", article:"das", plural:"die Medikamente", meaning:"ওষুধ", example:"Das Medikament hilft.", exampleBn:"ওষুধটা কাজ করে।" },
+  // Kommunikation
+  { id:"a2-275", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"meinen", meaning:"মনে করা, বলতে চাওয়া", example:"Was meinst du?", exampleBn:"তুমি কী মনে করো?" },
+  { id:"a2-276", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Meinung", article:"die", plural:"die Meinungen", meaning:"মতামত", example:"Das ist meine Meinung.", exampleBn:"এটা আমার মতামত।" },
+  // Zeit
+  { id:"a2-277", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"meistens", meaning:"বেশিরভাগ সময়, সাধারণত", example:"Meistens stehe ich früh auf.", exampleBn:"বেশিরভাগ সময় আমি ভোরে উঠি।" },
+  // Wörter
+  { id:"a2-278", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Menge", article:"die", plural:"die Mengen", meaning:"পরিমাণ, অনেকটা", example:"Eine Menge Leute sind da.", exampleBn:"অনেক লোক আছে।" },
+  // Verben
+  { id:"a2-279", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"merken", meaning:"লক্ষ্য করা, মনে রাখা", example:"Ich merke mir das Wort.", exampleBn:"আমি শব্দটা মনে রাখি।" },
+  // Studium und Beruf
+  { id:"a2-280", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Messe", article:"die", plural:"die Messen", meaning:"মেলা, বাণিজ্যমেলা", example:"Die Messe ist in Berlin.", exampleBn:"মেলাটা বার্লিনে।" },
+  // Essen und Trinken
+  { id:"a2-281", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Messer", article:"das", plural:"die Messer", meaning:"ছুরি", example:"Das Messer ist scharf.", exampleBn:"ছুরিটা ধারালো।" },
+  // Wörter
+  { id:"a2-282", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"mindestens", meaning:"কমপক্ষে, অন্তত", example:"Das dauert mindestens eine Stunde.", exampleBn:"এটা কমপক্ষে এক ঘণ্টা লাগবে।" },
+  // Essen und Trinken
+  { id:"a2-283", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Mineralwasser", article:"das", plural:"—", meaning:"মিনারেল ওয়াটার", example:"Ich trinke Mineralwasser.", exampleBn:"আমি মিনারেল ওয়াটার পান করি।" },
+  // Studium und Beruf
+  { id:"a2-284", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Mitarbeiter", article:"der", plural:"die Mitarbeiter", meaning:"কর্মচারী, সহকর্মী (পুরুষ)", example:"Der Mitarbeiter hilft mir.", exampleBn:"কর্মচারীটি আমাকে সাহায্য করেন।" },
+  // Essen und Trinken
+  { id:"a2-285", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Mittagessen", article:"das", plural:"die Mittagessen", meaning:"দুপুরের খাবার", example:"Das Mittagessen ist fertig.", exampleBn:"দুপুরের খাবার তৈরি।" },
+  // Wörter
+  { id:"a2-286", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Mittel", article:"das", plural:"die Mittel", meaning:"উপায়, মাধ্যম, ওষুধ (প্রতিকার)", example:"Das ist ein gutes Mittel.", exampleBn:"এটা একটি ভালো উপায়।" },
+  // Kommunikation
+  { id:"a2-287", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Mobiltelefon", article:"das", plural:"die Mobiltelefone", meaning:"মোবাইল ফোন (Mobiltelefon)", example:"Mein Mobiltelefon ist alt.", exampleBn:"আমার মোবাইল ফোন পুরনো।" },
+  // Kleidung
+  { id:"a2-288", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Mode", article:"die", plural:"die Moden", meaning:"ফ্যাশন", example:"Mode ist teuer.", exampleBn:"ফ্যাশন ব্যয়বহুল।" },
+  // Eigenschaften
+  { id:"a2-289", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"modern", meaning:"আধুনিক", example:"Die Wohnung ist modern.", exampleBn:"বাসাটা আধুনিক।" },
+  // Stadt und Verkehr
+  { id:"a2-290", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Motor", article:"der", plural:"die Motoren", meaning:"ইঞ্জিন, মোটর", example:"Der Motor ist laut.", exampleBn:"ইঞ্জিনটা শব্দ করে।" },
+  { id:"a2-291", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Motorroller", article:"der", plural:"die Motorroller", meaning:"স্কুটার, মোটরসাইকেল (ছোট)", example:"Der Motorroller ist schnell.", exampleBn:"স্কুটারটা দ্রুতগামী।" },
+  // Wohnen
+  { id:"a2-292", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Müll", article:"der", plural:"—", meaning:"আবর্জনা, ময়লা", example:"Der Müll stinkt.", exampleBn:"আবর্জনায় দুর্গন্ধ।" },
+  // Freizeit
+  { id:"a2-293", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Museum", article:"das", plural:"die Museen", meaning:"জাদুঘর", example:"Das Museum ist interessant.", exampleBn:"জাদুঘরটা আকর্ষণীয়।" },
+  { id:"a2-294", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Musik", article:"die", plural:"—", meaning:"সংগীত, গান-বাজনা", example:"Ich höre gern Musik.", exampleBn:"আমি গান শুনতে পছন্দ করি।" },
+  // Kleidung
+  { id:"a2-295", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Mütze", article:"die", plural:"die Mützen", meaning:"টুপি (শীতের)", example:"Die Mütze ist warm.", exampleBn:"টুপিটা গরম।" },
+  // Wohnen
+  { id:"a2-296", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Nachbar", article:"der", plural:"die Nachbarn", meaning:"প্রতিবেশী (পুরুষ)", example:"Mein Nachbar ist freundlich.", exampleBn:"আমার প্রতিবেশী বন্ধুসুলভ।" },
+  { id:"a2-297", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Nachbarin", article:"die", plural:"die Nachbarinnen", meaning:"প্রতিবেশী (নারী)", example:"Meine Nachbarin hilft mir.", exampleBn:"আমার নারী প্রতিবেশী আমাকে সাহায্য করেন।" },
+  // Kommunikation
+  { id:"a2-298", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Nachricht", article:"die", plural:"die Nachrichten", meaning:"খবর, বার্তা", example:"Die Nachricht ist gut.", exampleBn:"খবরটা ভালো।" },
+  // Zeit
+  { id:"a2-299", level:"A2", topic:"Zeit", type:"other", label:"adjective", word:"nächste", meaning:"পরবর্তী, আগামী (রূপ)", example:"Nächste Woche habe ich frei.", exampleBn:"আগামী সপ্তাহে আমার ছুটি।" },
+  // Stadt
+  { id:"a2-300", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Nähe", article:"die", plural:"—", meaning:"কাছাকাছি এলাকা, নৈকট্য", example:"Der Bahnhof ist in der Nähe.", exampleBn:"স্টেশনটা কাছেই।" },
+  // Eigenschaften
+  { id:"a2-301", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"nass", meaning:"ভেজা", example:"Meine Schuhe sind nass.", exampleBn:"আমার জুতা ভেজা।" },
+  // Wetter und Natur
+  { id:"a2-302", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Natur", article:"die", plural:"—", meaning:"প্রকৃতি", example:"Ich liebe die Natur.", exampleBn:"আমি প্রকৃতি ভালোবাসি।" },
+  // Wörter
+  { id:"a2-303", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"natürlich", meaning:"অবশ্যই, স্বাভাবিকভাবে", example:"Natürlich komme ich mit.", exampleBn:"অবশ্যই আমি সঙ্গে যাব।" },
+  { id:"a2-304", level:"A2", topic:"Wörter", type:"other", label:"preposition", word:"neben", meaning:"পাশে", example:"Das Café ist neben dem Bahnhof.", exampleBn:"ক্যাফেটা স্টেশনের পাশে।" },
+  // Wohnen
+  { id:"a2-305", level:"A2", topic:"Wohnen", type:"other", label:"adverb", word:"nebenan", meaning:"পাশের বাড়িতে/ঘরে", example:"Er wohnt nebenan.", exampleBn:"সে পাশের বাড়িতে থাকে।" },
+  // Wetter und Natur
+  { id:"a2-306", level:"A2", topic:"Wetter und Natur", type:"other", label:"adjective", word:"neblig", meaning:"কুয়াশাচ্ছন্ন", example:"Es ist neblig heute.", exampleBn:"আজ কুয়াশা।" },
+  // Verben
+  { id:"a2-307", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"nennen", meaning:"নাম বলা, উল্লেখ করা", example:"Nenne bitte deinen Namen!", exampleBn:"দয়া করে তোমার নাম বলো!" },
+  // Eigenschaften
+  { id:"a2-308", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"nervös", meaning:"নার্ভাস, উদ্বিগ্ন", example:"Ich bin nervös.", exampleBn:"আমি নার্ভাস।" },
+  { id:"a2-309", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"nett", meaning:"ভালো, সদয় (আচরণে)", example:"Das ist nett von dir.", exampleBn:"এটা তোমার সদয়তা।" },
+  // Wörter
+  { id:"a2-310", level:"A2", topic:"Wörter", type:"other", label:"pronoun", word:"niemand", meaning:"কেউ না, কেউই নয়", example:"Niemand ist hier.", exampleBn:"এখানে কেউ নেই।" },
+  { id:"a2-311", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"nirgends", meaning:"কোথাও না", example:"Ich finde den Schlüssel nirgends.", exampleBn:"আমি চাবিটা কোথাও পাচ্ছি না।" },
+  // Studium und Beruf
+  { id:"a2-312", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Note", article:"die", plural:"die Noten", meaning:"নম্বর, গ্রেড (পরীক্ষার)", example:"Meine Note ist gut.", exampleBn:"আমার নম্বর ভালো।" },
+  // Verben
+  { id:"a2-313", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"notieren", meaning:"লিখে রাখা, নোট করা", example:"Ich notiere die Adresse.", exampleBn:"আমি ঠিকানাটা লিখে রাখি।" },
+  // Kommunikation
+  { id:"a2-314", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Notiz", article:"die", plural:"die Notizen", meaning:"নোট, ছোট লেখা", example:"Die Notiz ist wichtig.", exampleBn:"নোটটা গুরুত্বপূর্ণ।" },
+  // Eigenschaften
+  { id:"a2-315", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"notwendig", meaning:"প্রয়োজনীয়, দরকারি", example:"Das ist notwendig.", exampleBn:"এটা প্রয়োজনীয়।" },
+  // Essen und Trinken
+  { id:"a2-316", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Nudel", article:"die", plural:"die Nudeln", meaning:"নুডলস, পাস্তা", example:"Ich esse gern Nudeln.", exampleBn:"আমি নুডলস খেতে পছন্দ করি।" },
+  // Eigenschaften
+  { id:"a2-317", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"nützlich", meaning:"উপকারী, কাজের", example:"Das Buch ist nützlich.", exampleBn:"বইটা উপকারী।" },
+  { id:"a2-318", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"offen", meaning:"খোলা (A2)", example:"Die Tür ist offen.", exampleBn:"দরজাটা খোলা।" },
+  // Körper und Gesundheit
+  { id:"a2-319", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Ohr", article:"das", plural:"die Ohren", meaning:"কান", example:"Mein Ohr tut weh.", exampleBn:"আমার কান ব্যথা করছে।" },
+  // Kommunikation
+  { id:"a2-320", level:"A2", topic:"Kommunikation", type:"other", label:"adverb", word:"online", meaning:"অনলাইনে", example:"Ich kaufe online ein.", exampleBn:"আমি অনলাইনে কেনাকাটা করি।" },
+  // Essen und Trinken
+  { id:"a2-321", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Orange", article:"die", plural:"die Orangen", meaning:"কমলা (ফল)", example:"Die Orange ist süß.", exampleBn:"কমলাটা মিষ্টি।" },
+  // Verben
+  { id:"a2-322", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"organisieren", meaning:"আয়োজন করা, গুছিয়ে করা", example:"Wir organisieren ein Fest.", exampleBn:"আমরা একটি অনুষ্ঠান আয়োজন করি।" },
+  // Menschen
+  { id:"a2-323", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Paar", article:"das", plural:"die Paare", meaning:"জোড়া, দম্পতি", example:"Das Paar ist glücklich.", exampleBn:"দম্পতিটি সুখী।" },
+  // Wörter
+  { id:"a2-324", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"ein paar", meaning:"কয়েকটি, অল্প কয়েক", example:"Ich habe ein paar Fragen.", exampleBn:"আমার কয়েকটি প্রশ্ন আছে।" },
+  // Verben
+  { id:"a2-325", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"packen", meaning:"গোছানো (ব্যাগ), ধরা", example:"Ich packe meinen Koffer.", exampleBn:"আমি আমার স্যুটকেস গোছাই।" },
+  // Kommunikation
+  { id:"a2-326", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Paket", article:"das", plural:"die Pakete", meaning:"প্যাকেট, পার্সেল", example:"Das Paket kommt morgen.", exampleBn:"পার্সেলটা আগামীকাল আসবে।" },
+  // Körper und Gesundheit
+  { id:"a2-327", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Parfüm", article:"das", plural:"die Parfüms", meaning:"সুগন্ধি, পারফিউম", example:"Das Parfüm riecht gut.", exampleBn:"পারফিউমটার গন্ধ ভালো।" },
+  // Stadt
+  { id:"a2-328", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Park", article:"der", plural:"die Parks", meaning:"পার্ক, উদ্যান", example:"Der Park ist grün.", exampleBn:"পার্কটা সবুজ।" },
+  // Stadt und Verkehr
+  { id:"a2-329", level:"A2", topic:"Stadt und Verkehr", type:"verb", label:"verb", word:"parken", meaning:"পার্ক করা (গাড়ি)", example:"Hier darf man nicht parken.", exampleBn:"এখানে গাড়ি পার্ক করা যাবে না।" },
+  // Kleidung
+  { id:"a2-330", level:"A2", topic:"Kleidung", type:"verb", label:"verb", word:"passen", meaning:"মানানসই হওয়া, ফিট হওয়া", example:"Die Hose passt gut.", exampleBn:"প্যান্টটা ভালো ফিট হয়েছে।" },
+  // Verben
+  { id:"a2-331", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"passieren", meaning:"ঘটা, ঘটে যাওয়া", example:"Was ist passiert?", exampleBn:"কী ঘটেছে?" },
+  // Kommunikation
+  { id:"a2-332", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Passwort", article:"das", plural:"die Passwörter", meaning:"পাসওয়ার্ড", example:"Mein Passwort ist geheim.", exampleBn:"আমার পাসওয়ার্ড গোপন।" },
+  // Menschen
+  { id:"a2-333", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Person", article:"die", plural:"die Personen", meaning:"ব্যক্তি, লোক", example:"Die Person ist freundlich.", exampleBn:"ব্যক্তিটি বন্ধুসুলভ।" },
+  // Wetter und Natur
+  { id:"a2-334", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Pferd", article:"das", plural:"die Pferde", meaning:"ঘোড়া", example:"Das Pferd ist schnell.", exampleBn:"ঘোড়াটা দ্রুতগামী।" },
+  { id:"a2-335", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Pflanze", article:"die", plural:"die Pflanzen", meaning:"গাছ, উদ্ভিদ", example:"Die Pflanze braucht Wasser.", exampleBn:"গাছটার পানি দরকার।" },
+  // Essen und Trinken
+  { id:"a2-336", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Pizza", article:"die", plural:"die Pizzas", meaning:"পিৎজা", example:"Die Pizza ist heiß.", exampleBn:"পিৎজাটা গরম।" },
+  // Kommunikation
+  { id:"a2-337", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Plakat", article:"das", plural:"die Plakate", meaning:"পোস্টার, দেয়াল-বিজ্ঞাপন", example:"Das Plakat hängt an der Wand.", exampleBn:"পোস্টারটা দেয়ালে ঝুলছে।" },
+  // Verben
+  { id:"a2-338", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"planen", meaning:"পরিকল্পনা করা", example:"Wir planen eine Reise.", exampleBn:"আমরা একটি ভ্রমণের পরিকল্পনা করি।" },
+  // Zeit
+  { id:"a2-339", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"plötzlich", meaning:"হঠাৎ", example:"Plötzlich regnet es.", exampleBn:"হঠাৎ বৃষ্টি শুরু হলো।" },
+  // Essen und Trinken
+  { id:"a2-340", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Portion", article:"die", plural:"die Portionen", meaning:"পরিমাণ, এক প্লেট (খাবারের)", example:"Eine Portion Reis, bitte.", exampleBn:"এক প্লেট ভাত দিন, দয়া করে।" },
+  // Wohnen
+  { id:"a2-341", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Poster", article:"das", plural:"die Poster", meaning:"পোস্টার (ঘরের)", example:"Das Poster ist bunt.", exampleBn:"পোস্টারটা রঙিন।" },
+  // Kommunikation
+  { id:"a2-342", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Postkarte", article:"die", plural:"die Postkarten", meaning:"পোস্টকার্ড", example:"Ich schreibe eine Postkarte.", exampleBn:"আমি একটি পোস্টকার্ড লিখি।" },
+  // Eigenschaften
+  { id:"a2-343", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"praktisch", meaning:"ব্যবহারিক, সুবিধাজনক", example:"Das ist praktisch.", exampleBn:"এটা সুবিধাজনক।" },
+  // Einkaufen
+  { id:"a2-344", level:"A2", topic:"Einkaufen", type:"other", label:"adjective", word:"preiswert", meaning:"সাশ্রয়ী দামের, মূল্যের তুলনায় ভালো", example:"Das Hotel ist preiswert.", exampleBn:"হোটেলটা সাশ্রয়ী দামের।" },
+  // Eigenschaften
+  { id:"a2-345", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"privat", meaning:"ব্যক্তিগত, প্রাইভেট", example:"Das ist privat.", exampleBn:"এটা ব্যক্তিগত।" },
+  // Wörter
+  { id:"a2-346", level:"A2", topic:"Wörter", type:"other", label:"preposition", word:"pro", meaning:"প্রতি, প্রতি এককে", example:"Das kostet fünf Euro pro Person.", exampleBn:"এটা প্রতি ব্যক্তি পাঁচ ইউরো।" },
+  // Essen und Trinken
+  { id:"a2-347", level:"A2", topic:"Essen und Trinken", type:"verb", label:"verb", word:"probieren", meaning:"চেখে দেখা, চেষ্টা করা", example:"Probier mal die Suppe!", exampleBn:"স্যুপটা চেখে দেখো তো!" },
+  // Einkaufen
+  { id:"a2-348", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Produkt", article:"das", plural:"die Produkte", meaning:"পণ্য, দ্রব্য", example:"Das Produkt ist neu.", exampleBn:"পণ্যটা নতুন।" },
+  // Kommunikation
+  { id:"a2-349", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Programm", article:"das", plural:"die Programme", meaning:"অনুষ্ঠানসূচি, প্রোগ্রাম", example:"Das Programm ist interessant.", exampleBn:"অনুষ্ঠানসূচিটা আকর্ষণীয়।" },
+  // Studium und Beruf
+  { id:"a2-350", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Projekt", article:"das", plural:"die Projekte", meaning:"প্রকল্প, প্রজেক্ট", example:"Unser Projekt ist fertig.", exampleBn:"আমাদের প্রকল্প শেষ।" },
+  { id:"a2-351", level:"A2", topic:"Studium und Beruf", type:"verb", label:"verb", word:"prüfen", meaning:"পরীক্ষা করা, যাচাই করা", example:"Prüfe bitte die Rechnung!", exampleBn:"দয়া করে বিলটা যাচাই করো!" },
+  // Kleidung
+  { id:"a2-352", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Pullover", article:"der", plural:"die Pullover", meaning:"সোয়েটার, পুলওভার", example:"Der Pullover ist warm.", exampleBn:"সোয়েটারটা গরম।" },
+  // Wohnen
+  { id:"a2-353", level:"A2", topic:"Wohnen", type:"verb", label:"verb", word:"putzen", meaning:"পরিষ্কার করা, মোছা", example:"Ich putze die Küche.", exampleBn:"আমি রান্নাঘর পরিষ্কার করি।" },
+  // Einkaufen
+  { id:"a2-354", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Qualität", article:"die", plural:"die Qualitäten", meaning:"মান, গুণগত মান", example:"Die Qualität ist gut.", exampleBn:"মান ভালো।" },
+  // Freizeit
+  { id:"a2-355", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Quiz", article:"das", plural:"—", meaning:"কুইজ", example:"Das Quiz ist schwer.", exampleBn:"কুইজটা কঠিন।" },
+  // Kommunikation
+  { id:"a2-356", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Radio", article:"das", plural:"die Radios", meaning:"রেডিও", example:"Ich höre Radio.", exampleBn:"আমি রেডিও শুনি।" },
+  // Verben
+  { id:"a2-357", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"raten", meaning:"পরামর্শ দেওয়া, অনুমান করা", example:"Ich rate dir zu warten.", exampleBn:"আমি তোমাকে অপেক্ষা করার পরামর্শ দিই।" },
+  // Stadt
+  { id:"a2-358", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Rathaus", article:"das", plural:"die Rathäuser", meaning:"নগরভবন, পৌরভবন", example:"Das Rathaus ist alt.", exampleBn:"নগরভবনটা পুরনো।" },
+  // Freizeit
+  { id:"a2-359", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Rätsel", article:"das", plural:"die Rätsel", meaning:"ধাঁধা", example:"Das Rätsel ist schwer.", exampleBn:"ধাঁধাটা কঠিন।" },
+  // Studium und Beruf
+  { id:"a2-360", level:"A2", topic:"Studium und Beruf", type:"verb", label:"verb", word:"rechnen", meaning:"হিসাব করা, গণনা করা", example:"Sie rechnet schnell.", exampleBn:"সে দ্রুত হিসাব করে।" },
+  // Verben
+  { id:"a2-361", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"recht haben", meaning:"ঠিক বলা, সঠিক হওয়া", example:"Du hast recht.", exampleBn:"তুমি ঠিক বলেছ।" },
+  // Kommunikation
+  { id:"a2-362", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"reden", meaning:"কথা বলা (আলাপে)", example:"Wir reden über die Arbeit.", exampleBn:"আমরা কাজ নিয়ে কথা বলি।" },
+  // Eigenschaften
+  { id:"a2-363", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"reich", meaning:"ধনী", example:"Der Mann ist reich.", exampleBn:"লোকটি ধনী।" },
+  // Stadt und Verkehr
+  { id:"a2-364", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Reifen", article:"der", plural:"die Reifen", meaning:"টায়ার, চাকা (গাড়ির)", example:"Der Reifen ist kaputt.", exampleBn:"টায়ারটা নষ্ট।" },
+  // Wörter
+  { id:"a2-365", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Reihe", article:"die", plural:"die Reihen", meaning:"সারি, ক্রম", example:"Ich sitze in der ersten Reihe.", exampleBn:"আমি প্রথম সারিতে বসি।" },
+  // Kleidung
+  { id:"a2-366", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Reinigung", article:"die", plural:"die Reinigungen", meaning:"ড্রাই ক্লিনিং, পরিষ্কারকরণ", example:"Die Reinigung ist teuer.", exampleBn:"ড্রাই ক্লিনিং ব্যয়বহুল।" },
+  // Freizeit
+  { id:"a2-367", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"reiten", meaning:"ঘোড়ায় চড়া", example:"Sie reitet gern.", exampleBn:"সে ঘোড়ায় চড়তে পছন্দ করে।" },
+  // Wohnen
+  { id:"a2-368", level:"A2", topic:"Wohnen", type:"verb", label:"verb", word:"renovieren", meaning:"সংস্কার করা, মেরামত করে নতুন করা", example:"Wir renovieren die Wohnung.", exampleBn:"আমরা বাসা সংস্কার করি।" },
+  // Menschen
+  { id:"a2-369", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Rentner", article:"der", plural:"die Rentner", meaning:"অবসরপ্রাপ্ত ব্যক্তি (পুরুষ)", example:"Der Rentner ist siebzig.", exampleBn:"অবসরপ্রাপ্ত ব্যক্তির বয়স সত্তর।" },
+  { id:"a2-370", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Rentnerin", article:"die", plural:"die Rentnerinnen", meaning:"অবসরপ্রাপ্ত ব্যক্তি (নারী)", example:"Die Rentnerin wohnt hier.", exampleBn:"অবসরপ্রাপ্ত নারী এখানে থাকেন।" },
+  // Reisen
+  { id:"a2-371", level:"A2", topic:"Reisen", type:"verb", label:"verb", word:"reservieren", meaning:"আগে থেকে সংরক্ষণ করা (টেবিল/ঘর)", example:"Ich reserviere einen Tisch.", exampleBn:"আমি একটি টেবিল সংরক্ষণ করি।" },
+  // Wörter
+  { id:"a2-372", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Rest", article:"der", plural:"die Reste", meaning:"বাকি অংশ, অবশিষ্ট", example:"Der Rest ist für dich.", exampleBn:"বাকিটা তোমার জন্য।" },
+  // Essen und Trinken
+  { id:"a2-373", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Rezept", article:"das", plural:"die Rezepte", meaning:"রেসিপি, প্রেসক্রিপশন", example:"Das Rezept ist einfach.", exampleBn:"রেসিপিটা সহজ।" },
+  { id:"a2-374", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Rind", article:"das", plural:"die Rinder", meaning:"গরু (মাংসের), গবাদি পশু", example:"Ich esse kein Rind.", exampleBn:"আমি গরুর মাংস খাই না।" },
+  // Kleidung
+  { id:"a2-375", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Ring", article:"der", plural:"die Ringe", meaning:"আংটি", example:"Der Ring ist aus Silber.", exampleBn:"আংটিটা রুপার।" },
+  { id:"a2-376", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Rock", article:"der", plural:"die Röcke", meaning:"স্কার্ট", example:"Der Rock ist lang.", exampleBn:"স্কার্টটা লম্বা।" },
+  // Eigenschaften
+  { id:"a2-377", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"romantisch", meaning:"রোমান্টিক", example:"Der Abend ist romantisch.", exampleBn:"সন্ধ্যাটা রোমান্টিক।" },
+  // Wetter und Natur
+  { id:"a2-378", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Rose", article:"die", plural:"die Rosen", meaning:"গোলাপ", example:"Die Rose ist rot.", exampleBn:"গোলাপটা লাল।" },
+  // Körper und Gesundheit
+  { id:"a2-379", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Rücken", article:"der", plural:"die Rücken", meaning:"পিঠ", example:"Mein Rücken tut weh.", exampleBn:"আমার পিঠ ব্যথা করছে।" },
+  // Reisen
+  { id:"a2-380", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Rucksack", article:"der", plural:"die Rucksäcke", meaning:"ব্যাকপ্যাক, পিঠের ব্যাগ", example:"Mein Rucksack ist schwer.", exampleBn:"আমার ব্যাকপ্যাক ভারী।" },
+  // Kommunikation
+  { id:"a2-381", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"rufen", meaning:"ডাকা, চিৎকার করে ডাকা", example:"Ich rufe dich später.", exampleBn:"আমি তোমাকে পরে ডাকব।" },
+  // Menschen
+  { id:"a2-382", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Ruhe", article:"die", plural:"—", meaning:"শান্তি, নীরবতা", example:"Ich brauche Ruhe.", exampleBn:"আমার শান্তি দরকার।" },
+  // Eigenschaften
+  { id:"a2-383", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"rund", meaning:"গোল, বৃত্তাকার", example:"Der Tisch ist rund.", exampleBn:"টেবিলটা গোল।" },
+  // Reisen
+  { id:"a2-384", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Rundgang", article:"der", plural:"die Rundgänge", meaning:"ঘুরে দেখা, গাইডেড ভ্রমণ", example:"Der Rundgang dauert eine Stunde.", exampleBn:"ঘুরে দেখাটা এক ঘণ্টা লাগে।" },
+  // Wörter
+  { id:"a2-385", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Sache", article:"die", plural:"die Sachen", meaning:"জিনিসপত্র, ব্যাপার", example:"Das ist meine Sache.", exampleBn:"এটা আমার ব্যাপার।" },
+  // Freizeit
+  { id:"a2-386", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"sammeln", meaning:"সংগ্রহ করা, জমানো", example:"Er sammelt Briefmarken.", exampleBn:"সে ডাকটিকিট সংগ্রহ করে।" },
+  // Eigenschaften
+  { id:"a2-387", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"sauber", meaning:"পরিষ্কার", example:"Das Zimmer ist sauber.", exampleBn:"ঘরটা পরিষ্কার।" },
+  // Essen und Trinken
+  { id:"a2-388", level:"A2", topic:"Essen und Trinken", type:"other", label:"adjective", word:"sauer", meaning:"টক, রাগান্বিত (কথ্য)", example:"Die Zitrone ist sauer.", exampleBn:"লেবুটা টক।" },
+  // Wörter
+  { id:"a2-389", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"schade", meaning:"আফসোসের বিষয়, দুঃখজনক", example:"Schade, dass du nicht kommst.", exampleBn:"আফসোস, তুমি আসছ না।" },
+  // Körper und Gesundheit
+  { id:"a2-390", level:"A2", topic:"Körper und Gesundheit", type:"other", label:"adjective", word:"schädlich", meaning:"ক্ষতিকর", example:"Rauchen ist schädlich.", exampleBn:"ধূমপান ক্ষতিকর।" },
+  // Verben
+  { id:"a2-391", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"schaffen", meaning:"পেরে ওঠা, সম্পন্ন করা", example:"Ich schaffe das heute.", exampleBn:"আমি আজ এটা পেরে উঠব।" },
+  // Essen und Trinken
+  { id:"a2-392", level:"A2", topic:"Essen und Trinken", type:"other", label:"adjective", word:"scharf", meaning:"ঝাল, ধারালো", example:"Das Essen ist scharf.", exampleBn:"খাবারটা ঝাল।" },
+  // Familie
+  { id:"a2-393", level:"A2", topic:"Familie", type:"verb", label:"verb", word:"schenken", meaning:"উপহার দেওয়া", example:"Ich schenke dir ein Buch.", exampleBn:"আমি তোমাকে একটি বই উপহার দিই।" },
+  // Wohnen
+  { id:"a2-394", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Schere", article:"die", plural:"die Scheren", meaning:"কাঁচি", example:"Die Schere ist scharf.", exampleBn:"কাঁচিটা ধারালো।" },
+  // Reisen
+  { id:"a2-395", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Schiff", article:"das", plural:"die Schiffe", meaning:"জাহাজ", example:"Das Schiff ist groß.", exampleBn:"জাহাজটা বড়।" },
+  // Menschen
+  { id:"a2-396", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"schimpfen", meaning:"বকাঝকা করা, গালমন্দ করা", example:"Er schimpft laut.", exampleBn:"সে জোরে বকাঝকা করে।" },
+  // Wetter und Natur
+  { id:"a2-397", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Schirm", article:"der", plural:"die Schirme", meaning:"ছাতা", example:"Nimm einen Schirm mit!", exampleBn:"একটি ছাতা সঙ্গে নাও!" },
+  // Wohnen
+  { id:"a2-398", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Schlafzimmer", article:"das", plural:"die Schlafzimmer", meaning:"শোবার ঘর", example:"Das Schlafzimmer ist ruhig.", exampleBn:"শোবার ঘরটা শান্ত।" },
+  // Eigenschaften
+  { id:"a2-399", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"schlimm", meaning:"খারাপ, গুরুতর (অবস্থা)", example:"Das ist nicht schlimm.", exampleBn:"এটা গুরুতর নয়।" },
+  // Stadt
+  { id:"a2-400", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Schloss", article:"das", plural:"die Schlösser", meaning:"দুর্গ, প্রাসাদ, তালা", example:"Das Schloss ist alt.", exampleBn:"দুর্গটা পুরনো।" },
+  // Körper und Gesundheit
+  { id:"a2-401", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Schmerz", article:"der", plural:"die Schmerzen", meaning:"ব্যথা, যন্ত্রণা", example:"Der Schmerz ist stark.", exampleBn:"ব্যথাটা তীব্র।" },
+  // Eigenschaften
+  { id:"a2-402", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"schmutzig", meaning:"ময়লা, নোংরা", example:"Die Hose ist schmutzig.", exampleBn:"প্যান্টটা ময়লা।" },
+  // Wetter und Natur
+  { id:"a2-403", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Schnee", article:"der", plural:"—", meaning:"তুষার, বরফ (পড়া)", example:"Der Schnee ist weiß.", exampleBn:"তুষার সাদা।" },
+  // Verben
+  { id:"a2-404", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"(sich) schneiden", meaning:"কাটা, নিজেকে কেটে ফেলা", example:"Ich schneide das Brot.", exampleBn:"আমি রুটি কাটি।" },
+  // Wetter und Natur
+  { id:"a2-405", level:"A2", topic:"Wetter und Natur", type:"verb", label:"verb", word:"schneien", meaning:"তুষার পড়া", example:"Es schneit heute.", exampleBn:"আজ তুষার পড়ছে।" },
+  // Essen und Trinken
+  { id:"a2-406", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Schokolade", article:"die", plural:"—", meaning:"চকলেট", example:"Ich mag Schokolade.", exampleBn:"আমি চকলেট পছন্দ করি।" },
+  // Eigenschaften
+  { id:"a2-407", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"schrecklich", meaning:"ভয়ংকর, খুব খারাপ", example:"Das ist schrecklich.", exampleBn:"এটা ভয়ংকর।" },
+  // Kommunikation
+  { id:"a2-408", level:"A2", topic:"Kommunikation", type:"other", label:"adjective", word:"schriftlich", meaning:"লিখিতভাবে", example:"Bitte antworten Sie schriftlich.", exampleBn:"দয়া করে লিখিতভাবে উত্তর দিন।" },
+  // Eigenschaften
+  { id:"a2-409", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"schwach", meaning:"দুর্বল", example:"Er ist noch schwach.", exampleBn:"সে এখনও দুর্বল।" },
+  // Körper und Gesundheit
+  { id:"a2-410", level:"A2", topic:"Körper und Gesundheit", type:"other", label:"adjective", word:"schwanger", meaning:"গর্ভবতী", example:"Sie ist schwanger.", exampleBn:"তিনি গর্ভবতী।" },
+  // Essen und Trinken
+  { id:"a2-411", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Schwein", article:"das", plural:"die Schweine", meaning:"শূকর", example:"Das Schwein ist rosa.", exampleBn:"শূকরটা গোলাপি।" },
+  // Eigenschaften
+  { id:"a2-412", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"schwierig", meaning:"কঠিন, জটিল", example:"Die Aufgabe ist schwierig.", exampleBn:"কাজটা কঠিন।" },
+  // Reisen
+  { id:"a2-413", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"See", article:"die", plural:"—", meaning:"সমুদ্র, সাগর (die See)", example:"Die See ist ruhig.", exampleBn:"সমুদ্র শান্ত।" },
+  // Körper und Gesundheit
+  { id:"a2-414", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Seife", article:"die", plural:"die Seifen", meaning:"সাবান", example:"Die Seife riecht gut.", exampleBn:"সাবানটার গন্ধ ভালো।" },
+  // Verben
+  { id:"a2-415", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"weg sein", meaning:"চলে যাওয়া, না থাকা, হারিয়ে যাওয়া", example:"Mein Schlüssel ist weg.", exampleBn:"আমার চাবি হারিয়ে গেছে।" },
+  { id:"a2-416", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"zu sein", meaning:"বন্ধ থাকা", example:"Die Tür ist zu.", exampleBn:"দরজাটা বন্ধ আছে।" },
+  // Wörter
+  { id:"a2-417", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Seite", article:"die", plural:"die Seiten", meaning:"পৃষ্ঠা, পাশ, দিক", example:"Die Seite ist lang.", exampleBn:"পৃষ্ঠাটা লম্বা।" },
+  { id:"a2-418", level:"A2", topic:"Wörter", type:"other", label:"pronoun", word:"selbst", meaning:"নিজে, নিজেই", example:"Ich mache das selbst.", exampleBn:"আমি এটা নিজে করি।" },
+  // Kommunikation
+  { id:"a2-419", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Sendung", article:"die", plural:"die Sendungen", meaning:"অনুষ্ঠান (টিভি/রেডিও), চালান", example:"Die Sendung beginnt um acht.", exampleBn:"অনুষ্ঠানটা আটটায় শুরু হবে।" },
+  // Einkaufen
+  { id:"a2-420", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Service", article:"der", plural:"—", meaning:"সেবা, সার্ভিস", example:"Der Service ist gut.", exampleBn:"সেবা ভালো।" },
+  // Verben
+  { id:"a2-421", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"(sich) setzen", meaning:"বসা, বসানো", example:"Setz dich bitte!", exampleBn:"দয়া করে বসো!" },
+  // Eigenschaften
+  { id:"a2-422", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"sicher", meaning:"নিরাপদ, নিশ্চিত", example:"Das ist sicher.", exampleBn:"এটা নিরাপদ।" },
+  // Freizeit
+  { id:"a2-423", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"singen", meaning:"গান গাওয়া", example:"Sie singt schön.", exampleBn:"সে সুন্দর গান গায়।" },
+  // Wörter
+  { id:"a2-424", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Situation", article:"die", plural:"die Situationen", meaning:"পরিস্থিতি, অবস্থা", example:"Die Situation ist schwierig.", exampleBn:"পরিস্থিতি কঠিন।" },
+  // Freizeit
+  { id:"a2-425", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Ski", article:"der", plural:"die Ski", meaning:"স্কি", example:"Ich fahre Ski.", exampleBn:"আমি স্কি করি।" },
+  // Wörter
+  { id:"a2-426", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"sogar", meaning:"এমনকি", example:"Sogar Kinder wissen das.", exampleBn:"এমনকি বাচ্চারাও এটা জানে।" },
+  // Wetter und Natur
+  { id:"a2-427", level:"A2", topic:"Wetter und Natur", type:"other", label:"adjective", word:"sonnig", meaning:"রৌদ্রোজ্জ্বল", example:"Es ist sonnig heute.", exampleBn:"আজ রৌদ্রোজ্জ্বল।" },
+  // Wörter
+  { id:"a2-428", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"sonst", meaning:"নইলে, অন্যথায়, সাধারণত", example:"Beeil dich, sonst kommen wir zu spät.", exampleBn:"তাড়াতাড়ি করো, নইলে আমরা দেরি করে ফেলব।" },
+  // Eigenschaften
+  { id:"a2-429", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"spannend", meaning:"উত্তেজনাপূর্ণ, টানটান", example:"Der Krimi ist spannend.", exampleBn:"অপরাধমূলক সিনেমাটা টানটান।" },
+  // Einkaufen
+  { id:"a2-430", level:"A2", topic:"Einkaufen", type:"verb", label:"verb", word:"sparen", meaning:"সঞ্চয় করা, বাঁচানো", example:"Ich spare Geld.", exampleBn:"আমি টাকা সঞ্চয় করি।" },
+  // Freizeit
+  { id:"a2-431", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Spaß", article:"der", plural:"—", meaning:"মজা, আনন্দ", example:"Viel Spaß!", exampleBn:"অনেক মজা হোক!" },
+  { id:"a2-432", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"spazieren gehen", meaning:"হাঁটতে যাওয়া, বেড়াতে হাঁটা", example:"Wir gehen im Park spazieren.", exampleBn:"আমরা পার্কে হাঁটতে যাই।" },
+  { id:"a2-433", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Spaziergang", article:"der", plural:"die Spaziergänge", meaning:"হাঁটা, পদচারণা", example:"Der Spaziergang war schön.", exampleBn:"হাঁটাটা সুন্দর ছিল।" },
+  // Kommunikation
+  { id:"a2-434", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"speichern", meaning:"সংরক্ষণ করা (ফাইল), সেভ করা", example:"Speichere die Datei!", exampleBn:"ফাইলটা সেভ করো!" },
+  // Freizeit
+  { id:"a2-435", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Spiel", article:"das", plural:"die Spiele", meaning:"খেলা, ম্যাচ", example:"Das Spiel beginnt um drei.", exampleBn:"খেলা তিনটায় শুরু হবে।" },
+  { id:"a2-436", level:"A2", topic:"Freizeit", type:"other", label:"adjective", word:"sportlich", meaning:"খেলাধুলায় আগ্রহী, স্পোর্টি", example:"Er ist sportlich.", exampleBn:"সে খেলাধুলায় আগ্রহী।" },
+  { id:"a2-437", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Sportplatz", article:"der", plural:"die Sportplätze", meaning:"খেলার মাঠ", example:"Der Sportplatz ist groß.", exampleBn:"খেলার মাঠটা বড়।" },
+  // Studium und Beruf
+  { id:"a2-438", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Sprechstunde", article:"die", plural:"die Sprechstunden", meaning:"পরামর্শের সময় (ডাক্তার/শিক্ষকের)", example:"Die Sprechstunde ist am Montag.", exampleBn:"পরামর্শের সময় সোমবারে।" },
+  // Stadt
+  { id:"a2-439", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Stadtplan", article:"der", plural:"die Stadtpläne", meaning:"শহরের মানচিত্র", example:"Der Stadtplan hilft mir.", exampleBn:"শহরের মানচিত্র আমাকে সাহায্য করে।" },
+  // Freizeit
+  { id:"a2-440", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Star", article:"der", plural:"die Stars", meaning:"তারকা, স্টার", example:"Der Star singt heute.", exampleBn:"তারকাটি আজ গান গাইবেন।" },
+  // Eigenschaften
+  { id:"a2-441", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"stark", meaning:"শক্তিশালী, জোরালো", example:"Er ist stark.", exampleBn:"সে শক্তিশালী।" },
+  // Verben
+  { id:"a2-442", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"stattfinden", meaning:"অনুষ্ঠিত হওয়া", example:"Das Fest findet am Samstag statt.", exampleBn:"অনুষ্ঠানটা শনিবারে অনুষ্ঠিত হবে।" },
+  // Menschen
+  { id:"a2-443", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"sterben", meaning:"মারা যাওয়া", example:"Der alte Mann stirbt.", exampleBn:"বৃদ্ধ লোকটি মারা যান।" },
+  // Kleidung
+  { id:"a2-444", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Stiefel", article:"der", plural:"die Stiefel", meaning:"বুট জুতা", example:"Die Stiefel sind warm.", exampleBn:"বুট জুতা গরম।" },
+  // Studium und Beruf
+  { id:"a2-445", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Stift", article:"der", plural:"die Stifte", meaning:"কলম, পেনসিল জাতীয় লেখনী", example:"Mein Stift ist blau.", exampleBn:"আমার কলম নীল।" },
+  { id:"a2-446", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Stipendium", article:"das", plural:"die Stipendien", meaning:"বৃত্তি, স্কলারশিপ", example:"Sie bekommt ein Stipendium.", exampleBn:"সে একটি বৃত্তি পায়।" },
+  // Verben
+  { id:"a2-447", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"stören", meaning:"বিরক্ত করা, ব্যাঘাত ঘটানো", example:"Störe mich bitte nicht!", exampleBn:"দয়া করে আমাকে বিরক্ত করো না!" },
+  // Reisen
+  { id:"a2-448", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Strand", article:"der", plural:"die Strände", meaning:"সমুদ্রসৈকত, বেলাভূমি", example:"Der Strand ist schön.", exampleBn:"সমুদ্রসৈকতটা সুন্দর।" },
+  // Menschen
+  { id:"a2-449", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"(sich) streiten", meaning:"ঝগড়া করা", example:"Die Kinder streiten sich.", exampleBn:"বাচ্চারা ঝগড়া করছে।" },
+  // Eigenschaften
+  { id:"a2-450", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"streng", meaning:"কড়া, কঠোর", example:"Der Lehrer ist streng.", exampleBn:"শিক্ষকটি কড়া।" },
+  // Körper und Gesundheit
+  { id:"a2-451", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Stress", article:"der", plural:"—", meaning:"মানসিক চাপ, স্ট্রেস", example:"Ich habe viel Stress.", exampleBn:"আমার অনেক মানসিক চাপ আছে।" },
+  // Eigenschaften
+  { id:"a2-452", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"stressig", meaning:"চাপের, স্ট্রেসপূর্ণ", example:"Die Arbeit ist stressig.", exampleBn:"কাজটা চাপের।" },
+  // Wörter
+  { id:"a2-453", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Stück", article:"das", plural:"die Stücke", meaning:"টুকরো, খণ্ড, পিস", example:"Ein Stück Kuchen, bitte.", exampleBn:"এক টুকরো কেক দিন, দয়া করে।" },
+  // Wohnen
+  { id:"a2-454", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Stuhl", article:"der", plural:"die Stühle", meaning:"চেয়ার", example:"Der Stuhl ist bequem.", exampleBn:"চেয়ারটা আরামদায়ক।" },
+  // Eigenschaften
+  { id:"a2-455", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"super", meaning:"দারুণ, চমৎকার (কথ্য)", example:"Das ist super!", exampleBn:"এটা দারুণ!" },
+  // Einkaufen
+  { id:"a2-456", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Supermarkt", article:"der", plural:"die Supermärkte", meaning:"সুপারমার্কেট", example:"Der Supermarkt ist offen.", exampleBn:"সুপারমার্কেট খোলা আছে।" },
+  // Essen und Trinken
+  { id:"a2-457", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Suppe", article:"die", plural:"die Suppen", meaning:"স্যুপ", example:"Die Suppe ist heiß.", exampleBn:"স্যুপটা গরম।" },
+  // Kommunikation
+  { id:"a2-458", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"surfen", meaning:"সার্ফ করা, ইন্টারনেট ঘাঁটা", example:"Ich surfe im Internet.", exampleBn:"আমি ইন্টারনেট ঘাঁটি।" },
+  // Essen und Trinken
+  { id:"a2-459", level:"A2", topic:"Essen und Trinken", type:"other", label:"adjective", word:"süß", meaning:"মিষ্টি", example:"Der Kuchen ist süß.", exampleBn:"কেকটা মিষ্টি।" },
+  { id:"a2-460", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Süßigkeiten", article:"die", plural:"die Süßigkeiten", meaning:"মিষ্টি খাবার, ক্যান্ডি", example:"Kinder lieben Süßigkeiten.", exampleBn:"বাচ্চারা মিষ্টি খাবার ভালোবাসে।" },
+  // Eigenschaften
+  { id:"a2-461", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"sympathisch", meaning:"পছন্দনীয়, ভালো লাগার মতো (মানুষ)", example:"Sie ist sympathisch.", exampleBn:"তাকে ভালো লাগে।" },
+  // Kommunikation
+  { id:"a2-462", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Tablet", article:"das", plural:"die Tablets", meaning:"ট্যাবলেট (ডিভাইস)", example:"Das Tablet ist neu.", exampleBn:"ট্যাবলেটটা নতুন।" },
+  // Körper und Gesundheit
+  { id:"a2-463", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Tablette", article:"die", plural:"die Tabletten", meaning:"ট্যাবলেট (ওষুধের বড়ি)", example:"Nimm eine Tablette!", exampleBn:"একটি ওষুধের বড়ি খাও!" },
+  // Studium und Beruf
+  { id:"a2-464", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Tafel", article:"die", plural:"die Tafeln", meaning:"বোর্ড, ব্ল্যাকবোর্ড", example:"Die Tafel ist grün.", exampleBn:"বোর্ডটা সবুজ।" },
+  // Familie
+  { id:"a2-465", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Taschengeld", article:"das", plural:"—", meaning:"হাতখরচ, পকেটমানি", example:"Kinder bekommen Taschengeld.", exampleBn:"বাচ্চারা হাতখরচ পায়।" },
+  // Essen und Trinken
+  { id:"a2-466", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Tasse", article:"die", plural:"die Tassen", meaning:"কাপ", example:"Eine Tasse Tee, bitte.", exampleBn:"এক কাপ চা দিন, দয়া করে।" },
+  // Verben
+  { id:"a2-467", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"tauschen", meaning:"বদলানো, বিনিময় করা", example:"Wir tauschen die Plätze.", exampleBn:"আমরা জায়গা বদলাই।" },
+  { id:"a2-468", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"austauschen", meaning:"বদলি করা, আদান-প্রদান করা", example:"Wir tauschen Informationen aus.", exampleBn:"আমরা তথ্য আদান-প্রদান করি।" },
+  // Studium und Beruf
+  { id:"a2-469", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Team", article:"das", plural:"die Teams", meaning:"দল, টিম (কাজের)", example:"Unser Team ist gut.", exampleBn:"আমাদের দল ভালো।" },
+  // Verben
+  { id:"a2-470", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"teilen", meaning:"ভাগ করা, ভাগ করে নেওয়া", example:"Wir teilen das Essen.", exampleBn:"আমরা খাবার ভাগ করে নিই।" },
+  { id:"a2-471", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"teilnehmen", meaning:"অংশ নেওয়া", example:"Ich nehme am Kurs teil.", exampleBn:"আমি কোর্সে অংশ নিই।" },
+  // Essen und Trinken
+  { id:"a2-472", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Teller", article:"der", plural:"die Teller", meaning:"প্লেট, থালা", example:"Der Teller ist leer.", exampleBn:"প্লেটটা খালি।" },
+  // Freizeit
+  { id:"a2-473", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Tennis", article:"das", plural:"—", meaning:"টেনিস", example:"Wir spielen Tennis.", exampleBn:"আমরা টেনিস খেলি।" },
+  { id:"a2-474", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Theater", article:"das", plural:"die Theater", meaning:"থিয়েটার, নাট্যশালা", example:"Das Theater ist in der Stadt.", exampleBn:"থিয়েটারটা শহরে।" },
+  // Eigenschaften
+  { id:"a2-475", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"tief", meaning:"গভীর", example:"Der Fluss ist tief.", exampleBn:"নদীটা গভীর।" },
+  // Wetter und Natur
+  { id:"a2-476", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Tier", article:"das", plural:"die Tiere", meaning:"প্রাণী, পশু", example:"Das Tier ist klein.", exampleBn:"প্রাণীটা ছোট।" },
+  // Wörter
+  { id:"a2-477", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Tipp", article:"der", plural:"die Tipps", meaning:"পরামর্শ, টিপস", example:"Das ist ein guter Tipp.", exampleBn:"এটা একটি ভালো পরামর্শ।" },
+  // Kommunikation
+  { id:"a2-478", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Titel", article:"der", plural:"die Titel", meaning:"শিরোনাম, উপাধি", example:"Der Titel ist lang.", exampleBn:"শিরোনামটা লম্বা।" },
+  // Eigenschaften
+  { id:"a2-479", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"toll", meaning:"চমৎকার, দারুণ (আনন্দের)", example:"Das Fest war toll.", exampleBn:"অনুষ্ঠানটা চমৎকার ছিল।" },
+  // Essen und Trinken
+  { id:"a2-480", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Topf", article:"der", plural:"die Töpfe", meaning:"হাঁড়ি, পাত্র (রান্নার)", example:"Der Topf ist heiß.", exampleBn:"হাঁড়িটা গরম।" },
+  { id:"a2-481", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Torte", article:"die", plural:"die Torten", meaning:"কেক (স্তরযুক্ত), টর্টে", example:"Die Torte ist süß.", exampleBn:"কেকটা মিষ্টি।" },
+  // Wörter
+  { id:"a2-482", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"total", meaning:"সম্পূর্ণভাবে, একদম", example:"Das ist total einfach.", exampleBn:"এটা একদম সহজ।" },
+  // Reisen
+  { id:"a2-483", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Tour", article:"die", plural:"die Touren", meaning:"ভ্রমণ, ট্যুর", example:"Die Tour dauert zwei Tage.", exampleBn:"ট্যুরটা দুই দিনের।" },
+  { id:"a2-484", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Tourist", article:"der", plural:"die Touristen", meaning:"পর্যটক (পুরুষ)", example:"Der Tourist fotografiert die Stadt.", exampleBn:"পর্যটকটি শহরের ছবি তোলেন।" },
+  { id:"a2-485", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Touristin", article:"die", plural:"die Touristinnen", meaning:"পর্যটক (নারী)", example:"Die Touristin fragt nach dem Weg.", exampleBn:"নারী পর্যটক পথ জিজ্ঞেস করেন।" },
+  // Verben
+  { id:"a2-486", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"tragen", meaning:"বহন করা, পরা (পোশাক)", example:"Sie trägt eine Tasche.", exampleBn:"সে একটি ব্যাগ বহন করছে।" },
+  // Freizeit
+  { id:"a2-487", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"trainieren", meaning:"অনুশীলন করা, প্রশিক্ষণ নেওয়া", example:"Wir trainieren jeden Tag.", exampleBn:"আমরা প্রতিদিন অনুশীলন করি।" },
+  { id:"a2-488", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Training", article:"das", plural:"die Trainings", meaning:"প্রশিক্ষণ, অনুশীলন (খেলার)", example:"Das Training beginnt um sechs.", exampleBn:"প্রশিক্ষণ ছয়টায় শুরু হবে।" },
+  // Menschen
+  { id:"a2-489", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Traum", article:"der", plural:"die Träume", meaning:"স্বপ্ন", example:"Das ist mein Traum.", exampleBn:"এটা আমার স্বপ্ন।" },
+  { id:"a2-490", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"träumen", meaning:"স্বপ্ন দেখা", example:"Ich träume von einer Reise.", exampleBn:"আমি একটি ভ্রমণের স্বপ্ন দেখি।" },
+  // Eigenschaften
+  { id:"a2-491", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"traurig", meaning:"দুঃখিত, বিষণ্ণ", example:"Sie ist traurig.", exampleBn:"সে বিষণ্ণ।" },
+  { id:"a2-492", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"trocken", meaning:"শুকনো", example:"Die Straße ist trocken.", exampleBn:"রাস্তাটা শুকনো।" },
+  // Menschen
+  { id:"a2-493", level:"A2", topic:"Menschen", type:"other", label:"adverb", word:"tschüs", meaning:"বিদায় (কথ্য), টা-টা", example:"Tschüs, bis morgen!", exampleBn:"বিদায়, আগামীকাল দেখা হবে!" },
+  // Kleidung
+  { id:"a2-494", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"T-Shirt", article:"das", plural:"die T-Shirts", meaning:"টি-শার্ট", example:"Das T-Shirt ist blau.", exampleBn:"টি-শার্টটা নীল।" },
+  // Wohnen
+  { id:"a2-495", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Tür", article:"die", plural:"die Türen", meaning:"দরজা", example:"Die Tür ist offen.", exampleBn:"দরজাটা খোলা।" },
+  // Eigenschaften
+  { id:"a2-496", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"typisch", meaning:"সাধারণ বৈশিষ্ট্যের, টিপিক্যাল", example:"Das ist typisch deutsch.", exampleBn:"এটা টিপিক্যাল জার্মান।" },
+  // Verben
+  { id:"a2-497", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"üben", meaning:"অনুশীলন করা (পড়া/বাজনা)", example:"Ich übe jeden Tag Deutsch.", exampleBn:"আমি প্রতিদিন জার্মান অনুশীলন করি।" },
+  // Wörter
+  { id:"a2-498", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"überall", meaning:"সর্বত্র, সব জায়গায়", example:"Überall sind Leute.", exampleBn:"সব জায়গায় লোক আছে।" },
+  // Zeit
+  { id:"a2-499", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"übermorgen", meaning:"পরশু (আগামীকালের পরের দিন)", example:"Übermorgen habe ich frei.", exampleBn:"পরশু আমার ছুটি।" },
+  // Kommunikation
+  { id:"a2-500", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"übersetzen", meaning:"অনুবাদ করা", example:"Übersetze den Satz!", exampleBn:"বাক্যটা অনুবাদ করো!" },
+  { id:"a2-501", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Übersetzung", article:"die", plural:"die Übersetzungen", meaning:"অনুবাদ", example:"Die Übersetzung ist gut.", exampleBn:"অনুবাদটা ভালো।" },
+  // Stadt und Verkehr
+  { id:"a2-502", level:"A2", topic:"Stadt und Verkehr", type:"verb", label:"verb", word:"umsteigen", meaning:"বদলি করা (ট্রেন/বাস)", example:"Wir steigen in Berlin um.", exampleBn:"আমরা বার্লিনে ট্রেন বদলাই।" },
+  // Wohnen
+  { id:"a2-503", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Umzug", article:"der", plural:"die Umzüge", meaning:"বাসা বদল, মিছিল", example:"Der Umzug ist am Samstag.", exampleBn:"বাসা বদল শনিবারে।" },
+  // Wörter
+  { id:"a2-504", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"unbedingt", meaning:"অবশ্যই, যেকোনো মূল্যে (জোর)", example:"Ich muss unbedingt lernen.", exampleBn:"আমাকে অবশ্যই পড়তে হবে।" },
+  // Stadt und Verkehr
+  { id:"a2-505", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Unfall", article:"der", plural:"die Unfälle", meaning:"দুর্ঘটনা", example:"Der Unfall war schlimm.", exampleBn:"দুর্ঘটনাটা গুরুতর ছিল।" },
+  // Studium und Beruf
+  { id:"a2-506", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Universität", article:"die", plural:"die Universitäten", meaning:"বিশ্ববিদ্যালয়", example:"Die Universität ist groß.", exampleBn:"বিশ্ববিদ্যালয়টা বড়।" },
+  // Kommunikation
+  { id:"a2-507", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"(sich) unterhalten", meaning:"আলাপ করা, কথা বলা (পরস্পর)", example:"Wir unterhalten uns lange.", exampleBn:"আমরা অনেকক্ষণ আলাপ করি।" },
+  // Reisen
+  { id:"a2-508", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Unterkunft", article:"die", plural:"die Unterkünfte", meaning:"থাকার জায়গা, আবাসন", example:"Die Unterkunft ist billig.", exampleBn:"থাকার জায়গাটা সস্তা।" },
+  // Freizeit
+  { id:"a2-509", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"unternehmen", meaning:"কিছু করা (বেড়ানো/কার্যক্রম)", example:"Wir unternehmen eine Tour.", exampleBn:"আমরা একটি ট্যুরে যাই।" },
+  // Wörter
+  { id:"a2-510", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Unterschied", article:"der", plural:"die Unterschiede", meaning:"পার্থক্য, তফাত", example:"Der Unterschied ist groß.", exampleBn:"পার্থক্যটা বড়।" },
+  // Körper und Gesundheit
+  { id:"a2-511", level:"A2", topic:"Körper und Gesundheit", type:"verb", label:"verb", word:"untersuchen", meaning:"পরীক্ষা করা (ডাক্তারি), তদন্ত করা", example:"Der Arzt untersucht mich.", exampleBn:"ডাক্তার আমাকে পরীক্ষা করেন।" },
+  // Reisen
+  { id:"a2-512", level:"A2", topic:"Reisen", type:"other", label:"adverb", word:"unterwegs", meaning:"পথে, চলতি পথে", example:"Wir sind unterwegs.", exampleBn:"আমরা পথে আছি।" },
+  // Menschen
+  { id:"a2-513", level:"A2", topic:"Menschen", type:"other", label:"adjective", word:"verabredet", meaning:"দেখা করার কথা ঠিক করা আছে এমন", example:"Ich bin mit Anna verabredet.", exampleBn:"আন্নার সঙ্গে আমার দেখা করার কথা আছে।" },
+  // Freizeit
+  { id:"a2-514", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Veranstaltung", article:"die", plural:"die Veranstaltungen", meaning:"অনুষ্ঠান, আয়োজন (সাংস্কৃতিক)", example:"Die Veranstaltung ist am Freitag.", exampleBn:"অনুষ্ঠানটা শুক্রবারে।" },
+  // Verben
+  { id:"a2-515", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"verbieten", meaning:"নিষেধ করা", example:"Rauchen ist hier verboten.", exampleBn:"এখানে ধূমপান নিষেধ।" },
+  { id:"a2-516", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"vereinbaren", meaning:"ঠিক করা (সময়/সাক্ষাৎ), চুক্তি করা", example:"Wir vereinbaren einen Termin.", exampleBn:"আমরা একটি সময় ঠিক করি।" },
+  { id:"a2-517", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"vergessen", meaning:"ভুলে যাওয়া", example:"Ich vergesse den Namen.", exampleBn:"আমি নামটা ভুলে যাই।" },
+  { id:"a2-518", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"vergleichen", meaning:"তুলনা করা", example:"Vergleiche die Preise!", exampleBn:"দামগুলো তুলনা করো!" },
+  // Stadt und Verkehr
+  { id:"a2-519", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Verkehr", article:"der", plural:"—", meaning:"যান চলাচল, ট্রাফিক", example:"Der Verkehr ist laut.", exampleBn:"যান চলাচল শব্দময়।" },
+  { id:"a2-520", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Verkehrsmittel", article:"das", plural:"die Verkehrsmittel", meaning:"যানবাহন, পরিবহন মাধ্যম", example:"Der Bus ist ein Verkehrsmittel.", exampleBn:"বাস একটি যানবাহন।" },
+  // Körper und Gesundheit
+  { id:"a2-521", level:"A2", topic:"Körper und Gesundheit", type:"verb", label:"verb", word:"(sich) verletzen", meaning:"আঘাত পাওয়া, আহত করা", example:"Er verletzt sich am Bein.", exampleBn:"সে পায়ে আঘাত পায়।" },
+  // Menschen
+  { id:"a2-522", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"(sich) verlieben", meaning:"প্রেমে পড়া", example:"Sie verliebt sich in ihn.", exampleBn:"সে তার প্রেমে পড়ে।" },
+  // Verben
+  { id:"a2-523", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"verlieren", meaning:"হারানো, হেরে যাওয়া", example:"Ich verliere meinen Schlüssel.", exampleBn:"আমি আমার চাবি হারাই।" },
+  // Wohnen
+  { id:"a2-524", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Vermieterin", article:"die", plural:"die Vermieterinnen", meaning:"বাড়িওয়ালি (নারী)", example:"Die Vermieterin ist freundlich.", exampleBn:"বাড়িওয়ালি বন্ধুসুলভ।" },
+  // Stadt und Verkehr
+  { id:"a2-525", level:"A2", topic:"Stadt und Verkehr", type:"verb", label:"verb", word:"verpassen", meaning:"মিস করা (ট্রেন/বাস)", example:"Wir verpassen den Bus.", exampleBn:"আমরা বাসটা মিস করি।" },
+  // Reisen
+  { id:"a2-526", level:"A2", topic:"Reisen", type:"verb", label:"verb", word:"verreisen", meaning:"ভ্রমণে যাওয়া", example:"Sie verreisen im Sommer.", exampleBn:"তারা গ্রীষ্মে ভ্রমণে যায়।" },
+  // Verben
+  { id:"a2-527", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"verschieben", meaning:"পিছিয়ে দেওয়া, সরানো", example:"Wir verschieben den Termin.", exampleBn:"আমরা সময়টা পিছিয়ে দিই।" },
+  // Eigenschaften
+  { id:"a2-528", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"verschieden", meaning:"বিভিন্ন, আলাদা ধরনের", example:"Die Farben sind verschieden.", exampleBn:"রংগুলো বিভিন্ন।" },
+  // Stadt und Verkehr
+  { id:"a2-529", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Verspätung", article:"die", plural:"die Verspätungen", meaning:"দেরি, বিলম্ব (ট্রেনের)", example:"Der Zug hat Verspätung.", exampleBn:"ট্রেনটা দেরি করছে।" },
+  // Verben
+  { id:"a2-530", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"versuchen", meaning:"চেষ্টা করা", example:"Ich versuche es noch einmal.", exampleBn:"আমি আরেকবার চেষ্টা করি।" },
+  // Studium und Beruf
+  { id:"a2-531", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Vertrag", article:"der", plural:"die Verträge", meaning:"চুক্তি", example:"Der Vertrag ist wichtig.", exampleBn:"চুক্তিটা গুরুত্বপূর্ণ।" },
+  // Wetter und Natur
+  { id:"a2-532", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Vogel", article:"der", plural:"die Vögel", meaning:"পাখি", example:"Der Vogel singt.", exampleBn:"পাখিটা গান গায়।" },
+  // Eigenschaften
+  { id:"a2-533", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"voll", meaning:"ভরা, পূর্ণ", example:"Das Glas ist voll.", exampleBn:"গ্লাসটা ভরা।" },
+  // Freizeit
+  { id:"a2-534", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Volleyball", article:"der", plural:"die Volleybälle", meaning:"ভলিবল", example:"Wir spielen Volleyball.", exampleBn:"আমরা ভলিবল খেলি।" },
+  // Wörter
+  { id:"a2-535", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"vorbei", meaning:"পাশ দিয়ে, শেষ হয়ে গেছে", example:"Der Bus fährt vorbei.", exampleBn:"বাসটা পাশ দিয়ে যায়।" },
+  // Verben
+  { id:"a2-536", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"vorbereiten", meaning:"প্রস্তুত করা", example:"Ich bereite das Essen vor.", exampleBn:"আমি খাবার প্রস্তুত করি।" },
+  // Zeit
+  { id:"a2-537", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"vorgestern", meaning:"পরশু (গতকালের আগের দিন)", example:"Vorgestern war ich krank.", exampleBn:"পরশু আমি অসুস্থ ছিলাম।" },
+  { id:"a2-538", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"vorher", meaning:"আগে, পূর্বে", example:"Vorher war alles anders.", exampleBn:"আগে সবকিছু ভিন্ন ছিল।" },
+  // Wörter
+  { id:"a2-539", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"vorn(e)", meaning:"সামনে", example:"Bitte vorn einsteigen!", exampleBn:"দয়া করে সামনে দিয়ে উঠুন!" },
+  // Kommunikation
+  { id:"a2-540", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Vorschlag", article:"der", plural:"die Vorschläge", meaning:"প্রস্তাব, পরামর্শ (প্রস্তাবিত)", example:"Das ist ein guter Vorschlag.", exampleBn:"এটা একটি ভালো প্রস্তাব।" },
+  // Eigenschaften
+  { id:"a2-541", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"vorsichtig", meaning:"সতর্ক, সাবধানী", example:"Sei vorsichtig!", exampleBn:"সতর্ক থাকো!" },
+  // Wörter
+  { id:"a2-542", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"vorwärts", meaning:"সামনের দিকে", example:"Geh bitte vorwärts!", exampleBn:"দয়া করে সামনের দিকে যাও!" },
+  // Eigenschaften
+  { id:"a2-543", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"wach", meaning:"জাগ্রত, ঘুম থেকে ওঠা", example:"Ich bin schon wach.", exampleBn:"আমি ইতিমধ্যে জেগে আছি।" },
+  // Stadt und Verkehr
+  { id:"a2-544", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Wagen", article:"der", plural:"die Wagen", meaning:"গাড়ি, যান (ওয়াগন)", example:"Der Wagen ist neu.", exampleBn:"গাড়িটা নতুন।" },
+  // Verben
+  { id:"a2-545", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"wählen", meaning:"বেছে নেওয়া, ভোট দেওয়া", example:"Wähle eine Farbe!", exampleBn:"একটি রং বেছে নাও!" },
+  // Eigenschaften
+  { id:"a2-546", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"wahr", meaning:"সত্য, সত্যি", example:"Das ist wahr.", exampleBn:"এটা সত্যি।" },
+  // Wörter
+  { id:"a2-547", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"wahrscheinlich", meaning:"সম্ভবত", example:"Wahrscheinlich kommt er später.", exampleBn:"সম্ভবত সে পরে আসবে।" },
+  // Wetter und Natur
+  { id:"a2-548", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Wald", article:"der", plural:"die Wälder", meaning:"বন, জঙ্গল", example:"Der Wald ist grün.", exampleBn:"বনটা সবুজ।" },
+  { id:"a2-549", level:"A2", topic:"Wetter und Natur", type:"other", label:"adjective", word:"warm", meaning:"উষ্ণ, গরম (আরামদায়ক)", example:"Es ist warm heute.", exampleBn:"আজ উষ্ণ।" },
+  // Kleidung
+  { id:"a2-550", level:"A2", topic:"Kleidung", type:"noun", label:"noun", word:"Wäsche", article:"die", plural:"die Wäschen", meaning:"ধোয়ার কাপড়, লন্ড্রি", example:"Die Wäsche ist trocken.", exampleBn:"ধোয়ার কাপড় শুকনো।" },
+  // Kommunikation
+  { id:"a2-551", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Webseite", article:"die", plural:"die Webseiten", meaning:"ওয়েবসাইট", example:"Die Webseite ist neu.", exampleBn:"ওয়েবসাইটটা নতুন।" },
+  // Verben
+  { id:"a2-552", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"wechseln", meaning:"বদলানো, পরিবর্তন করা (টাকা/জায়গা)", example:"Ich wechsle Geld.", exampleBn:"আমি টাকা বদলাই।" },
+  // Mein Tag
+  { id:"a2-553", level:"A2", topic:"Mein Tag", type:"verb", label:"verb", word:"wecken", meaning:"জাগানো, ঘুম ভাঙানো", example:"Wecke mich um sechs!", exampleBn:"আমাকে ছয়টায় জাগিয়ে দিও!" },
+  // Wörter
+  { id:"a2-554", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"weg", meaning:"দূরে, চলে গেছে", example:"Er ist schon weg.", exampleBn:"সে ইতিমধ্যে চলে গেছে।" },
+  // Stadt und Verkehr
+  { id:"a2-555", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Weg", article:"der", plural:"die Wege", meaning:"পথ, রাস্তা (ছোট)", example:"Der Weg ist lang.", exampleBn:"পথটা লম্বা।" },
+  // Wörter
+  { id:"a2-556", level:"A2", topic:"Wörter", type:"other", label:"preposition", word:"wegen", meaning:"কারণে, জন্য (কারণ বোঝাতে)", example:"Wegen des Regens bleibe ich zu Hause.", exampleBn:"বৃষ্টির কারণে আমি বাড়িতে থাকি।" },
+  // Eigenschaften
+  { id:"a2-557", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"weich", meaning:"নরম", example:"Das Bett ist weich.", exampleBn:"বিছানাটা নরম।" },
+  // Wörter
+  { id:"a2-558", level:"A2", topic:"Wörter", type:"other", label:"conjunction", word:"weil", meaning:"কারণ (অধীন বাক্যে)", example:"Ich lerne, weil ich nach Deutschland will.", exampleBn:"আমি পড়ি, কারণ আমি জার্মানিতে যেতে চাই।" },
+  // Menschen
+  { id:"a2-559", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"weinen", meaning:"কাঁদা", example:"Das Kind weint.", exampleBn:"বাচ্চাটা কাঁদছে।" },
+  // Wörter
+  { id:"a2-560", level:"A2", topic:"Wörter", type:"other", label:"pronoun", word:"welcher", meaning:"কোনটি, কোন (পুংলিঙ্গ রূপ)", example:"Welcher Bus fährt zum Bahnhof?", exampleBn:"কোন বাসটা স্টেশনে যায়?" },
+  { id:"a2-561", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"wenigstens", meaning:"অন্ততপক্ষে, কমপক্ষে (সান্ত্বনা)", example:"Wenigstens regnet es nicht.", exampleBn:"অন্তত বৃষ্টি হচ্ছে না।" },
+  { id:"a2-562", level:"A2", topic:"Wörter", type:"other", label:"conjunction", word:"wenn", meaning:"যদি, যখন", example:"Wenn ich Zeit habe, komme ich.", exampleBn:"যদি আমার সময় থাকে, আমি আসব।" },
+  // Stadt und Verkehr
+  { id:"a2-563", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"Werkstatt", article:"die", plural:"die Werkstätten", meaning:"ওয়ার্কশপ, মেরামতের দোকান", example:"Das Auto ist in der Werkstatt.", exampleBn:"গাড়িটা ওয়ার্কশপে আছে।" },
+  // Freizeit
+  { id:"a2-564", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Wettbewerb", article:"der", plural:"die Wettbewerbe", meaning:"প্রতিযোগিতা", example:"Der Wettbewerb beginnt morgen.", exampleBn:"প্রতিযোগিতা আগামীকাল শুরু হবে।" },
+  // Zeit
+  { id:"a2-565", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"wieder", meaning:"আবার, পুনরায়", example:"Ich komme wieder.", exampleBn:"আমি আবার আসব।" },
+  // Wetter und Natur
+  { id:"a2-566", level:"A2", topic:"Wetter und Natur", type:"other", label:"adjective", word:"windig", meaning:"বাতাসযুক্ত, ঝোড়ো হাওয়া", example:"Es ist windig heute.", exampleBn:"আজ বাতাস বইছে।" },
+  // Wörter
+  { id:"a2-567", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"wirklich", meaning:"সত্যিই, প্রকৃতপক্ষে", example:"Das ist wirklich gut.", exampleBn:"এটা সত্যিই ভালো।" },
+  // Freizeit
+  { id:"a2-568", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Witz", article:"der", plural:"die Witze", meaning:"কৌতুক, মজার গল্প", example:"Der Witz ist lustig.", exampleBn:"কৌতুকটা মজার।" },
+  // Eigenschaften
+  { id:"a2-569", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"witzig", meaning:"মজার, হাস্যরসাত্মক", example:"Er ist witzig.", exampleBn:"সে মজার মানুষ।" },
+  // Wohnen
+  { id:"a2-570", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"Wohnzimmer", article:"das", plural:"die Wohnzimmer", meaning:"বসার ঘর", example:"Das Wohnzimmer ist hell.", exampleBn:"বসার ঘরটা উজ্জ্বল।" },
+  // Studium und Beruf
+  { id:"a2-571", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Workshop", article:"der", plural:"die Workshops", meaning:"কর্মশালা, ওয়ার্কশপ", example:"Der Workshop dauert einen Tag.", exampleBn:"কর্মশালাটা এক দিনের।" },
+  // Menschen
+  { id:"a2-572", level:"A2", topic:"Menschen", type:"noun", label:"noun", word:"Wunsch", article:"der", plural:"die Wünsche", meaning:"ইচ্ছা, আকাঙ্ক্ষা", example:"Das ist mein Wunsch.", exampleBn:"এটা আমার ইচ্ছা।" },
+  { id:"a2-573", level:"A2", topic:"Menschen", type:"verb", label:"verb", word:"wünschen", meaning:"কামনা করা, চাওয়া (শুভেচ্ছা)", example:"Ich wünsche dir viel Glück.", exampleBn:"আমি তোমার অনেক সৌভাগ্য কামনা করি।" },
+  // Essen und Trinken
+  { id:"a2-574", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Wurst", article:"die", plural:"die Würste", meaning:"সসেজ", example:"Die Wurst ist lecker.", exampleBn:"সসেজটা সুস্বাদু।" },
+  // Wörter
+  { id:"a2-575", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Zahl", article:"die", plural:"die Zahlen", meaning:"সংখ্যা, অঙ্ক", example:"Die Zahl ist groß.", exampleBn:"সংখ্যাটা বড়।" },
+  // Körper und Gesundheit
+  { id:"a2-576", level:"A2", topic:"Körper und Gesundheit", type:"noun", label:"noun", word:"Zahn", article:"der", plural:"die Zähne", meaning:"দাঁত", example:"Mein Zahn tut weh.", exampleBn:"আমার দাঁত ব্যথা করছে।" },
+  // Freizeit
+  { id:"a2-577", level:"A2", topic:"Freizeit", type:"verb", label:"verb", word:"zeichnen", meaning:"আঁকা (পেনসিলে), নকশা করা", example:"Sie zeichnet ein Haus.", exampleBn:"সে একটি বাড়ি আঁকে।" },
+  // Verben
+  { id:"a2-578", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"zeigen", meaning:"দেখানো", example:"Zeig mir bitte den Weg!", exampleBn:"দয়া করে আমাকে পথটা দেখাও!" },
+  // Kommunikation
+  { id:"a2-579", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Zeitschrift", article:"die", plural:"die Zeitschriften", meaning:"পত্রিকা, ম্যাগাজিন", example:"Die Zeitschrift ist neu.", exampleBn:"পত্রিকাটা নতুন।" },
+  // Reisen
+  { id:"a2-580", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Zelt", article:"das", plural:"die Zelte", meaning:"তাঁবু", example:"Das Zelt ist klein.", exampleBn:"তাঁবুটা ছোট।" },
+  // Stadt
+  { id:"a2-581", level:"A2", topic:"Stadt", type:"noun", label:"noun", word:"Zentrum", article:"das", plural:"die Zentren", meaning:"কেন্দ্র, শহরের মাঝখান", example:"Das Zentrum ist laut.", exampleBn:"শহরের কেন্দ্র শব্দময়।" },
+  // Kommunikation
+  { id:"a2-582", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"Zettel", article:"der", plural:"die Zettel", meaning:"ছোট কাগজ, চিরকুট", example:"Der Zettel liegt auf dem Tisch.", exampleBn:"চিরকুটটা টেবিলে আছে।" },
+  // Studium und Beruf
+  { id:"a2-583", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Zeugnis", article:"das", plural:"die Zeugnisse", meaning:"সনদ, রেজাল্ট কার্ড", example:"Mein Zeugnis ist gut.", exampleBn:"আমার রেজাল্ট কার্ড ভালো।" },
+  // Wörter
+  { id:"a2-584", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Ziel", article:"das", plural:"die Ziele", meaning:"লক্ষ্য, গন্তব্য", example:"Das Ziel ist nah.", exampleBn:"গন্তব্য কাছে।" },
+  // Freizeit
+  { id:"a2-585", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Zirkus", article:"der", plural:"die Zirkusse", meaning:"সার্কাস", example:"Der Zirkus ist in der Stadt.", exampleBn:"সার্কাসটা শহরে এসেছে।" },
+  // Essen und Trinken
+  { id:"a2-586", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Zitrone", article:"die", plural:"die Zitronen", meaning:"লেবু", example:"Die Zitrone ist sauer.", exampleBn:"লেবুটা টক।" },
+  // Freizeit
+  { id:"a2-587", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Zoo", article:"der", plural:"die Zoos", meaning:"চিড়িয়াখানা", example:"Der Zoo ist groß.", exampleBn:"চিড়িয়াখানাটা বড়।" },
+  // Essen und Trinken
+  { id:"a2-588", level:"A2", topic:"Essen und Trinken", type:"noun", label:"noun", word:"Zucker", article:"der", plural:"—", meaning:"চিনি", example:"Ich nehme Zucker in den Tee.", exampleBn:"আমি চায়ে চিনি নিই।" },
+  // Zeit
+  { id:"a2-589", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"zuerst", meaning:"প্রথমে, সবার আগে", example:"Zuerst esse ich.", exampleBn:"প্রথমে আমি খাই।" },
+  // Kommunikation
+  { id:"a2-590", level:"A2", topic:"Kommunikation", type:"verb", label:"verb", word:"zuhören", meaning:"মন দিয়ে শোনা", example:"Hör mir bitte zu!", exampleBn:"দয়া করে আমার কথা মন দিয়ে শোনো!" },
+  // Zeit
+  { id:"a2-591", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"zuletzt", meaning:"সবার শেষে, শেষবার", example:"Zuletzt war ich im Mai hier.", exampleBn:"শেষবার আমি মে মাসে এখানে ছিলাম।" },
+  // Wörter
+  { id:"a2-592", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"zum Beispiel", meaning:"উদাহরণস্বরূপ, যেমন", example:"Ich mag Obst, zum Beispiel Äpfel.", exampleBn:"আমি ফল পছন্দ করি, যেমন আপেল।" },
+  // Verben
+  { id:"a2-593", level:"A2", topic:"Verben", type:"verb", label:"verb", word:"zumachen", meaning:"বন্ধ করা (দরজা/জানালা)", example:"Mach bitte die Tür zu!", exampleBn:"দয়া করে দরজাটা বন্ধ করো!" },
+  // Wörter
+  { id:"a2-594", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"zurück-", meaning:"ফিরে- (উপসর্গ: zurückkommen ইত্যাদি)", example:"Ich komme morgen zurück.", exampleBn:"আমি আগামীকাল ফিরে আসব।" },
+  { id:"a2-595", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"d.h.", meaning:"অর্থাৎ (das heißt-এর সংক্ষেপ)", example:"Er ist krank, d.h. er bleibt zu Hause.", exampleBn:"সে অসুস্থ, অর্থাৎ সে বাড়িতে থাকবে।" },
+  // Stadt und Verkehr
+  { id:"a2-596", level:"A2", topic:"Stadt und Verkehr", type:"noun", label:"noun", word:"ICE", article:"der", plural:"die ICEs", meaning:"আইসিই দ্রুতগামী ট্রেন", example:"Der ICE ist schnell.", exampleBn:"আইসিই ট্রেন দ্রুতগামী।" },
+  // Kommunikation
+  { id:"a2-597", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"PC", article:"der", plural:"die PCs", meaning:"পিসি, কম্পিউটার", example:"Mein PC ist neu.", exampleBn:"আমার পিসি নতুন।" },
+  { id:"a2-598", level:"A2", topic:"Kommunikation", type:"noun", label:"noun", word:"SMS", article:"die", plural:"die SMS", meaning:"এসএমএস, টেক্সট বার্তা", example:"Ich schreibe eine SMS.", exampleBn:"আমি একটি এসএমএস লিখি।" },
+  // Wohnen
+  { id:"a2-599", level:"A2", topic:"Wohnen", type:"noun", label:"noun", word:"WC", article:"das", plural:"die WCs", meaning:"টয়লেট (সংক্ষেপ)", example:"Das WC ist dort.", exampleBn:"টয়লেটটা ওখানে।" },
+  // Wörter
+  { id:"a2-600", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"z. B.", meaning:"যেমন (zum Beispiel-এর সংক্ষেপ)", example:"Ich mag Obst, z. B. Äpfel.", exampleBn:"আমি ফল পছন্দ করি, যেমন আপেল।" },
+  // Studium und Beruf
+  { id:"a2-601", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Antwortbogen", article:"der", plural:"die Antwortbogen", meaning:"উত্তরপত্র (পরীক্ষার)", example:"Der Antwortbogen ist leer.", exampleBn:"উত্তরপত্রটা খালি।" },
+  { id:"a2-602", level:"A2", topic:"Studium und Beruf", type:"verb", label:"verb", word:"markieren", meaning:"চিহ্নিত করা, দাগ দেওয়া", example:"Markiere die richtige Antwort!", exampleBn:"সঠিক উত্তরটা চিহ্নিত করো!" },
+  { id:"a2-603", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Prüfer", article:"der", plural:"die Prüfer", meaning:"পরীক্ষক (পুরুষ)", example:"Der Prüfer ist freundlich.", exampleBn:"পরীক্ষকটি বন্ধুসুলভ।" },
+  { id:"a2-604", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Prüferin", article:"die", plural:"die Prüferinnen", meaning:"পরীক্ষক (নারী)", example:"Die Prüferin fragt mich.", exampleBn:"নারী পরীক্ষক আমাকে জিজ্ঞেস করেন।" },
+  // Wörter
+  { id:"a2-605", level:"A2", topic:"Wörter", type:"noun", label:"noun", word:"Punkt", article:"der", plural:"die Punkte", meaning:"বিন্দু, পয়েন্ট, নম্বর (স্কোর)", example:"Du hast zehn Punkte.", exampleBn:"তুমি দশ পয়েন্ট পেয়েছ।" },
+  // Studium und Beruf
+  { id:"a2-606", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Wörterbuch", article:"das", plural:"die Wörterbücher", meaning:"অভিধান", example:"Das Wörterbuch hilft mir.", exampleBn:"অভিধানটা আমাকে সাহায্য করে।" },
+  { id:"a2-607", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Angestellte", article:"der", plural:"die Angestellten", meaning:"কর্মচারী (পুরুষ, অফিসের)", example:"Der Angestellte arbeitet im Büro.", exampleBn:"কর্মচারীটি অফিসে কাজ করেন।" },
+  { id:"a2-608", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Angestellte", article:"die", plural:"die Angestellten", meaning:"কর্মচারী (নারী, অফিসের)", example:"Die Angestellte hilft den Kunden.", exampleBn:"নারী কর্মচারী গ্রাহকদের সাহায্য করেন।" },
+  { id:"a2-609", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Auszubildende", article:"der", plural:"die Auszubildenden", meaning:"প্রশিক্ষণার্থী (পুরুষ)", example:"Der Auszubildende lernt viel.", exampleBn:"প্রশিক্ষণার্থীটি অনেক শেখে।" },
+  { id:"a2-610", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Auszubildende", article:"die", plural:"die Auszubildenden", meaning:"প্রশিক্ষণার্থী (নারী)", example:"Die Auszubildende ist fleißig.", exampleBn:"নারী প্রশিক্ষণার্থী পরিশ্রমী।" },
+  { id:"a2-611", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Autor", article:"der", plural:"die Autoren", meaning:"লেখক (পুরুষ)", example:"Der Autor schreibt ein Buch.", exampleBn:"লেখকটি একটি বই লেখেন।" },
+  { id:"a2-612", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Autorin", article:"die", plural:"die Autorinnen", meaning:"লেখক (নারী)", example:"Die Autorin ist berühmt.", exampleBn:"নারী লেখক বিখ্যাত।" },
+  { id:"a2-613", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Bäcker", article:"der", plural:"die Bäcker", meaning:"রুটিওয়ালা, বেকার (পুরুষ)", example:"Der Bäcker backt Brot.", exampleBn:"রুটিওয়ালা রুটি বেক করেন।" },
+  { id:"a2-614", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Bäckerin", article:"die", plural:"die Bäckerinnen", meaning:"রুটিওয়ালা, বেকার (নারী)", example:"Die Bäckerin arbeitet früh.", exampleBn:"নারী রুটিওয়ালা ভোরে কাজ করেন।" },
+  { id:"a2-615", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Doktorin", article:"die", plural:"die Doktorinnen", meaning:"ডাক্তার (নারী, Doktorin)", example:"Die Doktorin hilft mir.", exampleBn:"নারী ডাক্তার আমাকে সাহায্য করেন।" },
+  { id:"a2-616", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Fahrerin", article:"die", plural:"die Fahrerinnen", meaning:"চালক (নারী)", example:"Die Fahrerin fährt langsam.", exampleBn:"নারী চালক ধীরে চালান।" },
+  { id:"a2-617", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Friseur", article:"der", plural:"die Friseure", meaning:"চুল কাটার কারিগর (পুরুষ)", example:"Der Friseur schneidet meine Haare.", exampleBn:"কারিগরটি আমার চুল কাটেন।" },
+  { id:"a2-618", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Friseurin", article:"die", plural:"die Friseurinnen", meaning:"চুল কাটার কারিগর (নারী)", example:"Die Friseurin ist freundlich.", exampleBn:"নারী কারিগর বন্ধুসুলভ।" },
+  { id:"a2-619", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Handwerker", article:"der", plural:"die Handwerker", meaning:"কারিগর, মিস্ত্রি (পুরুষ)", example:"Der Handwerker repariert die Tür.", exampleBn:"মিস্ত্রিটি দরজা মেরামত করেন।" },
+  { id:"a2-620", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Handwerkerin", article:"die", plural:"die Handwerkerinnen", meaning:"কারিগর, মিস্ত্রি (নারী)", example:"Die Handwerkerin arbeitet gut.", exampleBn:"নারী মিস্ত্রি ভালো কাজ করেন।" },
+  { id:"a2-621", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Journalist", article:"der", plural:"die Journalisten", meaning:"সাংবাদিক (পুরুষ)", example:"Der Journalist schreibt für die Zeitung.", exampleBn:"সাংবাদিকটি খবরের কাগজে লেখেন।" },
+  { id:"a2-622", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Journalistin", article:"die", plural:"die Journalistinnen", meaning:"সাংবাদিক (নারী)", example:"Die Journalistin fragt viel.", exampleBn:"নারী সাংবাদিক অনেক প্রশ্ন করেন।" },
+  { id:"a2-623", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Kaufmann", article:"der", plural:"die Kaufleute", meaning:"ব্যবসায়ী (পুরুষ)", example:"Der Kaufmann verkauft Waren.", exampleBn:"ব্যবসায়ীটি পণ্য বিক্রি করেন।" },
+  { id:"a2-624", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Kauffrau", article:"die", plural:"die Kauffrauen", meaning:"ব্যবসায়ী (নারী)", example:"Die Kauffrau führt ein Geschäft.", exampleBn:"নারী ব্যবসায়ী একটি দোকান চালান।" },
+  { id:"a2-625", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Kellner", article:"der", plural:"die Kellner", meaning:"ওয়েটার (পুরুষ)", example:"Der Kellner bringt das Essen.", exampleBn:"ওয়েটার খাবার নিয়ে আসেন।" },
+  { id:"a2-626", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Kellnerin", article:"die", plural:"die Kellnerinnen", meaning:"ওয়েটার (নারী)", example:"Die Kellnerin ist freundlich.", exampleBn:"নারী ওয়েটার বন্ধুসুলভ।" },
+  { id:"a2-627", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Koch", article:"der", plural:"die Köche", meaning:"রাঁধুনি (পুরুষ)", example:"Der Koch kocht gut.", exampleBn:"রাঁধুনিটি ভালো রান্না করেন।" },
+  { id:"a2-628", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Köchin", article:"die", plural:"die Köchinnen", meaning:"রাঁধুনি (নারী)", example:"Die Köchin arbeitet im Restaurant.", exampleBn:"নারী রাঁধুনি রেস্তোরাঁয় কাজ করেন।" },
+  { id:"a2-629", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Krankenpfleger", article:"der", plural:"die Krankenpfleger", meaning:"নার্স, সেবক (পুরুষ)", example:"Der Krankenpfleger hilft den Patienten.", exampleBn:"সেবকটি রোগীদের সাহায্য করেন।" },
+  { id:"a2-630", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Krankenschwester", article:"die", plural:"die Krankenschwestern", meaning:"নার্স, সেবিকা", example:"Die Krankenschwester ist freundlich.", exampleBn:"সেবিকাটি বন্ধুসুলভ।" },
+  { id:"a2-631", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Künstler", article:"der", plural:"die Künstler", meaning:"শিল্পী (পুরুষ)", example:"Der Künstler malt Bilder.", exampleBn:"শিল্পীটি ছবি আঁকেন।" },
+  { id:"a2-632", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Künstlerin", article:"die", plural:"die Künstlerinnen", meaning:"শিল্পী (নারী)", example:"Die Künstlerin ist berühmt.", exampleBn:"নারী শিল্পী বিখ্যাত।" },
+  { id:"a2-633", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Mechaniker", article:"der", plural:"die Mechaniker", meaning:"মেকানিক (পুরুষ)", example:"Der Mechaniker repariert das Auto.", exampleBn:"মেকানিকটি গাড়ি মেরামত করেন।" },
+  { id:"a2-634", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Mechanikerin", article:"die", plural:"die Mechanikerinnen", meaning:"মেকানিক (নারী)", example:"Die Mechanikerin arbeitet in der Werkstatt.", exampleBn:"নারী মেকানিক ওয়ার্কশপে কাজ করেন।" },
+  { id:"a2-635", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Model", article:"das", plural:"die Models", meaning:"মডেল (ফ্যাশনের)", example:"Das Model trägt ein Kleid.", exampleBn:"মডেলটি একটি ড্রেস পরে আছে।" },
+  { id:"a2-636", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Musiker", article:"der", plural:"die Musiker", meaning:"সংগীতশিল্পী (পুরুষ)", example:"Der Musiker spielt Gitarre.", exampleBn:"সংগীতশিল্পীটি গিটার বাজান।" },
+  { id:"a2-637", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Musikerin", article:"die", plural:"die Musikerinnen", meaning:"সংগীতশিল্পী (নারী)", example:"Die Musikerin singt schön.", exampleBn:"নারী সংগীতশিল্পী সুন্দর গান গান।" },
+  { id:"a2-638", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Polizist", article:"der", plural:"die Polizisten", meaning:"পুলিশ (পুরুষ)", example:"Der Polizist hilft uns.", exampleBn:"পুলিশটি আমাদের সাহায্য করেন।" },
+  { id:"a2-639", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Polizistin", article:"die", plural:"die Polizistinnen", meaning:"পুলিশ (নারী)", example:"Die Polizistin steht an der Kreuzung.", exampleBn:"নারী পুলিশ মোড়ে দাঁড়িয়ে আছেন।" },
+  { id:"a2-640", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Sänger", article:"der", plural:"die Sänger", meaning:"গায়ক (পুরুষ)", example:"Der Sänger ist berühmt.", exampleBn:"গায়কটি বিখ্যাত।" },
+  { id:"a2-641", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Sängerin", article:"die", plural:"die Sängerinnen", meaning:"গায়িকা", example:"Die Sängerin singt heute.", exampleBn:"গায়িকাটি আজ গান গাইবেন।" },
+  { id:"a2-642", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Schauspieler", article:"der", plural:"die Schauspieler", meaning:"অভিনেতা", example:"Der Schauspieler spielt im Theater.", exampleBn:"অভিনেতাটি থিয়েটারে অভিনয় করেন।" },
+  { id:"a2-643", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Schauspielerin", article:"die", plural:"die Schauspielerinnen", meaning:"অভিনেত্রী", example:"Die Schauspielerin ist beliebt.", exampleBn:"অভিনেত্রীটি জনপ্রিয়।" },
+  { id:"a2-644", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Techniker", article:"der", plural:"die Techniker", meaning:"টেকনিশিয়ান (পুরুষ)", example:"Der Techniker repariert den PC.", exampleBn:"টেকনিশিয়ানটি পিসি মেরামত করেন।" },
+  { id:"a2-645", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Technikerin", article:"die", plural:"die Technikerinnen", meaning:"টেকনিশিয়ান (নারী)", example:"Die Technikerin hilft mir.", exampleBn:"নারী টেকনিশিয়ান আমাকে সাহায্য করেন।" },
+  // Familie
+  { id:"a2-646", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Cousin", article:"der", plural:"die Cousins", meaning:"চাচাতো/মামাতো ভাই, কাজিন (পুরুষ)", example:"Mein Cousin wohnt in Dhaka.", exampleBn:"আমার কাজিন ঢাকায় থাকে।" },
+  { id:"a2-647", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Cousine", article:"die", plural:"die Cousinen", meaning:"চাচাতো/মামাতো বোন, কাজিন (নারী)", example:"Meine Cousine lernt Deutsch.", exampleBn:"আমার কাজিন বোন জার্মান শেখে।" },
+  { id:"a2-648", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Enkel", article:"der", plural:"die Enkel", meaning:"নাতি", example:"Der Enkel besucht die Oma.", exampleBn:"নাতি দাদির কাছে বেড়াতে যায়।" },
+  { id:"a2-649", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Enkelin", article:"die", plural:"die Enkelinnen", meaning:"নাতনি", example:"Die Enkelin ist fünf Jahre alt.", exampleBn:"নাতনির বয়স পাঁচ বছর।" },
+  { id:"a2-650", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Onkel", article:"der", plural:"die Onkel", meaning:"চাচা, মামা, কাকা", example:"Mein Onkel ist Lehrer.", exampleBn:"আমার চাচা শিক্ষক।" },
+  { id:"a2-651", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Tante", article:"die", plural:"die Tanten", meaning:"চাচি, মামি, খালা, ফুফু", example:"Meine Tante kocht gut.", exampleBn:"আমার খালা ভালো রান্না করেন।" },
+  { id:"a2-652", level:"A2", topic:"Familie", type:"noun", label:"noun", word:"Verwandte", article:"die", plural:"die Verwandten", meaning:"আত্মীয়া (নারী আত্মীয়)", example:"Meine Verwandte wohnt hier.", exampleBn:"আমার নারী আত্মীয় এখানে থাকেন।" },
+  { id:"a2-653", level:"A2", topic:"Familie", type:"other", label:"adjective", word:"getrennt", meaning:"আলাদা থাকা (দম্পতি), বিচ্ছিন্ন", example:"Sie leben getrennt.", exampleBn:"তারা আলাদা থাকে।" },
+  { id:"a2-654", level:"A2", topic:"Familie", type:"other", label:"adjective", word:"geschieden", meaning:"তালাকপ্রাপ্ত, বিবাহবিচ্ছিন্ন", example:"Er ist geschieden.", exampleBn:"সে তালাকপ্রাপ্ত।" },
+  // Eigenschaften
+  { id:"a2-655", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"lila", meaning:"বেগুনি রং", example:"Das Kleid ist lila.", exampleBn:"ড্রেসটা বেগুনি।" },
+  { id:"a2-656", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"orange", meaning:"কমলা রং", example:"Die Tasche ist orange.", exampleBn:"ব্যাগটা কমলা রঙের।" },
+  { id:"a2-657", level:"A2", topic:"Eigenschaften", type:"other", label:"adjective", word:"rosa", meaning:"গোলাপি রং", example:"Das Hemd ist rosa.", exampleBn:"শার্টটা গোলাপি।" },
+  // Reisen
+  { id:"a2-658", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Deutschland", article:"das", plural:"—", meaning:"জার্মানি (দেশ)", example:"Deutschland ist in Europa.", exampleBn:"জার্মানি ইউরোপে।" },
+  // Kommunikation
+  { id:"a2-659", level:"A2", topic:"Kommunikation", type:"other", label:"adverb", word:"auf Deutsch", meaning:"জার্মান ভাষায়", example:"Sprich bitte auf Deutsch!", exampleBn:"দয়া করে জার্মান ভাষায় বলো!" },
+  // Reisen
+  { id:"a2-660", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Österreich", article:"das", plural:"—", meaning:"অস্ট্রিয়া", example:"Österreich ist schön.", exampleBn:"অস্ট্রিয়া সুন্দর।" },
+  { id:"a2-661", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Österreicher", article:"der", plural:"die Österreicher", meaning:"অস্ট্রিয়ান নাগরিক (পুরুষ)", example:"Der Österreicher spricht Deutsch.", exampleBn:"অস্ট্রিয়ান পুরুষটি জার্মান বলেন।" },
+  { id:"a2-662", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Österreicherin", article:"die", plural:"die Österreicherinnen", meaning:"অস্ট্রিয়ান নাগরিক (নারী)", example:"Die Österreicherin kommt aus Wien.", exampleBn:"অস্ট্রিয়ান নারীটি ভিয়েনা থেকে এসেছেন।" },
+  { id:"a2-663", level:"A2", topic:"Reisen", type:"other", label:"adjective", word:"österreichisch", meaning:"অস্ট্রিয়ান, অস্ট্রিয়ার", example:"Das ist österreichisches Essen.", exampleBn:"এটা অস্ট্রিয়ান খাবার।" },
+  { id:"a2-664", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Schweiz", article:"die", plural:"—", meaning:"সুইজারল্যান্ড", example:"Die Schweiz ist klein.", exampleBn:"সুইজারল্যান্ড ছোট।" },
+  { id:"a2-665", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Schweizer", article:"der", plural:"die Schweizer", meaning:"সুইস নাগরিক (পুরুষ)", example:"Der Schweizer spricht Deutsch.", exampleBn:"সুইস পুরুষটি জার্মান বলেন।" },
+  { id:"a2-666", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Schweizerin", article:"die", plural:"die Schweizerinnen", meaning:"সুইস নাগরিক (নারী)", example:"Die Schweizerin wohnt in Zürich.", exampleBn:"সুইস নারীটি জুরিখে থাকেন।" },
+  { id:"a2-667", level:"A2", topic:"Reisen", type:"other", label:"adjective", word:"schweizerisch", meaning:"সুইস, সুইজারল্যান্ডের", example:"Das ist schweizerische Schokolade.", exampleBn:"এটা সুইস চকলেট।" },
+  { id:"a2-668", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Luxemburg", article:"das", plural:"—", meaning:"লুক্সেমবার্গ", example:"Luxemburg ist ein kleines Land.", exampleBn:"লুক্সেমবার্গ একটি ছোট দেশ।" },
+  { id:"a2-669", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Luxemburger", article:"der", plural:"die Luxemburger", meaning:"লুক্সেমবার্গের নাগরিক (পুরুষ)", example:"Der Luxemburger spricht Französisch.", exampleBn:"লুক্সেমবার্গের পুরুষটি ফরাসি বলেন।" },
+  { id:"a2-670", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Luxemburgerin", article:"die", plural:"die Luxemburgerinnen", meaning:"লুক্সেমবার্গের নাগরিক (নারী)", example:"Die Luxemburgerin arbeitet hier.", exampleBn:"লুক্সেমবার্গের নারীটি এখানে কাজ করেন।" },
+  { id:"a2-671", level:"A2", topic:"Reisen", type:"other", label:"adjective", word:"luxemburgisch", meaning:"লুক্সেমবার্গের, লুক্সেমবার্গীয়", example:"Das ist luxemburgisches Essen.", exampleBn:"এটা লুক্সেমবার্গের খাবার।" },
+  { id:"a2-672", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Europa", article:"das", plural:"—", meaning:"ইউরোপ (মহাদেশ)", example:"Europa ist groß.", exampleBn:"ইউরোপ বড়।" },
+  { id:"a2-673", level:"A2", topic:"Reisen", type:"noun", label:"noun", word:"Europäerin", article:"die", plural:"die Europäerinnen", meaning:"ইউরোপীয় নাগরিক (নারী)", example:"Die Europäerin reist viel.", exampleBn:"ইউরোপীয় নারীটি অনেক ভ্রমণ করেন।" },
+  // Studium und Beruf
+  { id:"a2-674", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Abitur", article:"das", plural:"—", meaning:"আবিটুর (জার্মান স্কুল-সমাপনী পরীক্ষা)", example:"Sie macht das Abitur.", exampleBn:"সে আবিটুর পরীক্ষা দিচ্ছে।" },
+  { id:"a2-675", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Direktor", article:"der", plural:"die Direktoren", meaning:"পরিচালক, প্রধান (স্কুলের)", example:"Der Direktor spricht mit uns.", exampleBn:"পরিচালক আমাদের সঙ্গে কথা বলেন।" },
+  { id:"a2-676", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Klassenfahrt", article:"die", plural:"die Klassenfahrten", meaning:"শ্রেণির শিক্ষাসফর", example:"Die Klassenfahrt dauert drei Tage.", exampleBn:"শিক্ষাসফরটা তিন দিনের।" },
+  { id:"a2-677", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Sekretariat", article:"das", plural:"die Sekretariate", meaning:"সচিবালয়, অফিস (স্কুলের)", example:"Das Sekretariat ist offen.", exampleBn:"অফিসটা খোলা আছে।" },
+  { id:"a2-678", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Stundenplan", article:"der", plural:"die Stundenpläne", meaning:"ক্লাসের রুটিন, সময়সূচি (পাঠের)", example:"Mein Stundenplan ist voll.", exampleBn:"আমার ক্লাসের রুটিন ভরা।" },
+  { id:"a2-679", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Biologie", article:"die", plural:"—", meaning:"জীববিজ্ঞান", example:"Biologie ist interessant.", exampleBn:"জীববিজ্ঞান আকর্ষণীয়।" },
+  { id:"a2-680", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Chemie", article:"die", plural:"—", meaning:"রসায়ন", example:"Chemie ist schwer.", exampleBn:"রসায়ন কঠিন।" },
+  { id:"a2-681", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Deutsch", article:"das", plural:"—", meaning:"জার্মান ভাষা (বিষয়)", example:"Ich lerne Deutsch.", exampleBn:"আমি জার্মান শিখি।" },
+  { id:"a2-682", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Englisch", article:"das", plural:"—", meaning:"ইংরেজি ভাষা", example:"Sie spricht Englisch.", exampleBn:"সে ইংরেজি বলে।" },
+  { id:"a2-683", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Französisch", article:"das", plural:"—", meaning:"ফরাসি ভাষা", example:"Er lernt Französisch.", exampleBn:"সে ফরাসি শেখে।" },
+  { id:"a2-684", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Geografie", article:"die", plural:"—", meaning:"ভূগোল", example:"Geografie ist mein Fach.", exampleBn:"ভূগোল আমার বিষয়।" },
+  { id:"a2-685", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Latein", article:"das", plural:"—", meaning:"লাতিন ভাষা", example:"Latein ist alt.", exampleBn:"লাতিন প্রাচীন ভাষা।" },
+  { id:"a2-686", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Mathematik", article:"die", plural:"—", meaning:"গণিত", example:"Mathematik ist wichtig.", exampleBn:"গণিত গুরুত্বপূর্ণ।" },
+  { id:"a2-687", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Physik", article:"die", plural:"—", meaning:"পদার্থবিজ্ঞান", example:"Physik ist schwer.", exampleBn:"পদার্থবিজ্ঞান কঠিন।" },
+  { id:"a2-688", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Religion", article:"die", plural:"die Religionen", meaning:"ধর্ম", example:"Religion ist ein Schulfach.", exampleBn:"ধর্ম একটি স্কুলের বিষয়।" },
+  { id:"a2-689", level:"A2", topic:"Studium und Beruf", type:"noun", label:"noun", word:"Sozialkunde", article:"die", plural:"—", meaning:"সমাজবিজ্ঞান (স্কুলের বিষয়)", example:"Sozialkunde ist interessant.", exampleBn:"সমাজবিজ্ঞান আকর্ষণীয়।" },
+  // Einkaufen
+  { id:"a2-690", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Franke", article:"der", plural:"die Franken", meaning:"ফ্রাংক (সুইস মুদ্রা)", example:"Ein Franke hat hundert Rappen.", exampleBn:"এক ফ্রাংকে একশ রাপেন।" },
+  { id:"a2-691", level:"A2", topic:"Einkaufen", type:"noun", label:"noun", word:"Rappen", article:"der", plural:"die Rappen", meaning:"রাপেন (সুইস ছোট মুদ্রা)", example:"Das kostet fünfzig Rappen.", exampleBn:"এটার দাম পঞ্চাশ রাপেন।" },
+  // Wetter und Natur
+  { id:"a2-692", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Grad", article:"das", plural:"die Grad", meaning:"ডিগ্রি (তাপমাত্রার)", example:"Es sind zehn Grad.", exampleBn:"তাপমাত্রা দশ ডিগ্রি।" },
+  { id:"a2-693", level:"A2", topic:"Wetter und Natur", type:"noun", label:"noun", word:"Celsius", article:"das", plural:"—", meaning:"সেলসিয়াস", example:"Es sind zwanzig Grad Celsius.", exampleBn:"তাপমাত্রা বিশ ডিগ্রি সেলসিয়াস।" },
+  // Freizeit
+  { id:"a2-694", level:"A2", topic:"Freizeit", type:"noun", label:"noun", word:"Karneval", article:"der", plural:"die Karnevale", meaning:"কার্নিভাল উৎসব", example:"Der Karneval ist im Februar.", exampleBn:"কার্নিভাল ফেব্রুয়ারিতে।" },
+  // Zeit
+  { id:"a2-695", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Ostern", article:"das", plural:"—", meaning:"ইস্টার", example:"Ostern ist im Frühling.", exampleBn:"ইস্টার বসন্তে।" },
+  { id:"a2-696", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Weihnachten", article:"das", plural:"—", meaning:"বড়দিন, ক্রিসমাস", example:"Weihnachten ist im Dezember.", exampleBn:"বড়দিন ডিসেম্বরে।" },
+  { id:"a2-697", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Neujahr", article:"das", plural:"—", meaning:"নববর্ষ", example:"Neujahr ist am ersten Januar.", exampleBn:"নববর্ষ পয়লা জানুয়ারি।" },
+  { id:"a2-698", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Silvester", article:"der", plural:"—", meaning:"বছরের শেষ দিন, ৩১ ডিসেম্বর", example:"Silvester feiern wir zu Hause.", exampleBn:"বছরের শেষ দিন আমরা বাড়িতে উদযাপন করি।" },
+  { id:"a2-699", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Mitternacht", article:"die", plural:"—", meaning:"মধ্যরাত", example:"Um Mitternacht schlafe ich.", exampleBn:"মধ্যরাতে আমি ঘুমাই।" },
+  { id:"a2-700", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"täglich", meaning:"প্রতিদিন, দৈনিক", example:"Ich lerne täglich Deutsch.", exampleBn:"আমি প্রতিদিন জার্মান শিখি।" },
+  { id:"a2-701", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"tagsüber", meaning:"দিনের বেলায়", example:"Tagsüber arbeite ich.", exampleBn:"দিনের বেলায় আমি কাজ করি।" },
+  { id:"a2-702", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"morgens", meaning:"সকালে (নিয়মিত)", example:"Morgens trinke ich Tee.", exampleBn:"সকালে আমি চা পান করি।" },
+  { id:"a2-703", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"vormittags", meaning:"সকালবেলায় (দুপুরের আগে)", example:"Vormittags bin ich in der Schule.", exampleBn:"সকালবেলায় আমি স্কুলে থাকি।" },
+  { id:"a2-704", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"mittags", meaning:"দুপুরে (নিয়মিত)", example:"Mittags esse ich zu Hause.", exampleBn:"দুপুরে আমি বাড়িতে খাই।" },
+  { id:"a2-705", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"nachmittags", meaning:"বিকেলে (নিয়মিত)", example:"Nachmittags lerne ich.", exampleBn:"বিকেলে আমি পড়ি।" },
+  { id:"a2-706", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"abends", meaning:"সন্ধ্যায় (নিয়মিত)", example:"Abends sehe ich fern.", exampleBn:"সন্ধ্যায় আমি টিভি দেখি।" },
+  { id:"a2-707", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"nachts", meaning:"রাতে (নিয়মিত)", example:"Nachts ist es ruhig.", exampleBn:"রাতে শান্ত থাকে।" },
+  { id:"a2-708", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"montags", meaning:"সোমবারে (প্রতি সোমবার)", example:"Montags habe ich Deutschkurs.", exampleBn:"প্রতি সোমবার আমার জার্মান কোর্স আছে।" },
+  { id:"a2-709", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"dienstags", meaning:"মঙ্গলবারে (প্রতি মঙ্গলবার)", example:"Dienstags arbeite ich lange.", exampleBn:"প্রতি মঙ্গলবার আমি অনেকক্ষণ কাজ করি।" },
+  { id:"a2-710", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"mittwochs", meaning:"বুধবারে (প্রতি বুধবার)", example:"Mittwochs spiele ich Fußball.", exampleBn:"প্রতি বুধবার আমি ফুটবল খেলি।" },
+  { id:"a2-711", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"donnerstags", meaning:"বৃহস্পতিবারে (প্রতি বৃহস্পতিবার)", example:"Donnerstags besuche ich meine Eltern.", exampleBn:"প্রতি বৃহস্পতিবার আমি বাবা-মায়ের কাছে যাই।" },
+  { id:"a2-712", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"freitags", meaning:"শুক্রবারে (প্রতি শুক্রবার)", example:"Freitags habe ich frei.", exampleBn:"প্রতি শুক্রবার আমার ছুটি।" },
+  { id:"a2-713", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"samstags", meaning:"শনিবারে (প্রতি শনিবার)", example:"Samstags gehe ich einkaufen.", exampleBn:"প্রতি শনিবার আমি কেনাকাটা করতে যাই।" },
+  { id:"a2-714", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"sonntags", meaning:"রবিবারে (প্রতি রবিবার)", example:"Sonntags schlafe ich lange.", exampleBn:"প্রতি রবিবার আমি অনেকক্ষণ ঘুমাই।" },
+  { id:"a2-715", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Arbeitstag", article:"der", plural:"die Arbeitstage", meaning:"কর্মদিবস", example:"Montag ist ein Arbeitstag.", exampleBn:"সোমবার একটি কর্মদিবস।" },
+  { id:"a2-716", level:"A2", topic:"Zeit", type:"noun", label:"noun", word:"Werktag", article:"der", plural:"die Werktage", meaning:"কাজের দিন (সোম-শনি)", example:"Am Werktag stehe ich früh auf.", exampleBn:"কাজের দিনে আমি ভোরে উঠি।" },
+  { id:"a2-717", level:"A2", topic:"Zeit", type:"other", label:"number", word:"zweitausendeins", meaning:"দুই হাজার এক (২০০১)", example:"Das Jahr zweitausendeins war wichtig.", exampleBn:"২০০১ সাল গুরুত্বপূর্ণ ছিল।" },
+  // Wörter
+  { id:"a2-718", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"erstens", meaning:"প্রথমত", example:"Erstens lerne ich Deutsch.", exampleBn:"প্রথমত আমি জার্মান শিখি।" },
+  { id:"a2-719", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"zweitens", meaning:"দ্বিতীয়ত", example:"Zweitens übe ich jeden Tag.", exampleBn:"দ্বিতীয়ত আমি প্রতিদিন অনুশীলন করি।" },
+  { id:"a2-720", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"drittens", meaning:"তৃতীয়ত", example:"Drittens spreche ich viel.", exampleBn:"তৃতীয়ত আমি অনেক কথা বলি।" },
+  { id:"a2-721", level:"A2", topic:"Wörter", type:"other", label:"adverb", word:"viertens", meaning:"চতুর্থত", example:"Viertens höre ich Musik.", exampleBn:"চতুর্থত আমি গান শুনি।" },
+  // Zeit
+  { id:"a2-722", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"zweimal", meaning:"দুইবার", example:"Ich war zweimal in Berlin.", exampleBn:"আমি দুইবার বার্লিনে ছিলাম।" },
+  { id:"a2-723", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"dreimal", meaning:"তিনবার", example:"Er ruft dreimal an.", exampleBn:"সে তিনবার ফোন করে।" },
+  { id:"a2-724", level:"A2", topic:"Zeit", type:"other", label:"adverb", word:"viermal", meaning:"চারবার", example:"Wir treffen uns viermal im Monat.", exampleBn:"আমরা মাসে চারবার দেখা করি।" },
 ];

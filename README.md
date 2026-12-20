@@ -10,12 +10,15 @@ account-এ save থাকে।
 A1 শব্দভাণ্ডার এসেছে **Goethe-Institut-এর পরীক্ষার Wortliste** থেকে
 (Goethe-Zertifikat A1 Start Deutsch 1 Wortliste, Deutsch/English/বাংলা) —
 বাংলা অর্থ ওই তালিকা থেকেই, উদাহরণ sentence গুলো নিজেদের বানানো।
-পরের level (A2/B1)-এর শব্দও Goethe Wortliste থেকেই আসবে।
+A2 শব্দ এসেছে Goethe-Zertifikat A2 Wortliste থেকে
+(https://www.goethe.de/pro/relaunch/prf/de/Goethe-Zertifikat_A2_Wortliste.pdf) —
+শুধু A1-এ নেই এমন নতুন শব্দ, যাতে level গুলোর মধ্যে double না হয়।
+B1-এর শব্দও পরে Goethe Wortliste থেকেই আসবে।
 
 ## Features
 
 - Email + password account, Google login, password reset email (phone/SMS নেই)
-- Level select (A1 এখন, A2/B1 পরে) আর daily target (৫/১০/২০)
+- Level select (A1 + A2 এখন, B1 পরে) আর daily target (৫/১০/২০)
 - আজকের শব্দ: article color (der = নীল, die = লাল, das = সবুজ), plural,
   বাংলা অর্থ, German উদাহরণ + বাংলা অনুবাদ
 - Practice: combined article card (article + অর্থ দুইটাই বেছে check, তারপর
