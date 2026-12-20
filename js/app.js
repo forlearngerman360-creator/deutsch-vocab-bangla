@@ -911,6 +911,19 @@ function updateAskChip() {
   chip.textContent = contextChipText();
   $("ask-hint").classList.toggle("hidden", !(currentContext.word && !currentContext.answered));
   const hasWord = !!currentContext.word;
+  const speakBtnEl = $("ask-speak");
+  if (speakBtnEl) {
+    // Same leak rule as the chip: article only once it is shown anyway.
+    const showArticle = currentContext.answered ||
+      currentContext.questionType === "meaning";
+    speakBtnEl.classList.toggle("hidden", !hasWord);
+    if (hasWord) {
+      const text = (showArticle && currentContext.word.article
+        ? currentContext.word.article + " " : "") + currentContext.word.word;
+      speakBtnEl.dataset.speakText = text;
+      speakBtnEl.setAttribute("aria-label", `উচ্চারণ শোনো: ${text}`);
+    }
+  }
   $("ask-example").disabled = !hasWord;
   $("ask-explain").disabled = !hasWord;
 }
@@ -1498,6 +1511,32 @@ function askTiaPill(w, source) {
   return `<button class="ask-tia-pill" data-ask-word="${w.id}" data-ask-source="${source}" type="button" title="Tia-কে জিজ্ঞেস করো" aria-label="Ask Tia about ${esc(w.word)}"><img src="${TIA_ASSETS.logo}" alt="" aria-hidden="true">Ask Tia</button>`;
 }
 
+// Pronunciation speaker buttons. Playback is stored/server German audio
+// via /api/pronounce (js/pronounce.js delegated handler) — never the
+// device voice. Nouns speak article + word so the article is learned
+// with the sound; the small "বাক্য" pill speaks the example sentence.
+function spokenWord(w, includeArticle = true) {
+  return includeArticle && w.article ? `${w.article} ${w.word}` : w.word;
+}
+function speakBtn(text, label = "উচ্চারণ শোনো", attrs = "") {
+  if (!text) return "";
+  return `<button class="speak-btn" data-speak-text="${esc(text)}" ${attrs} type="button" title="${esc(label)}" aria-label="${esc(label)}: ${esc(text)}"><span aria-hidden="true">🔊</span></button>`;
+}
+function speakSentenceBtn(text, attrs = "") {
+  if (!text) return "";
+  return `<button class="speak-btn speak-btn-sentence" data-speak-text="${esc(text)}" ${attrs} type="button" title="বাক্যটা শোনো" aria-label="বাক্যটা শোনো: ${esc(text)}"><span aria-hidden="true">🔊</span> বাক্য</button>`;
+}
+function speakBtns(wordText, exampleText, attrs = "") {
+  return `<span class="speak-btns">${speakBtn(wordText, "উচ্চারণ শোনো", attrs)}${speakSentenceBtn(exampleText, attrs)}</span>`;
+}
+function speakWordBtns(w, { article = true, sentence = true, attrs = "" } = {}) {
+  return speakBtns(spokenWord(w, article), sentence ? w.example : "", attrs);
+}
+// Top-right card cluster: 🔊 word, 🔊 বাক্য, Ask Tia — together.
+function cardTopActions(w, source) {
+  return `<div class="card-top-actions">${speakWordBtns(w)}${askTiaPill(w, source)}</div>`;
+}
+
 // Word-type label (AL: every word shows noun/verb/adjective/... beside it).
 // data.js only has noun/verb/other, so "other" is mapped to the specific
 // grammar term by word lists; grammar terms stay in English as AL prefers.
@@ -1695,7 +1734,7 @@ function renderHome() {
     const done = progress.learned.includes(id);
     return `
     <article class="word-card">
-      ${askTiaPill(w, "home")}
+      ${cardTopActions(w, "home")}
       <div class="word-main">
         <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
@@ -1932,7 +1971,7 @@ function startSentenceMaking(words) {
       <div class="game-progress">Sentence ${bn(i + 1)}/${bn(cards.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / cards.length) * 100)}" style="width:${Math.round((i / cards.length) * 100)}%"></div></div>
       <article class="learn-card sentence-card">
-        ${askTiaPill(w, "mywords")}
+        ${cardTopActions(w, "mywords")}
         <span class="question-label">✍️ এই শব্দ দিয়ে sentence বানাও</span>
         <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="learn-meaning">${esc(w.meaning)}</div>
@@ -1972,7 +2011,7 @@ function startSentenceMaking(words) {
     }
     function selfCheck(note) {
       if (settled) return;
-      feedback.innerHTML = `${esc(note)}<br><span class="de">${esc(w.example)}</span><br>
+      feedback.innerHTML = `${esc(note)}<br><span class="de">${esc(w.example)}</span> ${speakSentenceBtn(w.example)}<br>
         <span class="bn">${esc(w.exampleBn)}</span><br>নিজের sentence-এর সাথে মিলিয়ে বলো, পারলে কিনা:`;
       area.querySelector("#sentence-self").classList.remove("hidden");
     }
@@ -1982,7 +2021,7 @@ function startSentenceMaking(words) {
     area.querySelector("#sentence-know").addEventListener("click", () =>
       settle(true, "✓ বাহ, নিজেই পেরেছো! +১০ XP"));
     area.querySelector("#sentence-dont").addEventListener("click", () =>
-      settle(false, `✗ কোনো ব্যাপার না — শব্দটা weak list-এ রাখলাম, পরে আবার practice হবে।<br><span class="de">${esc(w.example)}</span>`));
+      settle(false, `✗ কোনো ব্যাপার না — শব্দটা weak list-এ রাখলাম, পরে আবার practice হবে।<br><span class="de">${esc(w.example)}</span> ${speakSentenceBtn(w.example)}`));
     area.querySelector("#sentence-next").addEventListener("click", () => { i += 1; show(); });
     area.querySelector("#sentence-check").addEventListener("click", async () => {
       if (settled) return;
@@ -2013,7 +2052,7 @@ function startSentenceMaking(words) {
             `${r.correct ? "✓ ঠিক হয়েছে! +১০ XP" : "✗ একটু ভুল আছে — শব্দটা weak list-এ রাখলাম।"}` +
             (r.feedback ? `<br>${esc(r.feedback)}` : "") +
             (r.corrected && r.corrected !== text
-              ? `<br><span class="de">${esc(r.corrected)}</span>` : ""));
+              ? `<br><span class="de">${esc(r.corrected)}</span> ${speakBtn(r.corrected, "ঠিক sentence-টা শোনো")}` : ""));
           return;
         }
         btn.disabled = false;
@@ -2047,7 +2086,7 @@ function renderProgress() {
   renderMyWords();
   const weakIds = Object.keys(progress.weak);
   $("weak-list").innerHTML = weakIds.length
-    ? weakIds.map((id) => { const w = wordById(id); return w ? `<span class="chip weak">${articleChip(w)}${esc(w.word)}${typePill(w)} (${bn(progress.weak[id])} বার ভুল)</span>` : ""; }).join("")
+    ? weakIds.map((id) => { const w = wordById(id); return w ? `<span class="chip weak">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakBtn(spokenWord(w))} (${bn(progress.weak[id])} বার ভুল)</span>` : ""; }).join("")
     : `<span class="muted">কোনো weak শব্দ নেই। দারুণ!</span>`;
 }
 
@@ -2228,6 +2267,7 @@ function renderGrammarDetail(box, topic) {
         ${topic.examples.map((e) => `
           <div class="grammar-example">
             <span class="de">${esc(e.de)}</span>
+            ${speakBtn(e.de, "বাক্যটা শোনো")}
             <span class="bn">${esc(e.bn)}</span>
           </div>`).join("")}
       </div>
@@ -2396,7 +2436,7 @@ function libraryWordCard(w, opts = {}) {
     ? progress.learnedAt[w.id] : "";
   return `
     <article class="word-card">
-      ${askTiaPill(w, opts.myWords ? "mywords" : "library")}
+      ${cardTopActions(w, opts.myWords ? "mywords" : "library")}
       <div class="word-main">
         <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}${
           opts.myWords && weakCount ? ` <span class="weak-badge">↻ weak · ${bn(weakCount)} বার ভুল</span>` : ""}</div>
@@ -2444,7 +2484,8 @@ function aiDictCard(d) {
   const grammar = rows.length
     ? `<div class="ai-dict-forms">${rows.join("")}</div>` : "";
   return `<article class="word-card ai-dict-card">
-      <button class="ask-tia-pill" data-ai-ask type="button" title="Tia-কে জিজ্ঞেস করো" aria-label="Ask Tia about ${esc(d.word)}"><img src="${TIA_ASSETS.logo}" alt="" aria-hidden="true">Ask Tia</button>
+      <div class="card-top-actions">${speakBtns(d.article ? `${d.article} ${d.word}` : d.word, d.example)}
+      <button class="ask-tia-pill" data-ai-ask type="button" title="Tia-কে জিজ্ঞেস করো" aria-label="Ask Tia about ${esc(d.word)}"><img src="${TIA_ASSETS.logo}" alt="" aria-hidden="true">Ask Tia</button></div>
       <div class="word-main">
         <div class="word-title">${d.article ? `<span class="art ${esc(d.article)}">${esc(d.article)}</span> ` : ""}${esc(d.word)}${d.label ? ` <span class="type-pill type-${esc(d.label.replace(" ", "-"))}">${esc(d.label)}</span>` : ""} <span class="ai-answer-badge">AI উত্তর</span></div>
         <div class="word-meta">${d.level ? `${esc(d.level)} (আনুমানিক)` : "AI dictionary"}${d.plural ? ` · Plural: ${esc(d.plural)}` : ""}</div>
@@ -3077,7 +3118,7 @@ function startStagePractice(unit, node) {
       <ul class="result-list">${results.map((r) => `
         <li class="result-row ${r.correct ? "ok" : "bad"}">
           <span class="result-mark">${r.correct ? "✓" : "✗"}</span>
-          <span class="result-word">${r.label}</span>
+          <span class="result-word">${r.label}${r.word ? ` ${speakBtn(spokenWord(r.word))}` : ""}</span>
           <span class="result-detail">${r.correct ? "ঠিক উত্তর" : `ঠিক উত্তর: ${esc(r.right)}`}</span>
         </li>`).join("")}</ul>
       <div class="combined-actions">
@@ -3103,7 +3144,7 @@ function startStagePractice(unit, node) {
       <div class="progress-track"><div class="progress-fill" style="width:${Math.round((qi / questions.length) * 100)}%"></div></div>
       <article class="learn-card lesson-card">
         <span class="question-label">${node.type === "practice1" ? "✏️ Practice ১" : "🎯 Practice ২"} · ${esc(q.kind)}</span>
-        <div class="lesson-q">${q.prompt}</div>
+        <div class="lesson-q">${q.prompt}${q.word ? ` ${speakBtn(q.word.word)}` : ""}</div>
         <div class="lesson-options">${q.options.map((opt, oi) =>
           `<button class="lesson-option" type="button" data-opt="${oi}">${esc(opt)}</button>`).join("")}</div>
         <div class="lesson-feedback" id="stage-feedback"></div>
@@ -3113,7 +3154,7 @@ function startStagePractice(unit, node) {
         const chosen = Number(btn.dataset.opt);
         const correct = chosen === q.answer;
         if (correct) { score += 1; sfx.correct(); } else sfx.wrong();
-        results.push({ correct,
+        results.push({ correct, word: q.word,
           label: q.word ? `${articleChip(q.word)}${esc(q.word.word)} <small>(${esc(q.word.meaning)})</small>` : "Grammar প্রশ্ন",
           right: q.options[q.answer] });
         document.querySelectorAll(".lesson-option").forEach((b, oi) => {
@@ -3123,7 +3164,7 @@ function startStagePractice(unit, node) {
         });
         if (q.word) { setContext(q.word, "path", true, "meaning"); await recordAnswer(q.word, correct); }
         $("stage-feedback").innerHTML =
-          `${correct ? "✅ ঠিক!" : "❌ এটা না।"} ${q.explain || ""}
+          `${correct ? "✅ ঠিক!" : "❌ এটা না।"} ${q.explain || ""}${q.word ? ` ${speakWordBtns(q.word)}` : ""}
            <div class="combined-actions"><button class="btn btn-primary btn-large" id="stage-q-next" type="button">
            ${qi >= questions.length - 1 ? "Result দেখো →" : "পরের প্রশ্ন →"}</button></div>`;
         $("stage-q-next").addEventListener("click", () => { qi += 1; showQ(); });
@@ -3193,7 +3234,7 @@ function startLesson(unit, node) {
           <h3>${esc(step.title || "")}</h3>
           <div class="lesson-body">${step.body || ""}</div>
           ${(step.examples || []).length ? `<div class="lesson-examples">${step.examples.map(([de, bnText]) =>
-            `<div class="lesson-example"><span class="de">${esc(de)}</span><br><span class="bn">${esc(bnText)}</span></div>`).join("")}</div>` : ""}
+            `<div class="lesson-example"><span class="de">${esc(de)}</span> ${speakBtn(de, "বাক্যটা শোনো")}<br><span class="bn">${esc(bnText)}</span></div>`).join("")}</div>` : ""}
         </article>
         ${nav()}`, "lesson-stage"), "lesson-shell");
       wireNav();
@@ -3206,7 +3247,7 @@ function startLesson(unit, node) {
           <div class="lesson-dialogue">${(step.lines || []).map(([who, de, bnText], li) =>
             `<div class="lesson-line ${li % 2 ? "me" : ""}">
               <div class="who">${esc(who)}</div>
-              <div class="de">${esc(de)}</div>
+              <div class="de">${esc(de)} ${speakBtn(de, "বাক্যটা শোনো")}</div>
               <div class="bn">${esc(bnText)}</div>
             </div>`).join("")}</div>
           ${step.note ? `<p class="lesson-body">${step.note}</p>` : ""}
@@ -3224,7 +3265,7 @@ function startLesson(unit, node) {
         ${dots()}
         <div class="game-progress">শব্দ ${bn(wordIndex + 1)}/${bn(words.length)}</div>
         <article class="learn-card">
-          ${askTiaPill(w, "library")}
+          ${cardTopActions(w, "library")}
           <span class="question-label">📖 নতুন শব্দ</span>
           <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
           <div class="learn-meaning">${esc(w.meaning)}</div>
@@ -3321,7 +3362,7 @@ function startLesson(unit, node) {
           <div class="lesson-q">${step.prompt || ""}</div>
           <div id="lesson-answer" hidden>
             <div class="lesson-examples"><div class="lesson-example">
-              <span class="de">${esc(step.answer || "")}</span><br>
+              <span class="de">${esc(step.answer || "")}</span> ${speakBtn(step.answer, "উত্তরটা শোনো")}<br>
               <span class="bn">${esc(step.answerBn || "")}</span></div></div>
             ${step.note ? `<p class="lesson-body">${step.note}</p>` : ""}
           </div>
@@ -3355,7 +3396,7 @@ function startLearnNode(unit, node) {
       <p class="game-question">এই ধাপের ${bn(words.length)}টা শব্দ দেখা শেষ 📖</p>
       <p class="muted">${bn(marked)}টা “শিখেছি” হিসাবে mark করা আছে। পরের ধাপে এবার চিনতে পারো কিনা দেখা যাক!</p>
       <div class="learn-summary-chips">${words.map((w) =>
-        `<span class="chip">${articleChip(w)}${esc(w.word)}${typePill(w)}</span>`).join("")}</div>
+        `<span class="chip">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakBtn(spokenWord(w))}</span>`).join("")}</div>
       <div class="combined-actions">
         <button class="btn btn-ghost btn-large" id="learn-again" type="button">আবার দেখো</button>
         <button class="btn btn-primary btn-large" id="learn-finish" type="button">শেষ করো ✓</button>
@@ -3380,7 +3421,7 @@ function startLearnNode(unit, node) {
       <div class="game-progress">শব্দ ${bn(i + 1)}/${bn(words.length)}</div>
       <div class="progress-track"><div class="progress-fill" style="width:${Math.round((i / words.length) * 100)}%"></div></div>
       <article class="learn-card">
-        ${askTiaPill(w, "library")}
+        ${cardTopActions(w, "library")}
         <span class="question-label">📖 শেখো · ${esc(unit.title)}</span>
         <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="learn-meaning">${esc(w.meaning)}</div>
@@ -3588,7 +3629,7 @@ function startQuiz(kind, opts = {}) {
     const row = (r) => `
       <li class="result-row ${r.correct ? "ok" : "bad"}">
         <span class="result-mark">${r.correct ? "✓" : "✗"}</span>
-        <span class="result-word">${articleChip(r.w)}${esc(r.w.word)}${typePill(r.w)} <small>(${esc(r.w.meaning)})</small></span>
+        <span class="result-word">${articleChip(r.w)}${esc(r.w.word)}${typePill(r.w)} ${speakBtn(spokenWord(r.w))} <small>(${esc(r.w.meaning)})</small></span>
         <span class="result-detail">${r.correct
           ? `ঠিক উত্তর: ${esc(r.rightAnswer)}`
           : `তুমি দিয়েছিলে: ${esc(r.given)} · ঠিক উত্তর: ${esc(r.rightAnswer)}`}</span>
@@ -3651,11 +3692,11 @@ function startQuiz(kind, opts = {}) {
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
             <span class="question-label">Article + অর্থ</span>
-            <div class="flash-word">${esc(w.word)}${typePill(w)}</div>
+            <div class="flash-word">${esc(w.word)}${typePill(w)} ${speakBtn(w.word, "উচ্চারণ শোনো", "data-speak-front")}</div>
             <div class="flash-hint" id="combined-hint">নিচে article আর অর্থ বেছে নাও</div>
           </div>
           <div class="flash-face flash-back-face">
-            <div class="flash-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+            <div class="flash-word">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             <div class="flash-example">
@@ -3747,6 +3788,13 @@ function startQuiz(kind, opts = {}) {
            ঠিক উত্তর: ${articleChip(w)}${esc(w.word)} — ${esc(w.meaning)}।
            কার্ডে click করে details দেখো ↻`;
       q("combined-hint").textContent = "কার্ডে click করে details দেখো ↻";
+      q("game-feedback").insertAdjacentHTML("beforeend", ` ${speakWordBtns(w)}`);
+      container.querySelectorAll("[data-speak-back]").forEach((b) => b.removeAttribute("tabindex"));
+      const frontSpeak = container.querySelector("[data-speak-front]");
+      if (frontSpeak) {
+        frontSpeak.dataset.speakText = spokenWord(w);
+        frontSpeak.setAttribute("aria-label", `উচ্চারণ শোনো: ${spokenWord(w)}`);
+      }
       if (correct) { sfx.correct(); setMascot(mascotId, "happy", pick(MASCOT_PRAISE)); }
       else { sfx.wrong(); setMascot(mascotId, "sad", pick(MASCOT_COMFORT)); }
       await recordAnswer(w, correct);
@@ -3773,14 +3821,39 @@ function startQuiz(kind, opts = {}) {
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
       <span class="question-label">${bnDe ? "বাংলা → German" : "German → বাংলা"}</span>
-      <div class="game-question">${bnDe ? esc(w.meaning) : `${hideArticle ? "" : articleChip(w)}${esc(w.word)}${typePill(w)}`}</div>
+      <div class="game-question">${bnDe ? esc(w.meaning) : `${hideArticle ? "" : articleChip(w)}${esc(w.word)}${typePill(w)} ${speakBtn(hideArticle ? w.word : spokenWord(w))}`}</div>
       <div class="game-hint">${bnDe ? "এর German শব্দ কোনটা?" : "এর বাংলা অর্থ কোনটা?"}</div>
       <div class="answer-list">${options.map((o, idx) =>
         `<button class="answer-btn answer-option" data-answer-id="${o.id}"><span class="option-num">${bn(idx + 1)}</span><span>${bnDe ? `${hideArticle ? "" : articleChip(o)}${esc(o.word)}` : esc(o.meaning)}</span></button>`).join("")}</div>
-      <div class="game-feedback" id="game-feedback"></div>`));
+      <div class="game-feedback" id="game-feedback"></div>
+      <div class="combined-actions hidden" id="meaning-next-wrap">
+        <button class="btn btn-primary btn-large" id="meaning-next" type="button">পরের প্রশ্ন →</button>
+      </div>`));
+
+    let answered = false, advanced = false, advanceTimer = null;
+    const advance = () => {
+      if (advanced) return;
+      advanced = true;
+      clearTimeout(advanceTimer);
+      document.removeEventListener("deutsch-speak", onSpeak);
+      i += 1; next();
+    };
+    const onSpeak = () => {
+      if (!container.querySelector("#meaning-next-wrap")) {
+        document.removeEventListener("deutsch-speak", onSpeak);
+        return;
+      }
+      if (!answered || advanced) return;
+      clearTimeout(advanceTimer);
+      q("meaning-next-wrap").classList.remove("hidden");
+    };
+    document.addEventListener("deutsch-speak", onSpeak);
+    q("meaning-next").addEventListener("click", advance);
 
     container.querySelectorAll(".answer-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
+        if (answered) return;
+        answered = true;
         const chosen = options.find((o) => o.id === btn.dataset.answerId);
         const correct = chosen && chosen.id === w.id;
         setContext(w, kind, true, "meaning");
@@ -3804,9 +3877,9 @@ function startQuiz(kind, opts = {}) {
               : `${esc(w.meaning)}${w.article ? ` (${articleChip(w)}${esc(w.word)})` : ""}`}`;
         if (correct) { sfx.correct(); setMascot(mascotId, "happy", pick(MASCOT_PRAISE)); }
         else { sfx.wrong(); setMascot(mascotId, "sad", pick(MASCOT_COMFORT)); }
+        q("game-feedback").insertAdjacentHTML("beforeend", ` ${speakWordBtns(w)}`);
         await recordAnswer(w, correct);
-        i += 1;
-        setTimeout(next, correct ? 900 : 1700);
+        advanceTimer = setTimeout(advance, correct ? 900 : 1700);
       });
     });
   }
@@ -3904,11 +3977,11 @@ function startFlashcards(opts = {}) {
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
             <span class="question-label">Flashcard</span>
-            <div class="flash-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+            <div class="flash-word">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakBtn(spokenWord(w))}</div>
             <div class="flash-hint">অর্থ দেখতে কার্ডে click করো ↻</div>
           </div>
           <div class="flash-face flash-back-face">
-            <div class="flash-back-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+            <div class="flash-back-word">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             <div class="flash-example">
@@ -3927,6 +4000,10 @@ function startFlashcards(opts = {}) {
       sfx.flip();
       const card = container.querySelector("#flashcard");
       card.classList.toggle("flipped");
+      card.querySelectorAll("[data-speak-back]").forEach((b) => {
+        if (card.classList.contains("flipped")) b.removeAttribute("tabindex");
+        else b.setAttribute("tabindex", "-1");
+      });
       container.querySelector("#flash-actions").classList.remove("hidden");
       if (card.classList.contains("flipped")) {
         setContext(w, "flashcard", true, "flashcard");
