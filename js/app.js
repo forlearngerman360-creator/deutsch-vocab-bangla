@@ -1249,6 +1249,49 @@ function unmarkLearned(id) {
   if (progress.learnedAt) delete progress.learnedAt[id];
 }
 
+// Run a DOM update without losing the scroll position. Answering,
+// submitting or marking learned must stay exactly where the user is;
+// only tab changes and entering a new lesson/node scroll to top.
+// Replacing focused content otherwise makes the browser jump/clamp.
+function preserveScroll(update) {
+  const y = window.scrollY;
+  const result = update();
+  if (window.scrollY !== y) window.scrollTo(0, y);
+  return result;
+}
+
+// Small floating confirmation (e.g. word added to আমার শব্দ). Fixed
+// position, so it never shifts layout or scroll.
+let toastTimer = null;
+function showToast(message) {
+  let el = document.getElementById("app-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "app-toast";
+    el.className = "app-toast";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+  el.classList.remove("show");
+  void el.offsetWidth; // restart the pop animation on repeat clicks
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+// Update a "শিখেছি" button in place. Marking a word must NOT re-render
+// the lesson/home list: pathShell() scrolls to top on every render and
+// replacing the focused button makes the page jump (AL bug report).
+function setLearnButtonState(btn, marked, unmarkedLabel) {
+  if (!btn) return;
+  btn.textContent = marked ? "শিখেছি ✓" : unmarkedLabel;
+  btn.classList.toggle("learned-done", marked);
+  btn.setAttribute("aria-pressed", marked ? "true" : "false");
+  btn.title = marked ? "আবার চাপ দিলে শেখা বাতিল হবে" : "";
+}
+
 // ---------- Display name + time-of-day greeting ----------
 // progress.name is saved in the Firestore progress doc (demo: localStorage).
 function cleanName(value) {
@@ -1557,8 +1600,8 @@ function renderHome() {
           <span class="bn">${esc(w.exampleBn)}</span>
         </div>
       </div>
-      <button class="learned-btn ${done ? "done" : ""}" data-learn="${w.id}">
-        ${done ? "✓ শিখেছি" : "শিখেছি"}
+      <button class="learned-btn ${done ? "done learned-done" : ""}" data-learn="${w.id}" aria-pressed="${done ? "true" : "false"}">
+        ${done ? "শিখেছি ✓" : "শিখেছি"}
       </button>
     </article>`;
   }).join("");
@@ -1576,13 +1619,33 @@ function renderHome() {
         progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
         justLearned = true;
       }
+      // In-place update only: re-rendering the home list replaced the
+      // focused button and the page jumped to the top (AL bug report).
+      const marked = progress.learned.includes(id);
+      btn.classList.toggle("done", marked);
+      setLearnButtonState(btn, marked, "শিখেছি");
+      showToast(marked ? "আমার শব্দে add হয়েছে 📖" : "শেখা বাতিল করা হয়েছে");
       await persist();
-      renderHome();
       renderProgress();
+      // Refresh home counters without touching the word list/scroll.
+      const todayIds = progress.today ? progress.today.ids : [];
+      const doneNow = todayIds.filter((x) => progress.learned.includes(x)).length;
+      if ($("stat-learned")) $("stat-learned").textContent = bn(progress.learned.length);
+      if ($("stat-streak")) $("stat-streak").textContent = bn(progress.streak);
+      if ($("hero-streak")) $("hero-streak").textContent = bn(progress.streak);
+      if ($("today-note") && todayIds.length) $("today-note").textContent =
+        `আজ ${bn(todayIds.length)}টা শব্দের মধ্যে ${bn(doneNow)}টা শেখা হয়েছে। প্রতিটা পড়ে "শিখেছি" চাপ দাও।`;
+      if ($("goal-text")) $("goal-text").textContent =
+        `আজ ${bn(progress.dailyTarget)}টা শব্দ শেখো · ${bn(doneNow)}/${bn(todayIds.length)} হয়ে গেছে`;
+      if ($("goal-fill")) $("goal-fill").style.width =
+        `${todayIds.length ? Math.round((doneNow / todayIds.length) * 100) : 100}%`;
+      if ($("goal-gift")) $("goal-gift").textContent =
+        todayIds.length && doneNow >= todayIds.length ? "🎁 Goal শেষ! +২০ XP" : "🎁 +২০ XP";
+      const xpNow = totalXp();
+      if ($("stat-xp")) $("stat-xp").textContent = bn(xpNow);
+      if ($("xp-total")) $("xp-total").textContent = `${bn(xpNow)} XP`;
       if (justLearned) {
-        const todayIds = progress.today ? progress.today.ids : [];
-        const goalDone = todayIds.length > 0 &&
-          todayIds.every((x) => progress.learned.includes(x));
+        const goalDone = todayIds.length > 0 && doneNow >= todayIds.length;
         if (goalDone) sfx.goal();
         else {
           sfx.correct();
@@ -1785,7 +1848,7 @@ function startSentenceMaking(words) {
       </div>`));
     const input = area.querySelector("#sentence-input");
     const feedback = area.querySelector("#sentence-feedback");
-    input.focus();
+    input.focus({ preventScroll: true });
 
     async function settle(correct, html) {
       if (settled) return;
@@ -1800,7 +1863,7 @@ function startSentenceMaking(words) {
       area.querySelector("#sentence-self").classList.add("hidden");
       const next = area.querySelector("#sentence-next");
       next.classList.remove("hidden");
-      next.focus();
+      next.focus({ preventScroll: true });
     }
     function selfCheck(note) {
       if (settled) return;
@@ -1819,7 +1882,7 @@ function startSentenceMaking(words) {
     area.querySelector("#sentence-check").addEventListener("click", async () => {
       if (settled) return;
       const text = input.value.trim();
-      if (!text) { feedback.textContent = "আগে sentence টা লেখো তো! ✍️"; input.focus(); return; }
+      if (!text) { feedback.textContent = "আগে sentence টা লেখো তো! ✍️"; input.focus({ preventScroll: true }); return; }
       if (aiCountToday() >= AI_DAILY_LIMIT) {
         selfCheck(`আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা) — নিজে check করো:`);
         return;
@@ -1979,7 +2042,7 @@ function renderGrammarList(box) {
     box.querySelectorAll("[data-grammar-level]").forEach((b) =>
       b.addEventListener("click", () => {
         grammarLevel = b.dataset.grammarLevel;
-        renderGrammar();
+        preserveScroll(() => renderGrammar());
       }));
     return;
   }
@@ -2008,7 +2071,7 @@ function renderGrammarList(box) {
   box.querySelectorAll("[data-grammar-level]").forEach((b) =>
     b.addEventListener("click", () => {
       grammarLevel = b.dataset.grammarLevel;
-      renderGrammar();
+      preserveScroll(() => renderGrammar());
     }));
   box.querySelectorAll("[data-grammar-topic]").forEach((b) =>
     b.addEventListener("click", () => openGrammarTopic(b.dataset.grammarTopic)));
@@ -2112,7 +2175,7 @@ function renderGrammarDetail(box, topic) {
     else { set.add(topic.id); sfx.correct(); }
     progress.grammar.done = GRAMMAR.filter((t) => set.has(t.id)).map((t) => t.id);
     await persist();
-    renderGrammar();
+    preserveScroll(() => renderGrammar());
     renderProgress();
   });
   box.querySelectorAll(".grammar-q").forEach((qEl) => {
@@ -2122,9 +2185,32 @@ function renderGrammarDetail(box, topic) {
         if (!grammarAnswers[topic.id]) grammarAnswers[topic.id] = {};
         if (grammarAnswers[topic.id][qi] !== undefined) return;
         const oi = Number(b.dataset.grammarOpt);
+        const p = topic.practice[qi];
         grammarAnswers[topic.id][qi] = oi;
-        if (oi === topic.practice[qi].answer) sfx.correct(); else sfx.wrong();
-        renderGrammar();
+        if (oi === p.answer) sfx.correct(); else sfx.wrong();
+        // In-place feedback only: re-rendering the whole topic page
+        // replaced the focused option and jumped the scroll to top.
+        qEl.querySelectorAll("[data-grammar-opt]").forEach((opt) => {
+          const o = Number(opt.dataset.grammarOpt);
+          opt.disabled = true;
+          if (o === p.answer) opt.classList.add("correct");
+          else if (o === oi) opt.classList.add("wrong");
+        });
+        const fb = document.createElement("p");
+        fb.className = `grammar-feedback ${oi === p.answer ? "ok" : "bad"}`;
+        fb.textContent = `${oi === p.answer ? "ঠিক! ✓" : "ভুল হয়েছে।"} ${p.explain}`;
+        qEl.appendChild(fb);
+        const ans = grammarAnswers[topic.id];
+        const answeredNow = topic.practice.filter((_, k) => ans[k] !== undefined).length;
+        const scoreNow = topic.practice.filter((pp, k) => ans[k] === pp.answer).length;
+        const scoreEl = $("grammar-score");
+        if (scoreEl) scoreEl.innerHTML = answeredNow === topic.practice.length
+          ? `Practice শেষ! Score: <strong>${bn(scoreNow)}/${bn(topic.practice.length)}</strong>${grammarDoneSet().has(topic.id) ? "" : " — এবার নিচে “শেষ করেছি ✓” চাপ দাও।"}`
+          : `উত্তর দিয়েছো ${bn(answeredNow)}/${bn(topic.practice.length)}টা · ঠিক ${bn(scoreNow)}টা`;
+        const doneBtn = $("grammar-done-btn");
+        if (doneBtn && answeredNow === topic.practice.length &&
+            !grammarDoneSet().has(topic.id))
+          doneBtn.classList.add("grammar-suggest");
       }));
   });
 }
@@ -2148,7 +2234,7 @@ function libraryTypeChips(words) {
 }
 function wireLibraryTypeChips(box) {
   box.querySelectorAll("[data-library-type]").forEach((b) =>
-    b.addEventListener("click", () => { libraryType = b.dataset.libraryType; renderLibrary(); }));
+    b.addEventListener("click", () => { libraryType = b.dataset.libraryType; preserveScroll(() => renderLibrary()); }));
 }
 function filterByLibraryType(words) {
   return libraryType === "all" ? words : words.filter((w) => wordType(w) === libraryType);
@@ -2282,14 +2368,14 @@ function aiDictHtml(query) {
 async function runAiDictionary(query) {
   const key = normalizeSearch(query);
   const cached = aiDictCache()[key];
-  if (cached) { aiDict = { query, status: "done", result: cached }; renderLibrary(); return; }
+  if (cached) { aiDict = { query, status: "done", result: cached }; preserveScroll(() => renderLibrary()); return; }
   if (aiCountToday() >= AI_DAILY_LIMIT) {
     aiDict = { query, status: "error",
       error: `আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা)। কাল আবার খুঁজো।` };
-    renderLibrary(); return;
+    preserveScroll(() => renderLibrary()); return;
   }
   aiDict = { query, status: "loading" };
-  renderLibrary();
+  preserveScroll(() => renderLibrary());
   try {
     const res = await fetch("/api/ai", {
       method: "POST",
@@ -2315,7 +2401,7 @@ async function runAiDictionary(query) {
   } catch (e) {
     aiDict = { query, status: "error", error: "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!" };
   }
-  if (libraryQuery.trim() === query) renderLibrary();
+  if (libraryQuery.trim() === query) preserveScroll(() => renderLibrary());
 }
 
 function renderLibrary() {
@@ -2438,9 +2524,19 @@ function ensurePathProgress() {
   return progress.path;
 }
 
-function pathUnits() {
+// Path level segment (A1/A2/B1 selector, like Grammar): null follows
+// the user's selected level; tapping a segment browses that level's
+// path without changing the account level. Progress ids are already
+// level-namespaced ("A2:unit:lesson:id"), so levels never mix.
+let pathLevel = null;
+function effectivePathLevel() {
+  return pathLevel && LEVELS.some((l) => l.id === pathLevel && l.available)
+    ? pathLevel : progress.level;
+}
+
+function pathUnits(level = progress.level) {
   ensurePathProgress();
-  const levelWords = WORDS.filter((w) => w.level === progress.level);
+  const levelWords = WORDS.filter((w) => w.level === level);
   const assigned = new Set();
   const defs = CURRICULUM.map((def) => {
     const words = levelWords.filter((w) => {
@@ -2468,9 +2564,9 @@ function pathUnits() {
     let cursor = 0;
     const pushStage = (lesson, words, stageIndex) => {
       const base = { chunkIndex: stageIndex, stageIndex, lesson, words };
-      nodes.push({ ...base, id: `${progress.level}:${def.id}:lesson:${lesson.id}`, type: "lesson" });
-      nodes.push({ ...base, id: `${progress.level}:${def.id}:practice1:${lesson.id}`, type: "practice1" });
-      nodes.push({ ...base, id: `${progress.level}:${def.id}:practice2:${lesson.id}`, type: "practice2" });
+      nodes.push({ ...base, id: `${level}:${def.id}:lesson:${lesson.id}`, type: "lesson" });
+      nodes.push({ ...base, id: `${level}:${def.id}:practice1:${lesson.id}`, type: "practice1" });
+      nodes.push({ ...base, id: `${level}:${def.id}:practice2:${lesson.id}`, type: "practice2" });
     };
     (def.lessons || []).forEach((lesson, li) => {
       const count = lesson.wordCount || 0;
@@ -2492,9 +2588,9 @@ function pathUnits() {
         words, (def.lessons || []).length + extra);
       extra += 1;
     }
-    nodes.push({ id: `${progress.level}:${def.id}:checkpoint`, type: "checkpoint", chunkIndex: -1, words: def.words });
-    nodes.push({ id: `${progress.level}:${def.id}:chest`, type: "chest", chunkIndex: -1, words: [] });
-    return { ...def, index, learned, ratio: def.words.length ? learned / def.words.length : 0,
+    nodes.push({ id: `${level}:${def.id}:checkpoint`, type: "checkpoint", chunkIndex: -1, words: def.words });
+    nodes.push({ id: `${level}:${def.id}:chest`, type: "chest", chunkIndex: -1, words: [] });
+    return { ...def, level, index, learned, ratio: def.words.length ? learned / def.words.length : 0,
       nodes, unlocked: false, complete: false, nodeRatio: 0 };
   });
 
@@ -2502,12 +2598,12 @@ function pathUnits() {
   for (const unit of units) {
     const legacyId = (id) => id.replace(/^A1:/, "");
     const storedInUnit = unit.nodes.some((n) => progress.path.done[n.id] ||
-      (progress.level === "A1" && progress.path.done[legacyId(n.id)]));
+      (level === "A1" && progress.path.done[legacyId(n.id)]));
     // Next unit opens only when the previous unit's checkpoint is passed
     // (or the user already has stored progress inside this unit).
     unit.unlocked = unit.index === 0 || !prev || prev.complete || storedInUnit;
     const storedDone = (n) => Boolean(progress.path.done[n.id] ||
-      (progress.level === "A1" && progress.path.done[legacyId(n.id)]));
+      (level === "A1" && progress.path.done[legacyId(n.id)]));
     let previousComplete = unit.unlocked;
     unit.nodes.forEach((node, ni) => {
       const chunkLearned = node.words.length
@@ -2519,14 +2615,14 @@ function pathUnits() {
         !storedDone(node) &&
         unit.nodes.slice(ni + 1).some((n) => n.type !== "chest" && storedDone(n));
       node.complete = node.type === "chest"
-        ? progress.chests.includes(`${progress.level}:${unit.id}`) ||
-          (progress.level === "A1" && (progress.chests.includes(unit.id) || progress.chests.includes(unit.topics[0])))
+        ? progress.chests.includes(`${level}:${unit.id}`) ||
+          (level === "A1" && (progress.chests.includes(unit.id) || progress.chests.includes(unit.topics[0])))
         : storedDone(node) || node.migrated ||
           (node.type === "learn" && chunkLearned >= .8);
       node.unlocked = node.type === "chest"
         ? unit.nodes.find((n) => n.type === "checkpoint")?.complete && !node.complete
         : previousComplete;
-      node.best = progress.path.scores[node.id] || (progress.level === "A1" ? progress.path.scores[legacyId(node.id)] : null) || null;
+      node.best = progress.path.scores[node.id] || (level === "A1" ? progress.path.scores[legacyId(node.id)] : null) || null;
       if (node.type !== "chest") previousComplete = node.complete;
     });
     // A stage is complete when শেখো + both practices are done.
@@ -2547,9 +2643,9 @@ function pathUnits() {
   return units;
 }
 
-function nextPathStep() {
+function nextPathStep(level = progress.level) {
   if (!progress) return null;
-  const units = pathUnits();
+  const units = pathUnits(level);
   for (const unit of units) {
     const node = unit.nodes.find((n) => n.type !== "chest" && n.unlocked && !n.complete);
     if (node) return { unit, node };
@@ -2596,10 +2692,19 @@ function renderPath() {
   const box = $("path-content");
   if (!box || !progress) return;
   ensurePathProgress();
-  const units = pathUnits();
-  const step = nextPathStep();
+  const level = effectivePathLevel();
+  const units = pathUnits(level);
+  const step = nextPathStep(level);
   let nodeNo = 0;
-  box.innerHTML = units.map((u) => {
+  const levelCounts = LEVELS.filter((l) => l.available).map((l) => {
+    const us = l.id === level ? units : pathUnits(l.id);
+    const scored = us.flatMap((u) => u.nodes).filter((n) => n.type !== "chest");
+    return { id: l.id, done: scored.filter((n) => n.complete).length, total: scored.length };
+  });
+  const selectorHtml = `<div class="grammar-levels path-levels" role="tablist" aria-label="Learning Path level">
+    ${levelCounts.map((c) => `<button class="grammar-level-btn${c.id === level ? " active" : ""}" data-path-level="${c.id}" type="button" role="tab" aria-selected="${c.id === level}">${c.id} <span class="grammar-level-count">${bn(c.done)}/${bn(c.total)}</span></button>`).join("")}
+  </div>`;
+  box.innerHTML = selectorHtml + units.map((u) => {
     const nodes = u.nodes.map((node) => {
       const stage = node.stageIndex != null ? u.stages[node.stageIndex] : null;
       const stageHead = node.type === "lesson" && stage ? `
@@ -2640,7 +2745,7 @@ function renderPath() {
     return `<section class="path-unit ${u.unlocked ? "" : "locked"}">
       <div class="unit-banner">
         <div>
-          <span class="unit-eyebrow">${esc(progress.level)} · Unit ${bn(u.index + 1)}</span>
+          <span class="unit-eyebrow">${esc(u.level)} · Unit ${bn(u.index + 1)}</span>
           <h3>${u.icon} ${esc(u.title)}</h3>
           <small>${bn(u.learned)}/${bn(u.words.length)} শব্দ শেখা · ${bn(Math.round(u.nodeRatio * 100))}% step শেষ${u.complete ? " · Unit শেষ! 🎉" : u.unlocked ? "" : " · আগের unit শেষ করলে খুলবে"}</small>
           <div class="progress-track unit-track"><div class="progress-fill" style="width:${Math.round(u.nodeRatio * 100)}%"></div></div>
@@ -2655,17 +2760,27 @@ function renderPath() {
     const node = unit?.nodes.find((n) => n.id === b.dataset.pathNode);
     if (unit && node) startPathNode(unit, node);
   }));
+  box.querySelectorAll("[data-path-level]").forEach((b) =>
+    b.addEventListener("click", () => {
+      pathLevel = b.dataset.pathLevel;
+      preserveScroll(() => renderPath());
+    }));
 }
 
 function pathShell(title, bodyHtml, shellClass = "") {
-  $("tab-path")?.classList.toggle("lesson-active", shellClass.includes("lesson-shell"));
-  $("path-content").innerHTML = `
+  // Preserve scroll: this shell re-renders for every lesson step and
+  // every question, so scrolling to top here made each answer/submit
+  // jump to the top (AL bug report). Entering a node scrolls to top
+  // explicitly in startPathNode.
+  preserveScroll(() => {
+    $("tab-path")?.classList.toggle("lesson-active", shellClass.includes("lesson-shell"));
+    $("path-content").innerHTML = `
     <button class="btn btn-ghost library-back" id="path-back" type="button">← Learning Path</button>
     <div class="game-box ${shellClass}${reducedMotion() ? "" : " game-enter"}">
       <span class="game-label">${esc(title)}</span>${bodyHtml}
     </div>`;
-  $("path-back").addEventListener("click", () => { renderPath(); window.scrollTo({ top: 0 }); });
-  window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+    $("path-back").addEventListener("click", () => { renderPath(); window.scrollTo({ top: 0 }); });
+  });
 }
 
 function pathStage(mood, bubble, mainHtml, stageClass = "") {
@@ -2679,6 +2794,7 @@ function pathStage(mood, bubble, mainHtml, stageClass = "") {
 }
 
 function startPathStep() {
+  pathLevel = progress.level;
   const step = nextPathStep();
   switchTab("path");
   if (!step) { renderPath(); return; }
@@ -2687,7 +2803,7 @@ function startPathStep() {
 
 async function claimPathChest(unit) {
   ensurePathProgress();
-  const chestId = `${progress.level}:${unit.id}`;
+  const chestId = `${unit.level || progress.level}:${unit.id}`;
   if (progress.chests.includes(chestId)) return;
   progress.chests.push(chestId);
   await persist();
@@ -2709,6 +2825,9 @@ function checkpointPool(unit) {
 function startPathNode(unit, node) {
   if (currentTab !== "path") switchTab("path");
   if (node.type === "chest") { claimPathChest(unit); return; }
+  // Entering a new lesson/node is the one Path moment that starts at
+  // the top; steps/questions inside it preserve scroll (pathShell).
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
   if (node.type === "lesson") { startLesson(unit, node); return; }
   if (node.type === "practice1" || node.type === "practice2") { startStagePractice(unit, node); return; }
   if (node.type === "learn") { startLearnNode(unit, node); return; }
@@ -2739,7 +2858,7 @@ function startPathNode(unit, node) {
       await persist();
       renderHome(); renderProgress();
       if (ratio < passRatio) return null;
-      const next = nextPathStep();
+      const next = nextPathStep(unit.level);
       return next ? {
         label: `পরের step: ${pathNodeLabel(next.node)} →`,
         action: () => startPathNode(next.unit, next.node),
@@ -2806,7 +2925,7 @@ function startStagePractice(unit, node) {
     await persist();
     renderHome(); renderProgress();
     const stageDone = passed && node.type === "practice2";
-    const next = passed ? nextPathStep() : null;
+    const next = passed ? nextPathStep(unit.level) : null;
     pathShell(title, pathStage(passed ? "celebrate" : "sad",
       passed ? (stageDone ? "Stage শেষ! ⭐🎉" : "পাশ! পরেরটা খুলে গেছে 🎉")
              : "আরেকটু হলেই পাশ! আবার চেষ্টা করো 💪", `
@@ -2918,7 +3037,7 @@ function startLesson(unit, node) {
         <button class="btn btn-primary btn-large" id="lesson-continue" type="button">পরের ধাপে যাই →</button>
       </div>`, "lesson-stage"), "lesson-shell");
     $("lesson-continue").addEventListener("click", () => {
-      const next = nextPathStep();
+      const next = nextPathStep(unit.level);
       if (next) startPathNode(next.unit, next.node);
       else renderPath();
     });
@@ -2978,8 +3097,8 @@ function startLesson(unit, node) {
         </article>
         <div class="learn-actions">
           <button class="btn btn-ghost" id="lesson-prev" type="button">← আগেরটা</button>
-          <button class="btn ${marked ? "btn-primary" : "btn-secondary"}" id="lesson-mark" type="button">
-            ${marked ? "✓ শিখেছি" : "জানি / শিখেছি"}</button>
+          <button class="btn ${marked ? "btn-primary learned-done" : "btn-secondary"}" id="lesson-mark" type="button" aria-pressed="${marked ? "true" : "false"}">
+            ${marked ? "শিখেছি ✓" : "জানি / শিখেছি"}</button>
           <button class="btn btn-primary" id="lesson-next" type="button">
             ${wordIndex >= words.length - 1 ? "বুঝেছি, পরেরটা →" : "পরের শব্দ →"}</button>
         </div>`, "lesson-stage"), "lesson-shell");
@@ -2991,15 +3110,28 @@ function startLesson(unit, node) {
         if (wordIndex < words.length - 1) { wordIndex += 1; show(); }
         else { i += 1; wordIndex = 0; show(); }
       });
-      $("lesson-mark").addEventListener("click", async () => {
-        if (!progress.learned.includes(w.id)) {
+      $("lesson-mark").addEventListener("click", async (ev) => {
+        // In place, no show() re-render: pathShell scrolls to top and
+        // the user lost their place with no visible feedback.
+        const btn = ev.currentTarget;
+        if (progress.learned.includes(w.id)) {
+          unmarkLearned(w.id);
+          setLearnButtonState(btn, false, "জানি / শিখেছি");
+          btn.classList.remove("btn-primary");
+          btn.classList.add("btn-secondary");
+          showToast("শেখা বাতিল করা হয়েছে");
+        } else {
           markLearned(w.id);
           touchStreak();
           progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
           sfx.correct();
-          await persist(); renderHome(); renderProgress();
+          setLearnButtonState(btn, true, "জানি / শিখেছি");
+          btn.classList.remove("btn-secondary");
+          btn.classList.add("btn-primary");
+          showToast("আমার শব্দে add হয়েছে 📖");
+          setMascot("path-mascot", "happy", pick(MASCOT_PRAISE), "mascot-game");
         }
-        show();
+        await persist(); renderHome(); renderProgress();
       });
     } else if (step.type === "practice") {
       const qs = step.questions || [];
@@ -3095,7 +3227,7 @@ function startLearnNode(unit, node) {
     $("learn-again").addEventListener("click", () => { i = 0; showWord(); });
     $("learn-finish").addEventListener("click", async () => {
       await markPathNode(unit, node, 1);
-      const next = nextPathStep();
+      const next = nextPathStep(unit.level);
       if (next) startPathNode(next.unit, next.node);
       else renderPath();
     });
@@ -3123,26 +3255,33 @@ function startLearnNode(unit, node) {
       </article>
       <div class="learn-actions">
         <button class="btn btn-ghost" id="learn-prev" type="button" ${i === 0 ? "disabled" : ""}>← আগেরটা</button>
-        <button class="btn ${marked ? "btn-primary" : "btn-secondary"}" id="learn-mark" type="button">
-          ${marked ? "✓ শিখেছি" : "জানি / শিখেছি"}</button>
+        <button class="btn ${marked ? "btn-primary learned-done" : "btn-secondary"}" id="learn-mark" type="button" aria-pressed="${marked ? "true" : "false"}">
+          ${marked ? "শিখেছি ✓" : "জানি / শিখেছি"}</button>
         <button class="btn btn-primary" id="learn-next" type="button">
           ${i === words.length - 1 ? "সারাংশ দেখো →" : "পরের শব্দ →"}</button>
       </div>`, "lesson-stage"), "lesson-shell");
     $("learn-prev").addEventListener("click", () => { i = Math.max(0, i - 1); showWord(); });
     $("learn-next").addEventListener("click", () => { i += 1; showWord(); });
-    $("learn-mark").addEventListener("click", async () => {
-      if (progress.learned.includes(w.id)) {
-        unmarkLearned(w.id);
-      } else {
+    $("learn-mark").addEventListener("click", async (ev) => {
+      // In place, no showWord() re-render (pathShell scrolls to top).
+      const btn = ev.currentTarget;
+      const markedNow = !progress.learned.includes(w.id);
+      if (markedNow) {
         markLearned(w.id);
         touchStreak();
         progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
         sfx.correct();
+      } else {
+        unmarkLearned(w.id);
       }
+      setLearnButtonState(btn, markedNow, "জানি / শিখেছি");
+      btn.classList.toggle("btn-primary", markedNow);
+      btn.classList.toggle("btn-secondary", !markedNow);
+      showToast(markedNow ? "আমার শব্দে add হয়েছে 📖" : "শেখা বাতিল করা হয়েছে");
+      if (markedNow)
+        setMascot("path-mascot", "happy", pick(MASCOT_PRAISE), "mascot-game");
       await persist();
       renderHome(); renderProgress();
-      showWord(progress.learned.includes(w.id) ? "happy" : "",
-        progress.learned.includes(w.id) ? pick(MASCOT_PRAISE) : "");
     });
   }
   showWord();
@@ -3171,14 +3310,20 @@ async function recordAnswer(word, correct) {
   touchStreak();
   await persist();
   $("stat-weak").textContent = bn(Object.keys(progress.weak).length);
-  renderProgress();
+  // My Words games live in the Progress tab: re-rendering the list
+  // there must not shift the game the user is answering in.
+  preserveScroll(() => renderProgress());
 }
 
 let lastGameProgress = 0;
 
 function gameShell(title, bodyHtml, areaId = "game-area") {
   const area = $(areaId);
-  area.innerHTML = `<div class="game-box${reducedMotion() ? "" : " game-enter"}"><span class="game-label">${title}</span>${bodyHtml}</div>`;
+  // Preserve scroll across questions/results (practice, flashcard,
+  // My Words, sentence): replacing the focused card must not jump.
+  preserveScroll(() => {
+    area.innerHTML = `<div class="game-box${reducedMotion() ? "" : " game-enter"}"><span class="game-label">${title}</span>${bodyHtml}</div>`;
+  });
   // Animate the progress bar from where the last question left it,
   // instead of snapping (the element is re-created each question).
   const fill = area.querySelector(".progress-fill[data-progress]");
@@ -3470,7 +3615,7 @@ function startQuiz(kind, opts = {}) {
       await recordAnswer(w, correct);
       q("combined-check").classList.add("hidden");
       q("combined-next").classList.remove("hidden");
-      q("combined-next").focus();
+      q("combined-next").focus({ preventScroll: true });
     });
 
     q("combined-next").addEventListener("click", () => { i += 1; next(); });
@@ -3936,13 +4081,13 @@ function wireApp() {
     mySearch.addEventListener("input", () => {
       myWordsQuery = mySearch.value;
       if (mySearchClear) mySearchClear.classList.toggle("hidden", !myWordsQuery);
-      renderMyWords();
+      preserveScroll(() => renderMyWords());
     });
     mySearch.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && myWordsQuery) {
         mySearch.value = ""; myWordsQuery = "";
         if (mySearchClear) mySearchClear.classList.add("hidden");
-        renderMyWords();
+        preserveScroll(() => renderMyWords());
       }
     });
   }
@@ -3950,7 +4095,7 @@ function wireApp() {
     if (mySearch) { mySearch.value = ""; mySearch.focus(); }
     myWordsQuery = "";
     mySearchClear.classList.add("hidden");
-    renderMyWords();
+    preserveScroll(() => renderMyWords());
   });
   document.querySelectorAll("#settings-targets .option").forEach((b) => {
     b.addEventListener("click", async () => {
@@ -3993,14 +4138,14 @@ function wireApp() {
     searchInput.addEventListener("input", () => {
       libraryQuery = searchInput.value;
       if (searchClear) searchClear.classList.toggle("hidden", !libraryQuery);
-      renderLibrary();
+      preserveScroll(() => renderLibrary());
     });
     searchInput.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && libraryQuery) {
         searchInput.value = "";
         libraryQuery = "";
         if (searchClear) searchClear.classList.add("hidden");
-        renderLibrary();
+        preserveScroll(() => renderLibrary());
       }
     });
   }
@@ -4008,7 +4153,7 @@ function wireApp() {
     if (searchInput) { searchInput.value = ""; searchInput.focus(); }
     libraryQuery = "";
     searchClear.classList.add("hidden");
-    renderLibrary();
+    preserveScroll(() => renderLibrary());
   });
 }
 

@@ -577,6 +577,23 @@ input:focus {
 }
 .learned-btn:hover { background: var(--accent-soft); color: var(--accent-dark); transform: translateY(-1px); }
 .learned-btn.done { background: var(--correct-bg); color: var(--correct-ink); }
+/* "শিখেছি ✓" state, toggled in place without re-render (no scroll jump) */
+.btn.learned-done, .learned-btn.learned-done {
+  background: var(--correct-bg); color: var(--correct-ink);
+  box-shadow: inset 0 0 0 2px var(--correct-ink);
+}
+.app-toast {
+  position: fixed; left: 50%; bottom: 96px; z-index: 200;
+  transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+  background: var(--ink); color: var(--bg, #fff); font-weight: 800;
+  padding: 12px 22px; border-radius: 999px; box-shadow: var(--shadow);
+  max-width: min(92vw, 420px); text-align: center;
+  transition: opacity .22s ease, transform .22s ease;
+}
+.app-toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) {
+  .app-toast { transition: none; }
+}
 .art {
   display: inline-block; font-weight: 800; padding: 1px 12px; border-radius: 999px;
   color: var(--art-ink); font-size: .8em; vertical-align: 3px; letter-spacing: .01em;
@@ -1986,6 +2003,7 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
 .grammar-levels {
   display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px;
 }
+.path-levels { margin-top: 4px; }
 .grammar-level-btn {
   flex: 1 1 0; min-width: 96px; padding: 13px 14px; border-radius: 18px;
   border: 1px solid var(--glass-border);
