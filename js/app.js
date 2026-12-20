@@ -133,54 +133,71 @@ const HOME_LINES = [
 ];
 
 function mascotSvg() {
-  // Full-body Tia: head matches the selected logo face (green parrot,
-  // red/gold crest, pink cheeks); wings act as arms/hands, legs/feet step.
+  // Tia redrawn cute/premium: soft round head, big glossy eyes with double
+  // highlights, small rounded beak, rosy cheeks, tidy crest. Full body:
+  // wings act as arms/hands, legs/feet step, kick and dance.
   return `
   <svg class="mascot-svg" viewBox="0 0 140 152" aria-hidden="true">
+    <defs>
+      <linearGradient id="tia-body" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2fbf71"/><stop offset="1" stop-color="#159a52"/>
+      </linearGradient>
+      <linearGradient id="tia-wing" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1fae62"/><stop offset="1" stop-color="#0e7a4a"/>
+      </linearGradient>
+      <linearGradient id="tia-beak" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffb340"/><stop offset="1" stop-color="#f58a1f"/>
+      </linearGradient>
+    </defs>
     <g class="mascot-whole">
       <g class="mascot-tail">
-        <path d="M48 112l-16 26 15-4 8-17z" fill="#0e7a4a"/>
-        <path d="M60 118l-7 27 14-8 3-17z" fill="#dd0000"/>
+        <path d="M50 110c-9 8-15 18-18 30 8-1 15-5 20-12z" fill="#0e7a4a"/>
+        <path d="M62 116c-4 10-6 20-5 30 7-3 12-9 14-17z" fill="#ef5d4f"/>
       </g>
       <g class="leg leg-left">
-        <path d="M59 118v18" stroke="#d97706" stroke-width="5" stroke-linecap="round"/>
-        <path class="foot" d="M50 140h18M59 136v6" stroke="#d97706" stroke-width="4.4" stroke-linecap="round" fill="none"/>
+        <path d="M59 116v18" stroke="#e8830c" stroke-width="5.5" stroke-linecap="round"/>
+        <path class="foot" d="M50 140h18M53 136l-3 4M59 136v5M65 136l3 4" stroke="#e8830c" stroke-width="4.2" stroke-linecap="round" fill="none"/>
       </g>
       <g class="leg leg-right">
-        <path d="M81 118v18" stroke="#d97706" stroke-width="5" stroke-linecap="round"/>
-        <path class="foot" d="M72 140h18M81 136v6" stroke="#d97706" stroke-width="4.4" stroke-linecap="round" fill="none"/>
+        <path d="M81 116v18" stroke="#e8830c" stroke-width="5.5" stroke-linecap="round"/>
+        <path class="foot" d="M72 140h18M75 136l-3 4M81 136v5M87 136l3 4" stroke="#e8830c" stroke-width="4.2" stroke-linecap="round" fill="none"/>
       </g>
       <g class="wing wing-left">
-        <path d="M46 74c-14 3-24 17-23 34 3 4 8 5 12 2 8-6 13-18 14-30z" fill="#0e7a4a"/>
-        <path d="M31 104l-6 8M38 108l-3 9" stroke="#0e7a4a" stroke-width="4" stroke-linecap="round"/>
+        <path d="M47 72c-15 2-26 16-26 34 4 5 10 6 15 2 8-6 13-19 14-31z" fill="url(#tia-wing)"/>
+        <path d="M30 96c4 3 8 4 12 3M33 106c4 2 7 2 11 0" stroke="#0b6b40" stroke-width="3" stroke-linecap="round" fill="none" opacity=".55"/>
       </g>
       <g class="wing wing-right">
-        <path d="M94 74c14 3 24 17 23 34-3 4-8 5-12 2-8-6-13-18-14-30z" fill="#0e7a4a"/>
-        <path d="M109 104l6 8M102 108l3 9" stroke="#0e7a4a" stroke-width="4" stroke-linecap="round"/>
+        <path d="M93 72c15 2 26 16 26 34-4 5-10 6-15 2-8-6-13-19-14-31z" fill="url(#tia-wing)"/>
+        <path d="M110 96c-4 3-8 4-12 3M107 106c-4 2-7 2-11 0" stroke="#0b6b40" stroke-width="3" stroke-linecap="round" fill="none" opacity=".55"/>
       </g>
       <g class="mascot-torso">
-        <ellipse cx="70" cy="94" rx="31" ry="34" fill="#1e9e57"/>
-        <ellipse cx="70" cy="103" rx="19" ry="23" fill="#ffffff"/>
+        <ellipse cx="70" cy="93" rx="32" ry="35" fill="url(#tia-body)"/>
+        <ellipse cx="70" cy="102" rx="20" ry="24" fill="#fff7ec"/>
+        <ellipse cx="58" cy="76" rx="10" ry="6" fill="#ffffff" opacity=".18"/>
       </g>
       <g class="mascot-head">
-        <path class="crest crest-red" d="M56 26c-3-12 2-21 12-25-2 9 0 16 5 21z" fill="#dd0000"/>
-        <path class="crest crest-gold" d="M72 22c2-12 10-19 20-19-5 8-6 15-4 21z" fill="#ffcc00"/>
-        <ellipse cx="70" cy="50" rx="31" ry="30" fill="#1e9e57"/>
-        <ellipse cx="70" cy="61" rx="20" ry="19" fill="#ffffff"/>
+        <path class="crest" d="M57 27c-4-11-1-20 8-25 0 9 3 15 8 19z" fill="#ef5d4f"/>
+        <path class="crest" d="M71 22c1-11 8-18 18-19-4 8-5 15-3 21z" fill="#ffc53d"/>
+        <path class="crest" d="M84 26c5-9 13-13 21-11-6 6-9 12-9 18z" fill="#2fbf71"/>
+        <circle cx="70" cy="53" r="32" fill="url(#tia-body)"/>
+        <ellipse cx="70" cy="64" rx="21" ry="19" fill="#fff7ec"/>
+        <ellipse cx="56" cy="36" rx="12" ry="7" fill="#ffffff" opacity=".22"/>
         <g class="eyes">
-          <circle cx="57" cy="47" r="8.6" fill="#ffffff"/>
-          <circle cx="83" cy="47" r="8.6" fill="#ffffff"/>
-          <circle class="pupil" cx="57" cy="48.4" r="4.2" fill="#17211b"/>
-          <circle class="pupil" cx="83" cy="48.4" r="4.2" fill="#17211b"/>
-          <circle cx="58.7" cy="46.6" r="1.5" fill="#ffffff"/>
-          <circle cx="84.7" cy="46.6" r="1.5" fill="#ffffff"/>
-          <path class="lid lid-left" d="M48.4 47a8.6 8.6 0 0 1 17.2 0z" fill="#1e9e57"/>
-          <path class="lid lid-right" d="M74.4 47a8.6 8.6 0 0 1 17.2 0z" fill="#1e9e57"/>
+          <circle cx="57" cy="50" r="9.5" fill="#ffffff"/>
+          <circle cx="83" cy="50" r="9.5" fill="#ffffff"/>
+          <circle class="pupil" cx="57" cy="51" r="5.6" fill="#241612"/>
+          <circle class="pupil" cx="83" cy="51" r="5.6" fill="#241612"/>
+          <circle cx="59" cy="48.6" r="2" fill="#ffffff"/>
+          <circle cx="85" cy="48.6" r="2" fill="#ffffff"/>
+          <circle cx="54.8" cy="53.6" r=".9" fill="#ffffff" opacity=".9"/>
+          <circle cx="80.8" cy="53.6" r=".9" fill="#ffffff" opacity=".9"/>
+          <path class="lid lid-left" d="M47.5 50a9.5 9.5 0 0 1 19 0z" fill="#1fae62"/>
+          <path class="lid lid-right" d="M73.5 50a9.5 9.5 0 0 1 19 0z" fill="#1fae62"/>
         </g>
-        <path class="beak" d="M61 58c3-3.4 15-3.4 18 0-1.8 6.4-5.4 10-9 10s-7.2-3.6-9-10z" fill="#f59e0b"/>
-        <path class="beak-low" d="M65 68.5c3.2 2 6.8 2 10 0-1.2 3.6-3 5.4-5 5.4s-3.8-1.8-5-5.4z" fill="#d97706"/>
-        <circle class="cheek" cx="45" cy="61" r="5.2" fill="#f6b8c1" opacity=".85"/>
-        <circle class="cheek" cx="95" cy="61" r="5.2" fill="#f6b8c1" opacity=".85"/>
+        <path class="beak" d="M62 60c2.4-3 13.6-3 16 0-1.4 5.6-4.4 8.8-8 8.8s-6.6-3.2-8-8.8z" fill="url(#tia-beak)"/>
+        <path class="beak-low" d="M65.5 69.5c2.8 1.7 6.2 1.7 9 0-1 3.2-2.6 4.8-4.5 4.8s-3.5-1.6-4.5-4.8z" fill="#e8830c"/>
+        <ellipse class="cheek" cx="44" cy="63" rx="6" ry="4.4" fill="#ff9d9d" opacity=".8"/>
+        <ellipse class="cheek" cx="96" cy="63" rx="6" ry="4.4" fill="#ff9d9d" opacity=".8"/>
       </g>
     </g>
   </svg>`;
@@ -495,12 +512,38 @@ function renderHome() {
   $("stat-learned").textContent = bn(progress.learned.length);
   $("stat-weak").textContent = bn(Object.keys(progress.weak).length);
 
+  // Premium home: greeting, streak pill, week circles, XP bars, featured.
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? "Guten Morgen! ☀️" : hour < 18 ? "Hallo! 👋" : "Guten Abend! 🌙";
+  if ($("home-greeting")) $("home-greeting").textContent = greet;
+  if ($("hero-streak")) $("hero-streak").textContent = bn(progress.streak);
+  const dayNames = ["রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র", "শনি"];
+  const last7 = [...Array(7)].map((_, k) => {
+    const d = new Date(Date.now() - (6 - k) * 86400000);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { d, key, count: (progress.history && progress.history[key]) || 0, isToday: k === 6 };
+  });
+  if ($("week-row")) $("week-row").innerHTML = last7.map((x) => `
+    <span class="week-day ${x.count > 0 ? "done" : ""} ${x.isToday ? "today" : ""}">
+      <small>${dayNames[x.d.getDay()]}</small>
+      <span class="week-circle">${x.count > 0 ? "✓" : bn(x.d.getDate())}</span>
+    </span>`).join("");
+  const xp = progress.learned.length * 10;
+  if ($("xp-total")) $("xp-total").textContent = `${bn(xp)} XP`;
+  const maxCount = Math.max(1, ...last7.map((x) => x.count));
+  if ($("xp-bars")) $("xp-bars").innerHTML = last7.map((x) => `
+    <span class="xp-bar-wrap"><span class="xp-bar" style="height:${Math.max(12, Math.round((x.count / maxCount) * 100))}%"></span>
+    <small>${dayNames[x.d.getDay()]}</small></span>`).join("");
+
   const ids = progress.today.ids;
   const doneCount = ids.filter((id) => progress.learned.includes(id)).length;
   $("today-title").textContent = `আজকের শব্দ (${progress.level})`;
   $("today-note").textContent = ids.length === 0
     ? "এই level-এর সব শব্দ শেখা শেষ! Practice tab-এ revision করো।"
     : `আজ ${bn(ids.length)}টা শব্দের মধ্যে ${bn(doneCount)}টা শেখা হয়েছে। প্রতিটা পড়ে "শিখেছি" চাপ দাও।`;
+  if ($("featured-note")) $("featured-note").textContent = ids.length === 0
+    ? "সব শেখা শেষ — revision practice করো"
+    : `আজ ${bn(ids.length)}টা শব্দ · ${bn(doneCount)}টা শেখা হয়েছে · article + অর্থ card খেলো`;
 
   $("word-list").innerHTML = ids.map((id) => {
     const w = wordById(id);
@@ -653,7 +696,8 @@ function openLibrary() {
   if (!user || !progress) return;
   setContext(null, "library", true);
   show("app-view");
-  document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach((t) =>
+    t.classList.toggle("active", t.dataset.tab === "library"));
   document.querySelectorAll(".tab-page").forEach((pg) =>
     pg.classList.toggle("hidden", pg.id !== "tab-library"));
   renderLibrary();
@@ -684,7 +728,7 @@ async function recordAnswer(word, correct) {
 let lastGameProgress = 0;
 
 function gameShell(title, bodyHtml) {
-  $("game-area").innerHTML = `<div class="game-box"><h3>${title}</h3>${bodyHtml}</div>`;
+  $("game-area").innerHTML = `<div class="game-box"><span class="game-label">${title}</span>${bodyHtml}</div>`;
   // Animate the progress bar from where the last question left it,
   // instead of snapping (the element is re-created each question).
   const fill = $("game-area").querySelector(".progress-fill[data-progress]");
@@ -745,7 +789,12 @@ function startQuiz(kind) {
       ${gameMascotRow(goodScore ? "celebrate" : "sad",
         goodScore ? "হুররে! 🎉" : "কোনো ব্যাপার না, আবার চেষ্টা করো!")}
       <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
-      <p class="game-question">${bn(score)}/${bn(questions.length)} ঠিক!</p>
+      <p class="game-question">Lesson complete! 🎉</p>
+      <div class="result-tiles">
+        <div class="result-tile"><span class="tile-icon">⭐</span><strong>${bn(score * 10)} XP</strong><small>XP পেয়েছো</small></div>
+        <div class="result-tile"><span class="tile-icon">🎯</span><strong>${bn(questions.length ? Math.round((score / questions.length) * 100) : 0)}%</strong><small>ঠিক উত্তর (${bn(score)}/${bn(questions.length)})</small></div>
+        <div class="result-tile"><span class="tile-icon">🔥</span><strong>${bn(progress.streak)}</strong><small>দিনের streak</small></div>
+      </div>
       <p class="muted">${score === questions.length ? "সব ঠিক! অসাধারণ 🎉" : "ভুলগুলো weak list-এ গেছে, পরে আবার revision হবে।"}</p>
       ${wrong.length ? `<h3 class="result-head bad">✗ যেগুলো ভুল হয়েছে (${bn(wrong.length)}টা)</h3><ul class="result-list">${wrong.map(row).join("")}</ul>` : ""}
       ${right.length ? `<h3 class="result-head ok">✓ যেগুলো ঠিক হয়েছে (${bn(right.length)}টা)</h3><ul class="result-list">${right.map(row).join("")}</ul>` : ""}
@@ -774,6 +823,7 @@ function startQuiz(kind) {
            aria-label="উত্তর দেওয়ার পর কার্ড উল্টে details দেখো">
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
+            <span class="question-label">Article + অর্থ</span>
             <div class="flash-word">${esc(w.word)}</div>
             <div class="flash-hint" id="combined-hint">নিচে article আর অর্থ বেছে নাও</div>
           </div>
@@ -795,9 +845,9 @@ function startQuiz(kind) {
           `<button class="answer-btn pick-btn ${a}" data-article="${a}">${a}</button>`).join("")}
       </div>
       <div class="pick-label">২. বাংলা অর্থ কোনটা?</div>
-      <div class="answer-row" id="meaning-row">
-        ${meaningOptions.map((o) =>
-          `<button class="answer-btn pick-btn" data-meaning="${esc(o.meaning)}">${esc(o.meaning)}</button>`).join("")}
+      <div class="answer-list" id="meaning-row">
+        ${meaningOptions.map((o, idx) =>
+          `<button class="answer-btn pick-btn answer-option" data-meaning="${esc(o.meaning)}"><span class="option-num">${bn(idx + 1)}</span><span>${esc(o.meaning)}</span></button>`).join("")}
       </div>
       <div class="game-feedback" id="game-feedback"></div>
       <div class="combined-actions">
@@ -864,7 +914,7 @@ function startQuiz(kind) {
         else if (b.dataset.meaning === selMeaning) b.classList.add("wrong");
       });
       $("game-feedback").innerHTML = correct
-        ? "✓ দুইটাই ঠিক! কার্ডে click করে details দেখো ↻"
+        ? "✓ Correct! +১০ XP — কার্ডে click করে details দেখো ↻"
         : `✗ ${!articleOk && !meaningOk ? "article আর অর্থ দুইটাই ভুল।"
             : !articleOk ? "article টা ভুল হয়েছে।" : "অর্থটা ভুল হয়েছে।"}
            ঠিক উত্তর: ${articleChip(w)}${esc(w.word)} — ${esc(w.meaning)}।
@@ -890,10 +940,11 @@ function startQuiz(kind) {
       ${gameMascotRow("idle", i === 0 ? "শুরু করো, তুমি পারবে!" : "")}
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
+      <span class="question-label">Translate the word</span>
       <div class="game-question">${articleChip(w)}${esc(w.word)}</div>
       <div class="game-hint">এর বাংলা অর্থ কোনটা?</div>
-      <div class="answer-row">${options.map((o) =>
-        `<button class="answer-btn" data-answer="${esc(o.meaning)}">${esc(o.meaning)}</button>`).join("")}</div>
+      <div class="answer-list">${options.map((o, idx) =>
+        `<button class="answer-btn answer-option" data-answer="${esc(o.meaning)}"><span class="option-num">${bn(idx + 1)}</span><span>${esc(o.meaning)}</span></button>`).join("")}</div>
       <div class="game-feedback" id="game-feedback"></div>`);
 
     document.querySelectorAll(".answer-btn").forEach((btn) => {
@@ -912,7 +963,7 @@ function startQuiz(kind) {
           rightAnswer: w.meaning,
         });
         $("game-feedback").textContent = correct
-          ? "✓ ঠিক!"
+          ? "✓ Correct! +১০ XP"
           : `✗ ভুল। ঠিক উত্তর: ${w.meaning}`;
         if (correct) { sfx.correct(); setMascot("game-mascot", "happy", pick(MASCOT_PRAISE)); }
         else { sfx.wrong(); setMascot("game-mascot", "sad", pick(MASCOT_COMFORT)); }
@@ -964,6 +1015,7 @@ function startFlashcards() {
       <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="কার্ড উল্টে অর্থ দেখো">
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
+            <span class="question-label">Flashcard</span>
             <div class="flash-word">${articleChip(w)}${esc(w.word)}</div>
             <div class="flash-hint">অর্থ দেখতে কার্ডে click করো ↻</div>
           </div>
@@ -1097,7 +1149,9 @@ function wireApp() {
   document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       if (progress && !progress.setupDone) { show("setup-view"); return; }
-      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+      if (tab.dataset.tab === "library") { openLibrary(); return; }
+      document.querySelectorAll(".tab").forEach((t) =>
+        t.classList.toggle("active", t.dataset.tab === tab.dataset.tab));
       document.querySelectorAll(".tab-page").forEach((p) =>
         p.classList.toggle("hidden", p.id !== "tab-" + tab.dataset.tab));
       setContext(null, tab.dataset.tab === "home" ? "home" : "practice", true);
@@ -1105,6 +1159,11 @@ function wireApp() {
   });
   $("go-practice").addEventListener("click", () => {
     document.querySelector('[data-tab="practice"]').click();
+  });
+  const featured = $("featured-lesson");
+  if (featured) featured.addEventListener("click", () => {
+    document.querySelector('[data-tab="practice"]').click();
+    startQuiz("article");
   });
   document.querySelectorAll(".practice-card").forEach((card) => {
     card.addEventListener("click", () => {
@@ -1167,6 +1226,291 @@ $("brand-home").addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
+// ---------- AI Speaking: talk with Tia in German ----------
+// Strict pronunciation rule: German text is ONLY ever spoken with a real
+// German (de-*) voice. If the device has none, we show a Bengali notice
+// and stay silent — never an English voice reading German.
+let speakTopic = "";
+let speakHistory = [];
+let speakBusy = false;
+let speakLang = "de-DE";
+let lastTiaGerman = "";
+let recognition = null;
+let listening = false;
+
+function germanVoices() {
+  if (!("speechSynthesis" in window)) return [];
+  return speechSynthesis.getVoices().filter((v) => /^de([-_]|$)/i.test(v.lang || ""));
+}
+function pickGermanVoice() {
+  const voices = germanVoices();
+  if (!voices.length) return null;
+  let saved = null;
+  try { saved = localStorage.getItem("dw-de-voice"); } catch (e) {}
+  if (saved) {
+    const match = voices.find((v) => v.voiceURI === saved || v.name === saved);
+    if (match) return match;
+  }
+  const prefer = [/google deutsch/i, /katja/i, /conrad/i, /stefan/i, /hedda/i, /de[-_]DE/i];
+  for (const re of prefer) {
+    const v = voices.find((x) => re.test(x.name) || re.test(x.lang));
+    if (v) return v;
+  }
+  return voices[0];
+}
+function refreshVoiceUi() {
+  const voices = germanVoices();
+  const notes = [];
+  if (!("speechSynthesis" in window) || voices.length === 0) {
+    notes.push("🔇 এই device/browser-এ German voice পাওয়া যাচ্ছে না, তাই Tia-র জার্মান উচ্চারণ শোনা যাবে না (ভুল English উচ্চারণে বলা হবে না)। Chrome browser ব্যবহার করলে Google Deutsch voice থাকে। লিখে conversation ঠিকই চলবে।");
+  }
+  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) {
+    notes.push("🎙️ এই browser-এ microphone দিয়ে বলার সুবিধা নেই (Firefox-এ সাধারণত থাকে না)। Chrome/Edge-এ মুখে বলতে পারবে; এখানে লিখে পাঠাও।");
+  }
+  const note = $("speak-voice-note");
+  if (note) {
+    note.innerHTML = notes.map(esc).join("<br>");
+    note.classList.toggle("hidden", notes.length === 0);
+  }
+  const row = $("speak-voice-row");
+  const picker = $("speak-voice-picker");
+  if (row && picker) {
+    row.classList.toggle("hidden", voices.length <= 1);
+    if (voices.length > 1) {
+      const current = pickGermanVoice();
+      picker.innerHTML = voices.map((v) =>
+        `<option value="${esc(v.voiceURI)}" ${current && v.voiceURI === current.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("");
+    }
+  }
+  const mic = $("speak-mic");
+  if (mic && !(window.SpeechRecognition || window.webkitSpeechRecognition)) mic.disabled = true;
+}
+function speakGerman(text, rate = 0.9) {
+  // Only the German lines are spoken (Bengali explanations stay text).
+  const germanOnly = String(text || "").split("\n")
+    .filter((line) => !/[\u0980-\u09FF]/.test(line)).join(" ").trim();
+  if (!germanOnly) return false;
+  const voice = pickGermanVoice();
+  if (!voice || !("speechSynthesis" in window)) { refreshVoiceUi(); return false; }
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(germanOnly);
+  utter.voice = voice;
+  utter.lang = "de-DE";
+  utter.rate = rate;
+  utter.pitch = 1;
+  speechSynthesis.speak(utter);
+  return true;
+}
+
+function speakBubble(role, text) {
+  const box = $("speak-messages");
+  const div = document.createElement("div");
+  div.className = "speak-msg " + (role === "user" ? "speak-user" : "speak-tia");
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+function speakStatus(text) { $("speak-status").textContent = text || ""; }
+
+async function speakApi(action, message) {
+  if (speakBusy) return null;
+  if (aiCountToday() >= AI_DAILY_LIMIT) {
+    speakBubble("model", `আজকের মতো আমার AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা)। কাল আবার কথা বলবো, কেমন? 🦜`);
+    return null;
+  }
+  speakBusy = true;
+  speakStatus("Tia ভাবছে… 🤔");
+  setMascot("speaking-mascot", "curious", "ভাবছি… 🤔");
+  try {
+    const res = await fetch("/api/ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action, message,
+        context: {
+          source: "speaking", topic: speakTopic,
+          level: (progress && progress.level) || "A1", answered: true,
+        },
+        history: speakHistory.slice(-16),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.reply) {
+      bumpAiCount();
+      return data.reply;
+    }
+    if (data.error === "ai_not_configured") {
+      speakBubble("model", "আমার AI এখনো চালু হয়নি 🦜 একটু পরেই আসছি!");
+    } else if (data.error === "quota" || data.error === "rate_limited") {
+      speakBubble("model", "আজ অনেক কথা হয়ে গেছে, আমার একটু বিশ্রাম দরকার 😴 একটু পরে আবার বলো।");
+    } else {
+      speakBubble("model", "উফ, কিছু একটা গণ্ডগোল হলো। আবার চেষ্টা করো তো!");
+    }
+    return null;
+  } catch (e) {
+    speakBubble("model", "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!");
+    return null;
+  } finally {
+    speakBusy = false;
+    speakStatus("");
+  }
+}
+
+function showTiaReply(reply) {
+  const parts = String(reply).split(/\n---\n/);
+  const main = parts[0].trim();
+  const correction = parts.slice(1).join("\n").trim();
+  const bubble = speakBubble("model", main);
+  lastTiaGerman = main;
+  const replay = document.createElement("button");
+  replay.type = "button";
+  replay.className = "speak-replay";
+  replay.textContent = "🔊 আবার শোনো";
+  replay.addEventListener("click", () => speakGerman(main));
+  bubble.appendChild(document.createElement("br"));
+  bubble.appendChild(replay);
+  if (correction) {
+    const div = document.createElement("div");
+    div.className = "speak-correction";
+    div.textContent = correction;
+    $("speak-messages").appendChild(div);
+    $("speak-messages").scrollTop = $("speak-messages").scrollHeight;
+  }
+  setMascot("speaking-mascot", "happy", "এবার তুমি বলো! 🎙️");
+  speakGerman(main);
+}
+
+async function speakSend(text) {
+  const clean = String(text || "").trim();
+  if (!clean || speakBusy) return;
+  speakBubble("user", clean);
+  $("speak-input").value = "";
+  const reply = await speakApi("speaking", clean);
+  speakHistory.push({ role: "user", text: clean });
+  if (reply) {
+    speakHistory.push({ role: "model", text: reply });
+    showTiaReply(reply);
+  }
+}
+
+async function speakStart() {
+  const typed = $("speak-topic-input").value.trim();
+  const chip = document.querySelector("#speak-topics .topic-chip.selected");
+  speakTopic = typed || (chip ? chip.dataset.topic : "নিজের পরিচয় (sich vorstellen)");
+  speakHistory = [];
+  $("speak-messages").innerHTML = "";
+  $("speak-input-area").classList.remove("hidden");
+  $("speak-end").classList.remove("hidden");
+  $("speak-start").textContent = "↻ নতুন করে শুরু করো";
+  speakBubble("model", `Topic: ${speakTopic} — Tia জার্মানে শুরু করছে…`);
+  const reply = await speakApi("speaking", "");
+  if (reply) {
+    speakHistory.push({ role: "model", text: reply });
+    showTiaReply(reply);
+  }
+}
+
+async function speakEnd() {
+  if (speakBusy || speakHistory.length === 0) return;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  const reply = await speakApi("speaking-summary", "");
+  if (reply) {
+    const div = document.createElement("div");
+    div.className = "speak-summary";
+    div.textContent = reply;
+    $("speak-messages").appendChild(div);
+    $("speak-messages").scrollTop = $("speak-messages").scrollHeight;
+    setMascot("speaking-mascot", "celebrate", "দারুণ practice হলো! 🎉");
+    sfx.fanfare();
+  }
+  $("speak-input-area").classList.add("hidden");
+  $("speak-end").classList.add("hidden");
+  $("speak-start").textContent = "🎙️ আবার কথা শুরু করো";
+}
+
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { refreshVoiceUi(); return; }
+  if (listening && recognition) { recognition.stop(); return; }
+  recognition = new SR();
+  recognition.lang = speakLang;
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.onresult = (e) => {
+    let transcript = "";
+    for (const result of e.results) transcript += result[0].transcript;
+    $("speak-input").value = transcript;
+  };
+  recognition.onerror = (e) => {
+    const messages = {
+      "not-allowed": "Microphone-এর অনুমতি দেওয়া হয়নি। Browser-এর address bar থেকে mic allow করো, তারপর আবার চেষ্টা করো।",
+      "service-not-allowed": "Microphone-এর অনুমতি দেওয়া হয়নি। Browser settings থেকে mic allow করো।",
+      "no-speech": "কিছু শোনা যায়নি। আবার mic চেপে একটু জোরে বলো।",
+      "audio-capture": "Microphone পাওয়া যাচ্ছে না। Mic ঠিকমতো লাগানো আছে কিনা দেখো।",
+      "network": "Internet-এ সমস্যা হচ্ছে, voice চেনা যাচ্ছে না। লিখে পাঠাতে পারো।",
+    };
+    speakStatus(messages[e.error] || "Voice চেনা যায়নি। আবার চেষ্টা করো, অথবা লিখে পাঠাও।");
+  };
+  recognition.onend = () => {
+    listening = false;
+    $("speak-mic").classList.remove("listening");
+    $("speak-mic").textContent = "🎙️";
+    if ($("speak-input").value.trim()) speakStatus("শুনেছি! ঠিক থাকলে পাঠাও চাপ দাও, চাইলে বদলেও নিতে পারো।");
+  };
+  try {
+    recognition.start();
+    listening = true;
+    $("speak-mic").classList.add("listening");
+    $("speak-mic").textContent = "⏹️";
+    speakStatus(speakLang === "de-DE" ? "শুনছি… জার্মানে বলো 🇩🇪" : "শুনছি… বাংলায় বলো 🇧🇩");
+  } catch (e) {
+    speakStatus("Microphone শুরু করা যায়নি। আবার চেষ্টা করো, অথবা লিখে পাঠাও।");
+  }
+}
+
+function wireSpeaking() {
+  setMascot("speaking-mascot", "idle", "Hallo! কথা বলবে? 🎙️");
+  refreshVoiceUi();
+  if ("speechSynthesis" in window) {
+    speechSynthesis.onvoiceschanged = refreshVoiceUi;
+    speechSynthesis.getVoices();
+  }
+  document.querySelectorAll("#speak-topics .topic-chip").forEach((chip) =>
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#speak-topics .topic-chip").forEach((c) =>
+        c.classList.toggle("selected", c === chip));
+      $("speak-topic-input").value = "";
+      sfx.click();
+    }));
+  $("speak-voice-picker").addEventListener("change", (e) => {
+    try { localStorage.setItem("dw-de-voice", e.target.value); } catch (err) {}
+    speakGerman("Hallo! Ich bin Tia. Sprich mit mir Deutsch!");
+  });
+  $("speak-start").addEventListener("click", speakStart);
+  $("speak-end").addEventListener("click", speakEnd);
+  $("speak-send").addEventListener("click", () => speakSend($("speak-input").value));
+  $("speak-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); speakSend($("speak-input").value); }
+  });
+  $("speak-mic").addEventListener("click", toggleMic);
+  const setLang = (lang) => {
+    speakLang = lang;
+    $("speak-lang-de").classList.toggle("active", lang === "de-DE");
+    $("speak-lang-bn").classList.toggle("active", lang === "bn-BD");
+    $("speak-input").placeholder = lang === "de-DE"
+      ? "মুখে জার্মানে বলো, অথবা এখানে লিখে পাঠাও…"
+      : "বাংলায় জিজ্ঞেস করো — মুখে বলো বা লেখো…";
+  };
+  $("speak-lang-de").addEventListener("click", () => setLang("de-DE"));
+  $("speak-lang-bn").addEventListener("click", () => setLang("bn-BD"));
+  $("speak-where-wrong").addEventListener("click", () =>
+    speakSend("আমার আগের জার্মান উত্তরটায় কোথায় ভুল হলো? বাংলায় বুঝিয়ে দাও, আর improve করবো কীভাবে বলো।"));
+  $("speak-slower").addEventListener("click", () => {
+    if (lastTiaGerman) speakGerman(lastTiaGerman, 0.72);
+  });
+}
+
 // ---------- Boot ----------
 $("demo-banner").classList.toggle("hidden", FIREBASE_MODE);
 wireTheme();
@@ -1175,6 +1519,8 @@ wireAuth();
 wireSetup();
 wireApp();
 wireAskTia();
+wireSpeaking();
+setMascot("auth-mascot", "idle", "Hallo! আমি Tia 🦜");
 
 initAuth(async (u) => {
   user = u;
