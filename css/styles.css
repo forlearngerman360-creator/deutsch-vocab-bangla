@@ -133,8 +133,8 @@ html[data-theme="dark"] {
 /* scrollbar-gutter: stable reserves the scrollbar space permanently, so
    the header/tab bar never shifts left/right when a page gains or loses
    its vertical scrollbar (AL desktop report). overflow-x: clip stops
-   page-enter slide transforms from widening the layout viewport on
-   mobile (which made the fixed bottom nav jump); clip (not hidden)
+   page transitions from widening the layout viewport on mobile (which
+   made the fixed bottom nav jump); clip (not hidden)
    keeps position: sticky working. */
 html {
   -webkit-text-size-adjust: 100%;
@@ -386,14 +386,31 @@ input:focus {
 .bottom-nav { display: none; transform: none; transition: none; animation: none; }
 
 /* ---------- Smooth view / tab-page transitions ---------- */
-@keyframes page-in-right {
-  from { opacity: 0; transform: translateX(30px) scale(.992); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+/* Tab change (AL request): no left/right slide. Each object/card in the
+   page gently fades in while rising up, staggered via --i cascade set
+   in JS (staggerIn). Header/bottom nav live outside .tab-page, so the
+   chrome never moves. */
+@keyframes fade-up-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-@keyframes page-in-left {
-  from { opacity: 0; transform: translateX(-30px) scale(.992); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+.tab-page.page-stagger > *,
+.tab-page.page-stagger .home-cards > *,
+.tab-page.page-stagger .dash-stats > *,
+.tab-page.page-stagger .quick-tiles > *,
+.tab-page.page-stagger .practice-grid > *,
+.tab-page.page-stagger .stat-grid > *,
+.tab-page.page-stagger .library-levels > * {
+  animation: fade-up-in .45s cubic-bezier(.22, .9, .3, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
 }
+/* Grid wrappers themselves don't animate; their cards do. */
+.tab-page.page-stagger > .home-cards,
+.tab-page.page-stagger > .dash-stats,
+.tab-page.page-stagger > .quick-tiles,
+.tab-page.page-stagger > .practice-grid,
+.tab-page.page-stagger > .stat-grid,
+.tab-page.page-stagger > .library-levels { animation: none; }
 /* Opacity only: .view-enter runs on #app-view, an ancestor of the fixed
    .bottom-nav — any transform there would become the nav's containing
    block and drag it along for the animation's duration. */
@@ -405,8 +422,6 @@ input:focus {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.tab-page.page-enter-right { animation: page-in-right .34s cubic-bezier(.22, .9, .3, 1) both; }
-.tab-page.page-enter-left { animation: page-in-left .34s cubic-bezier(.22, .9, .3, 1) both; }
 .view-enter { animation: view-in .38s cubic-bezier(.22, .9, .3, 1) both; }
 .content-swap { animation: content-swap .3s cubic-bezier(.22, .9, .3, 1) both; }
 .game-box.game-enter { animation: content-swap .28s cubic-bezier(.22, .9, .3, 1) both; }
@@ -1454,7 +1469,10 @@ body.game-active .tab { padding: 8px 14px; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
-  .tab-page.page-enter-right, .tab-page.page-enter-left,
+  .tab-page.page-stagger > *, .tab-page.page-stagger .home-cards > *,
+  .tab-page.page-stagger .dash-stats > *, .tab-page.page-stagger .quick-tiles > *,
+  .tab-page.page-stagger .practice-grid > *, .tab-page.page-stagger .stat-grid > *,
+  .tab-page.page-stagger .library-levels > *,
   .view-enter, .content-swap, .game-box.game-enter { animation: none !important; }
   .tab-indicator { transition: none !important; }
   .mascot .mascot-stage, .mascot .mascot-img,

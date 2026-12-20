@@ -1096,8 +1096,10 @@ function ensureTodaySet() {
 
 // ---------- Views + smooth tab transitions ----------
 // The active pill in both navs (desktop .tabs, mobile .bottom-nav) is a
-// sliding .tab-indicator element; pages fade/slide in direction-aware.
-// Reduced-motion users get instant switches.
+// sliding .tab-indicator element. Page content does NOT slide left/right
+// (AL request): on every tab change each card/object gently fades in
+// while rising up, staggered one after another. Header/bottom nav are
+// outside the tab pages and never move. Reduced-motion: instant.
 const TAB_ORDER = ["home", "path", "practice", "library", "progress", "settings"];
 let currentTab = "home";
 
@@ -1137,16 +1139,37 @@ function positionIndicators(animate) {
 
 function animateIn(el, cls) {
   if (!el || reducedMotion()) return;
-  el.classList.remove("page-enter-right", "page-enter-left", "view-enter", "content-swap");
+  el.classList.remove("view-enter", "content-swap");
   void el.offsetWidth; // restart the animation
   el.classList.add(cls);
   el.addEventListener("animationend", () => el.classList.remove(cls), { once: true });
 }
 
-// Single place that switches tabs: sliding pill + direction-aware page
-// transition. Page DOM/state is untouched, so games survive.
+// Staggered fade-up: every top-level object in the page (hero, stat
+// cards, sections...) fades in while rising ~14px, one after another
+// with a small cascade delay. Grid wrappers expand to their cards so
+// each card animates separately. Re-triggers on every tab change.
+const STAGGER_EXPAND = ["home-cards", "dash-stats", "quick-tiles", "practice-grid", "stat-grid", "library-levels"];
+function staggerIn(page) {
+  if (!page || reducedMotion()) return;
+  const targets = [];
+  for (const child of page.children) {
+    if (child.classList.contains("hidden")) continue;
+    if (STAGGER_EXPAND.some((c) => child.classList.contains(c)) && child.children.length) {
+      targets.push(...child.children);
+    } else targets.push(child);
+  }
+  targets.forEach((el, i) => el.style.setProperty("--i", Math.min(i, 10)));
+  page.classList.remove("page-stagger");
+  void page.offsetWidth; // restart cascade
+  page.classList.add("page-stagger");
+  clearTimeout(page._staggerTimer);
+  page._staggerTimer = setTimeout(() => page.classList.remove("page-stagger"), 450 + 10 * 55 + 80);
+}
+
+// Single place that switches tabs: sliding pill + staggered fade-up.
+// Page DOM/state is untouched, so games survive.
 function switchTab(name) {
-  const dir = TAB_ORDER.indexOf(name) >= TAB_ORDER.indexOf(currentTab) ? "right" : "left";
   const changed = name !== currentTab;
   currentTab = name;
   document.querySelectorAll(".tab").forEach((t) =>
@@ -1162,7 +1185,7 @@ function switchTab(name) {
   // resizes the visual viewport, and the fixed bottom nav visibly
   // drops for ~1s (AL report, forward navigation only).
   if (changed) window.scrollTo(0, 0);
-  if (changed) animateIn($("tab-" + name), dir === "right" ? "page-enter-right" : "page-enter-left");
+  if (changed) staggerIn($("tab-" + name));
 }
 
 let indicatorResizeQueued = false;
@@ -1186,6 +1209,7 @@ function show(viewId) {
   if (viewId === "app-view") {
     // Navs were display:none until now; place pills without sliding.
     requestAnimationFrame(() => positionIndicators(false));
+    if (!already) staggerIn($("tab-" + currentTab));
   }
 }
 
