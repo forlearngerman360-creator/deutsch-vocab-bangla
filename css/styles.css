@@ -498,3 +498,11 @@ input:focus {
   .flashcard { height: 260px; }
   #library-btn { padding: 7px 10px; }
 }
+
+/* Logo / brand home button */
+.brand { background: none; border: 0; padding: 4px; margin: -4px; cursor: pointer;
+  font: inherit; color: inherit; text-align: left; border-radius: 14px; }
+.brand:hover .logo-img { transform: scale(1.05); }
+.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.logo-img { width: 42px; height: 42px; border-radius: 12px; display: block;
+  transition: transform .15s ease; }

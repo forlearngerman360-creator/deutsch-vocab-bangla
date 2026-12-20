@@ -537,6 +537,14 @@ function wireTheme() {
   }
 }
 
+// Logo / brand click -> home (আজকের শব্দ)
+$("brand-home").addEventListener("click", () => {
+  if (user && progress && progress.setupDone) {
+    document.querySelector('[data-tab="home"]').click();
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
 // ---------- Boot ----------
 $("demo-banner").classList.toggle("hidden", FIREBASE_MODE);
 wireTheme();
