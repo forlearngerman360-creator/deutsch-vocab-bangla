@@ -706,7 +706,7 @@ html[data-theme="dark"] .practice-card:nth-child(4) .practice-icon { background:
 }
 .article-legend { display: inline-flex; gap: 6px; align-items: center; }
 
-/* ---------- Mascot Tia: real-time 3D model + static pose fallback ---------- */
+/* ---------- Mascot Tia: AL's static 3D poses + CSS movement ---------- */
 .mascot-row { display: flex; justify-content: center; margin-top: 50px; }
 .mascot-row-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
 .mascot { position: relative; width: 118px; text-align: center; cursor: pointer; }
@@ -717,27 +717,18 @@ html[data-theme="dark"] .practice-card:nth-child(4) .practice-icon { background:
   position: relative; width: 100%; aspect-ratio: .92;
   will-change: transform;
 }
-.mascot-img, .mascot-canvas {
+.mascot-img {
   position: absolute; inset: 0; width: 100%; height: 100%;
   display: block; pointer-events: none;
 }
 .mascot-img {
   object-fit: contain; user-select: none; -webkit-user-drag: none;
   filter: drop-shadow(0 14px 18px rgba(7, 90, 45, .28));
-  transition: opacity .35s ease;
 }
-.mascot-canvas {
-  opacity: 0; transition: opacity .35s ease;
-  filter: drop-shadow(0 10px 14px rgba(7, 90, 45, .22));
-}
-.mascot-stage.tia-3d-ready .mascot-img { opacity: 0; }
-.mascot-stage.tia-3d-ready .mascot-canvas { opacity: 1; }
-html[data-theme="dark"] .mascot-img,
-html[data-theme="dark"] .mascot-canvas {
+html[data-theme="dark"] .mascot-img {
   filter: drop-shadow(0 0 14px rgba(87, 227, 137, .35)) drop-shadow(0 14px 18px rgba(0, 0, 0, .4));
 }
-/* Fallback-image movement (also used before the 3D model is ready).
-   The 3D rig animates itself; stage movement still carries home walking. */
+/* CSS movement per mood; stage movement carries home walking. */
 .mascot.mood-idle .mascot-img { animation: mascot-img-bob 2.6s ease-in-out infinite; }
 .mascot.mood-happy .mascot-img { animation: mascot-img-jump .62s cubic-bezier(.2, .9, .3, 1.3) 2; }
 .mascot.mood-sad .mascot-img { animation: mascot-img-droop 2.8s ease-in-out infinite alternate; }
