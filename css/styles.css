@@ -938,13 +938,7 @@ body.ask-open { overflow: hidden; }
   border: 1px solid var(--banner-line); border-radius: 16px;
   padding: 11px 15px; font-size: .95rem; font-weight: 600;
 }
-.voice-picker-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
-.voice-picker-row label { margin: 0; font-weight: 700; color: var(--muted); }
-.voice-picker-row select {
-  font: inherit; font-weight: 600; color: var(--ink);
-  background: var(--surface-soft); border: 1.5px solid transparent;
-  border-radius: 999px; padding: 9px 16px; max-width: 100%;
-}
+.voice-ai-note { margin: 14px 2px 0; color: var(--muted); font-size: .92rem; font-weight: 700; }
 .speak-messages {
   margin-top: 22px; display: flex; flex-direction: column; gap: 12px;
   max-height: 52vh; overflow-y: auto; padding: 4px 2px;
@@ -968,7 +962,8 @@ body.ask-open { overflow: hidden; }
   font-weight: 800; font-size: .88rem; padding: 7px 14px; border-radius: 999px; cursor: pointer;
   box-shadow: var(--shadow-sm);
 }
-.speak-replay:hover { transform: translateY(-1px); }
+.speak-replay:hover:not(:disabled) { transform: translateY(-1px); }
+.speak-replay:disabled { opacity: .65; cursor: wait; }
 .speak-input-row { display: flex; gap: 10px; margin-top: 16px; align-items: stretch; }
 .speak-input-row input { flex: 1; margin-top: 0; min-width: 0; border-radius: 999px; }
 .mic-btn {
@@ -1349,12 +1344,19 @@ body.game-active .tab { padding: 8px 14px; }
 /* Compact vertical rhythm inside the game */
 .game-main .game-progress { margin-top: 2px; font-size: .88rem; line-height: 1.35; }
 .game-main .progress-track { margin-top: 4px; height: 7px; }
-.game-main .flashcard { height: clamp(132px, 20dvh, 168px); margin: 10px auto 2px; max-width: 520px; }
-.game-main .flash-face { padding: 16px 20px; gap: 7px; border-radius: 24px; }
-.game-main .flash-word { font-size: clamp(1.8rem, 4.6vw, 2.4rem); }
-.game-main .flash-meaning { font-size: 1.35rem; }
-.game-main .flash-example { font-size: .95rem; line-height: 1.45; }
-.game-main .pick-label { margin: 8px 0 5px; font-size: .96rem; line-height: 1.35; }
+/* Card must be tall enough for the BACK face (word+meaning+plural+
+   example+hint); too short and flex-centering spills content over
+   the labels below. Back typography is compacted to fit. */
+.game-main .flashcard { height: clamp(184px, 25dvh, 204px); margin: 10px auto 4px; max-width: 520px; }
+.game-main .flash-face { padding: 14px 20px; gap: 6px; border-radius: 24px; overflow: hidden; }
+.game-main .flash-back-face { gap: 3px; padding: 10px 18px; justify-content: center; }
+.game-main .flash-word { font-size: clamp(1.8rem, 4.6vw, 2.4rem); line-height: 1.15; overflow-wrap: anywhere; }
+.game-main .flash-back-face .flash-word { font-size: clamp(1.55rem, 4vw, 2rem); }
+.game-main .flash-meaning { font-size: 1.2rem; line-height: 1.25; }
+.game-main .flash-back-face .muted { font-size: .88rem; line-height: 1.3; }
+.game-main .flash-example { font-size: .9rem; line-height: 1.35; }
+.game-main .flash-hint { font-size: .85rem; line-height: 1.3; margin-top: 2px; }
+.game-main .pick-label { margin: 10px 0 5px; font-size: .96rem; line-height: 1.35; clear: both; }
 .game-main .answer-row { gap: 9px; }
 .game-main .answer-btn { min-width: 104px; padding: 9px 18px; font-size: 1.05rem; border-radius: 16px; }
 .game-main .answer-list {
@@ -1391,12 +1393,14 @@ body.game-active .tab { padding: 8px 14px; }
   .game-side .mascot-game { width: 78px; }
   .game-side .mascot-bubble { font-size: .8rem; max-width: 118px; padding: 6px 10px; }
   .game-side .ask-badge { padding: 7px 10px; font-size: .82rem; margin-top: 6px; }
-  .game-main .flashcard { height: clamp(128px, 21dvh, 168px); margin-top: 10px; }
+  .game-main .flashcard { height: clamp(178px, 24dvh, 200px); margin-top: 10px; }
   .game-main .flash-face { padding: 12px 12px; gap: 5px; }
+  .game-main .flash-back-face { gap: 2px; padding: 9px 12px; }
   .game-main .flash-word { font-size: 1.75rem; }
-  .game-main .flash-meaning { font-size: 1.2rem; }
-  .game-main .flash-example { font-size: .88rem; }
-  .game-main .flash-hint { font-size: .84rem; }
+  .game-main .flash-back-face .flash-word { font-size: 1.5rem; }
+  .game-main .flash-meaning { font-size: 1.12rem; }
+  .game-main .flash-example { font-size: .86rem; line-height: 1.32; }
+  .game-main .flash-hint { font-size: .82rem; }
   .game-main .pick-label { margin: 9px 0 6px; font-size: .92rem; }
   .game-main .answer-row { flex-wrap: nowrap; gap: 7px; }
   .game-main .answer-btn { min-width: 0; flex: 1 1 0; padding: 10px 6px; font-size: 1rem; }
@@ -1410,7 +1414,7 @@ body.game-active .tab { padding: 8px 14px; }
 }
 /* Very short screens: tighten further before allowing any scroll */
 @media (max-height: 640px) and (min-width: 701px) {
-  .game-main .flashcard { height: 128px; }
+  .game-main .flashcard { height: 176px; }
   .game-side .mascot-game { width: 100px; }
   .game-side .mascot-row { margin-top: 38px; }
 }

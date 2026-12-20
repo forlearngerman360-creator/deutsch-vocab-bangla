@@ -1765,9 +1765,10 @@ $("brand-home").addEventListener("click", () => {
 });
 
 // ---------- AI Speaking: talk with Tia in German ----------
-// Strict pronunciation rule: German text is ONLY ever spoken with a real
-// German (de-*) voice. If the device has none, we show a Bengali notice
-// and stay silent — never an English voice reading German.
+// Pronunciation rule: Tia speaks with native-quality Gemini TTS (/api/tts).
+// Only if that fails do we fall back to a real German (de-*) browser voice —
+// never an English voice reading German. Audio is cached per text so replay
+// and slow replay never spend TTS quota again.
 let speakTopic = "";
 let speakHistory = [];
 let speakBusy = false;
@@ -1775,6 +1776,31 @@ let speakLang = "de-DE";
 let lastTiaGerman = "";
 let recognition = null;
 let listening = false;
+const ttsCache = new Map(); // german text -> object URL of WAV blob
+const ttsPending = new Map(); // german text -> Promise<object URL|null>
+let ttsAudio = null; // currently playing HTMLAudioElement
+let ttsQuotaNoticeShown = false;
+const TTS_DAILY_LIMIT = 30;
+
+function ttsCountToday() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("dw-tts-count") || "{}");
+    return raw.date === todayStr() ? Number(raw.count) || 0 : 0;
+  } catch (e) { return 0; }
+}
+function bumpTtsCount() {
+  try {
+    localStorage.setItem("dw-tts-count",
+      JSON.stringify({ date: todayStr(), count: ttsCountToday() + 1 }));
+  } catch (e) {}
+}
+function ttsQuotaDoneToday() {
+  try { return localStorage.getItem("dw-tts-quota-date") === todayStr(); }
+  catch (e) { return false; }
+}
+function markTtsQuotaDone() {
+  try { localStorage.setItem("dw-tts-quota-date", todayStr()); } catch (e) {}
+}
 
 function germanVoices() {
   if (!("speechSynthesis" in window)) return [];
@@ -1797,11 +1823,8 @@ function pickGermanVoice() {
   return voices[0];
 }
 function refreshVoiceUi() {
-  const voices = germanVoices();
+  // AI native voice is primary now; only warn about missing mic support.
   const notes = [];
-  if (!("speechSynthesis" in window) || voices.length === 0) {
-    notes.push("🔇 এই device/browser-এ German voice পাওয়া যাচ্ছে না, তাই Tia-র জার্মান উচ্চারণ শোনা যাবে না (ভুল English উচ্চারণে বলা হবে না)। Chrome browser ব্যবহার করলে Google Deutsch voice থাকে। লিখে conversation ঠিকই চলবে।");
-  }
   if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) {
     notes.push("🎙️ এই browser-এ microphone দিয়ে বলার সুবিধা নেই (Firefox-এ সাধারণত থাকে না)। Chrome/Edge-এ মুখে বলতে পারবে; এখানে লিখে পাঠাও।");
   }
@@ -1810,26 +1833,17 @@ function refreshVoiceUi() {
     note.innerHTML = notes.map(esc).join("<br>");
     note.classList.toggle("hidden", notes.length === 0);
   }
-  const row = $("speak-voice-row");
-  const picker = $("speak-voice-picker");
-  if (row && picker) {
-    row.classList.toggle("hidden", voices.length <= 1);
-    if (voices.length > 1) {
-      const current = pickGermanVoice();
-      picker.innerHTML = voices.map((v) =>
-        `<option value="${esc(v.voiceURI)}" ${current && v.voiceURI === current.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("");
-    }
-  }
   const mic = $("speak-mic");
   if (mic && !(window.SpeechRecognition || window.webkitSpeechRecognition)) mic.disabled = true;
 }
-function speakGerman(text, rate = 0.9) {
-  // Only the German lines are spoken (Bengali explanations stay text).
-  const germanOnly = String(text || "").split("\n")
-    .filter((line) => !/[\u0980-\u09FF]/.test(line)).join(" ").trim();
-  if (!germanOnly) return false;
+function stopTiaVoice() {
+  if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} ttsAudio = null; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+function speakGermanFallback(germanOnly, rate) {
+  // Last resort only: a real German browser voice, never English-accented.
   const voice = pickGermanVoice();
-  if (!voice || !("speechSynthesis" in window)) { refreshVoiceUi(); return false; }
+  if (!voice || !("speechSynthesis" in window)) return false;
   speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(germanOnly);
   utter.voice = voice;
@@ -1838,6 +1852,72 @@ function speakGerman(text, rate = 0.9) {
   utter.pitch = 1;
   speechSynthesis.speak(utter);
   return true;
+}
+async function fetchTtsAudio(germanOnly) {
+  if (ttsCache.has(germanOnly)) return ttsCache.get(germanOnly);
+  if (ttsPending.has(germanOnly)) return ttsPending.get(germanOnly);
+  if (ttsQuotaDoneToday() || ttsCountToday() >= TTS_DAILY_LIMIT) {
+    const err = new Error("quota"); err.code = "quota"; throw err;
+  }
+  const promise = (async () => {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: germanOnly.slice(0, 300) }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const err = new Error(data.error || "tts_error");
+      err.code = data.error || "tts_error";
+      if (err.code === "quota" || err.code === "rate_limited") markTtsQuotaDone();
+      throw err;
+    }
+    const blob = await res.blob();
+    if (!blob.size) throw new Error("tts_error");
+    bumpTtsCount();
+    const url = URL.createObjectURL(blob);
+    ttsCache.set(germanOnly, url);
+    return url;
+  })();
+  ttsPending.set(germanOnly, promise);
+  try { return await promise; } finally { ttsPending.delete(germanOnly); }
+}
+async function speakGerman(text, rate = 0.9, btn = null) {
+  // Only the German lines are spoken (Bengali explanations stay text).
+  const germanOnly = String(text || "").split("\n")
+    .filter((line) => !/[\u0980-\u09FF]/.test(line)).join(" ").trim();
+  if (!germanOnly) return false;
+  stopTiaVoice();
+  const slow = rate < 0.85;
+  const originalLabel = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ voice তৈরি হচ্ছে…"; }
+  else speakStatus("Tia-র voice তৈরি হচ্ছে… 🔊");
+  try {
+    const url = await fetchTtsAudio(germanOnly);
+    const audio = new Audio(url);
+    audio.playbackRate = slow ? 0.8 : 1; // slow replay reuses cached audio
+    if ("preservesPitch" in audio) audio.preservesPitch = true;
+    ttsAudio = audio;
+    await audio.play();
+    if (!btn) speakStatus("");
+    return true;
+  } catch (e) {
+    if (!btn) speakStatus("");
+    if (e && (e.code === "quota" || e.code === "rate_limited")) {
+      if (!ttsQuotaNoticeShown) {
+        ttsQuotaNoticeShown = true;
+        speakStatus("আজকের voice limit শেষ, text-এ চলবে। কাল আবার native voice শুনবে 🦜");
+      }
+    }
+    // API/quota failure: strict German browser voice or silence + notice.
+    const played = speakGermanFallback(germanOnly, slow ? 0.72 : 0.9);
+    if (!played && !(e && (e.code === "quota" || e.code === "rate_limited"))) {
+      speakStatus("🔇 Voice এখন শোনা যাচ্ছে না, text-এ conversation চলবে।");
+    }
+    return played;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = originalLabel; }
+  }
 }
 
 function speakBubble(role, text) {
@@ -1905,7 +1985,7 @@ function showTiaReply(reply) {
   replay.type = "button";
   replay.className = "speak-replay";
   replay.textContent = "🔊 আবার শোনো";
-  replay.addEventListener("click", () => speakGerman(main));
+  replay.addEventListener("click", () => speakGerman(main, 0.9, replay));
   bubble.appendChild(document.createElement("br"));
   bubble.appendChild(replay);
   if (correction) {
@@ -1951,7 +2031,7 @@ async function speakStart() {
 
 async function speakEnd() {
   if (speakBusy || speakHistory.length === 0) return;
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  stopTiaVoice();
   const reply = await speakApi("speaking-summary", "");
   if (reply) {
     const div = document.createElement("div");
@@ -2012,7 +2092,7 @@ function wireSpeaking() {
   setMascot("speaking-mascot", "idle", "Hallo! কথা বলবে? 🎙️");
   refreshVoiceUi();
   if ("speechSynthesis" in window) {
-    speechSynthesis.onvoiceschanged = refreshVoiceUi;
+    speechSynthesis.onvoiceschanged = () => {}; // fallback voices load async
     speechSynthesis.getVoices();
   }
   document.querySelectorAll("#speak-topics .topic-chip").forEach((chip) =>
@@ -2022,10 +2102,6 @@ function wireSpeaking() {
       $("speak-topic-input").value = "";
       sfx.click();
     }));
-  $("speak-voice-picker").addEventListener("change", (e) => {
-    try { localStorage.setItem("dw-de-voice", e.target.value); } catch (err) {}
-    speakGerman("Hallo! Ich bin Tia. Sprich mit mir Deutsch!");
-  });
   $("speak-start").addEventListener("click", speakStart);
   $("speak-end").addEventListener("click", speakEnd);
   $("speak-send").addEventListener("click", () => speakSend($("speak-input").value));
@@ -2045,8 +2121,8 @@ function wireSpeaking() {
   $("speak-lang-bn").addEventListener("click", () => setLang("bn-BD"));
   $("speak-where-wrong").addEventListener("click", () =>
     speakSend("আমার আগের জার্মান উত্তরটায় কোথায় ভুল হলো? বাংলায় বুঝিয়ে দাও, আর improve করবো কীভাবে বলো।"));
-  $("speak-slower").addEventListener("click", () => {
-    if (lastTiaGerman) speakGerman(lastTiaGerman, 0.72);
+  $("speak-slower").addEventListener("click", (e) => {
+    if (lastTiaGerman) speakGerman(lastTiaGerman, 0.72, e.currentTarget);
   });
 }
 
