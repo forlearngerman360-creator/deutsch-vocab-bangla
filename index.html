@@ -236,7 +236,7 @@
     <div id="tab-path" class="tab-page hidden">
       <div class="section-head">
         <h2>🛤️ Learning Path</h2>
-        <p class="muted">একটার পর একটা unit শেষ করো। Node-এ click করলেই ওই topic-এর game শুরু হবে। Practice আলাদা tab-এও আছে।</p>
+        <p class="muted">শূন্য থেকে ধাপে ধাপে শেখো: প্রথমে 📖 শেখো, তারপর 👀 চেনো, তারপর 🃏 article, শেষে ⭐ checkpoint। এটা Practice থেকে সম্পূর্ণ আলাদা learning game।</p>
       </div>
       <div id="path-content"></div>
     </div>
@@ -324,7 +324,14 @@
     <div id="tab-library" class="tab-page hidden">
       <div class="section-head">
         <h2>📚 Library</h2>
-        <p class="muted">প্রতিটা level-এ কতগুলো শব্দ আছে দেখো। Level-এ click করলে পুরো word list খুলবে।</p>
+        <p class="muted">German শব্দ বা বাংলা অর্থ লিখে খুঁজো, অথবা level-এ click করে পুরো word list দেখো।</p>
+      </div>
+      <div class="vocab-search" role="search">
+        <span class="vocab-search-icon" aria-hidden="true">🔍</span>
+        <input id="vocab-search-input" type="search" autocomplete="off" spellcheck="false"
+          placeholder="শব্দ খুঁজো — যেমন Universität, universitat বা বিশ্ববিদ্যালয়"
+          aria-label="Vocabulary search">
+        <button id="vocab-search-clear" class="vocab-search-clear hidden" type="button" aria-label="Search মুছে ফেলো">✕</button>
       </div>
       <div id="library-content"></div>
     </div>

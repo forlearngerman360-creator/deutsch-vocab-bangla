@@ -532,105 +532,418 @@ const HOME_LINES = [
   "একটা শব্দ আজ ভালো করে শিখলেই জিত!",
 ];
 
-// Tia is hand-coded animated SVG matching AL's 2D reference sheet
-// (chubby round green parrot, huge glossy eyes, cream face patch + belly,
-// layered feather wings, leaf + golden feather sprout). Every part is a
-// separate group so moods can move wings/feet/head/eyes independently.
-// The 3D app-icon logo (TIA_ASSETS.logo) is unchanged.
-let mascotUid = 0;
-function mascotSvg() {
-  const u = `tia${++mascotUid}`;
-  const feather = "M0 0 C-13 12 -16 32 -9 50 C-4 61 8 61 12 49 C16 33 10 12 0 0 Z";
-  const wing = (side) => {
-    const sx = 110 + side * 66;
-    const parts = [[-38, .8], [-14, .92], [12, .95], [38, .84]].map(([ang, ln]) => {
-      const rot = -side * 18 + (side < 0 ? ang : -ang);
-      return `<path d="${feather}" transform="translate(${sx} 134) rotate(${rot}) scale(1.18 ${ln * 1.22})"/>`;
-    }).join("");
-    return `<g fill="url(#${u}-wing) #35a102" stroke="#14532d" stroke-width="3.2" stroke-linejoin="round">${parts}</g>`;
-  };
-  const eye = (cx, dir) => `
-    <g class="eye">
-      <ellipse cx="${cx}" cy="101" rx="21" ry="24" fill="#ffffff" stroke="#14532d" stroke-width="3"/>
-      <g class="pupil">
-        <ellipse cx="${cx + dir * 2}" cy="104" rx="16" ry="20" fill="#141414"/>
-        <circle cx="${cx - 5}" cy="94" r="6" fill="#ffffff"/>
-        <circle cx="${cx + 9}" cy="112" r="3" fill="#ffffff" opacity=".9"/>
-      </g>
-    </g>`;
-  return `<svg class="mascot-svg" viewBox="-24 -6 268 252" role="img" aria-label="Tia" focusable="false">
-  <defs>
-    <radialGradient id="${u}-body" cx="42%" cy="30%" r="85%">
-      <stop offset="0%" stop-color="#8bf04a"/><stop offset="55%" stop-color="#58cc02"/><stop offset="100%" stop-color="#3da302"/>
-    </radialGradient>
-    <radialGradient id="${u}-cream" cx="50%" cy="35%" r="80%">
-      <stop offset="0%" stop-color="#fffbe8"/><stop offset="100%" stop-color="#fdf0c0"/>
-    </radialGradient>
-    <linearGradient id="${u}-wing" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6fdc2e"/><stop offset="100%" stop-color="#35a102"/>
-    </linearGradient>
-    <linearGradient id="${u}-leaf" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0%" stop-color="#2fae3f"/><stop offset="100%" stop-color="#7ee83e"/>
-    </linearGradient>
-    <linearGradient id="${u}-gold" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ffd34d"/>
-    </linearGradient>
-    <linearGradient id="${u}-beak" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffb020"/><stop offset="100%" stop-color="#f5820b"/>
-    </linearGradient>
-  </defs>
-  <g class="mascot-whole">
-    <g class="tail" fill="url(#${u}-wing) #35a102" stroke="#14532d" stroke-width="3" stroke-linejoin="round">
-      <path d="M62 186 C46 182 34 188 28 200 C40 204 54 200 62 194 Z"/>
-      <path d="M64 198 C52 200 44 208 44 217 C54 214 62 208 64 202 Z"/>
-    </g>
-    <g class="leg leg-left"><path d="M66 216 C60 210 70 204 76 208 C78 202 88 202 90 208 C97 204 104 210 99 216 C94 221 71 221 66 216 Z" fill="#f59e0b" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/></g>
-    <g class="leg leg-right"><path d="M121 216 C116 210 126 204 132 208 C134 202 144 202 146 208 C153 204 160 210 155 216 C150 221 126 221 121 216 Z" fill="#f59e0b" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/></g>
-    <g class="wing wing-left">${wing(-1)}</g>
-    <g class="wing wing-right">${wing(1)}</g>
-    <path d="M110 34 C150 34 182 62 184 102 C185 126 178 142 170 156 C162 186 142 208 110 208 C78 208 58 186 50 156 C42 142 35 126 36 102 C38 62 70 34 110 34 Z" fill="url(#${u}-body) #58cc02" stroke="#14532d" stroke-width="3.5" stroke-linejoin="round"/>
-    <path d="M170 156 C162 186 142 208 110 208 C136 202 152 184 158 156 C166 140 172 120 171 96 C180 122 178 146 170 156 Z" fill="#2f8f02" opacity=".32"/>
-    <ellipse cx="70" cy="58" rx="20" ry="11" fill="#ffffff" opacity=".14" transform="rotate(-24 70 58)"/>
-    <ellipse cx="110" cy="172" rx="38" ry="34" fill="url(#${u}-cream) #fdf0c0" stroke="#d9c98a" stroke-width="2"/>
-    <g class="mascot-head">
-      <path d="M110 72 C126 58 158 60 171 82 C183 102 176 128 152 139 C132 148 88 148 68 139 C44 128 37 102 49 82 C62 60 94 58 110 72 Z" fill="url(#${u}-cream) #fdf0c0"/>
-      <ellipse class="cheek" cx="62" cy="126" rx="12" ry="8.5" fill="#fda4af" opacity=".8"/>
-      <ellipse class="cheek" cx="158" cy="126" rx="12" ry="8.5" fill="#fda4af" opacity=".8"/>
-      <g class="brows" fill="none" stroke="#2f8f02" stroke-width="3.5" stroke-linecap="round">
-        <path d="M58 72 C66 66 78 65 86 70"/><path d="M134 70 C142 65 154 66 162 72"/>
-      </g>
-      <g class="brows-sad" fill="none" stroke="#2f8f02" stroke-width="3.5" stroke-linecap="round">
-        <path d="M54 84 C68 76 84 71 96 70"/><path d="M124 70 C136 71 152 76 166 84"/>
-      </g>
-      <g class="eyes-open">${eye(77, 1)}${eye(143, -1)}</g>
-      <g class="eyes-happy" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round">
-        <path d="M58 104 C66 91 88 91 96 104"/><path d="M124 104 C132 91 154 91 162 104"/>
-      </g>
-      <g class="beak-open">
-        <path d="M98 115 C103 108 117 108 122 115 C120 126 115 133 110 133 C105 133 100 126 98 115 Z" fill="#7c2d12" stroke="#9a3412" stroke-width="2.5" stroke-linejoin="round"/>
-        <ellipse cx="110" cy="127" rx="6" ry="4.5" fill="#fb7185"/>
-        <path d="M95 113 C100 104 120 104 125 113 C119 119 101 119 95 113 Z" fill="url(#${u}-beak) #f5820b" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/>
-      </g>
-      <g class="beak-closed">
-        <path d="M97 112 C103 105 117 105 123 112 C118 122 114 128 110 128 C106 128 102 122 97 112 Z" fill="url(#${u}-beak) #f5820b" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/>
-      </g>
-      <g class="crest" stroke="#14532d" stroke-width="3" stroke-linejoin="round">
-        <path d="M110 38 C108 28 104 20 96 14" fill="none" stroke-linecap="round"/>
-        <path d="M102 22 C88 6 68 4 56 12 C64 28 84 34 102 22 Z" fill="url(#${u}-leaf) #2fae3f"/>
-        <path d="M112 34 C112 16 122 4 138 0 C142 18 132 34 112 34 Z" fill="url(#${u}-gold) #f59e0b"/>
-        <path d="M114 32 C120 22 128 12 136 4" fill="none" stroke="#d97706" stroke-width="2"/>
-        <path d="M98 20 C86 15 72 13 60 13" fill="none" stroke="#1e7a2e" stroke-width="2"/>
-      </g>
-    </g>
-    <g class="sparkles" fill="#fbbf24">
-      <rect x="8" y="52" width="9" height="26" rx="4.5" transform="rotate(-24 12 65)"/>
-      <rect x="24" y="34" width="9" height="26" rx="4.5" transform="rotate(-8 28 47)"/>
-      <rect x="203" y="52" width="9" height="26" rx="4.5" transform="rotate(24 207 65)"/>
-      <rect x="187" y="34" width="9" height="26" rx="4.5" transform="rotate(8 191 47)"/>
-    </g>
-  </g>
-</svg>`;
+// Static 3D pose artwork: instant fallback under the real-time 3D model
+// (and the permanent display if WebGL/CDN is unavailable or reduced motion).
+const MASCOT_IMAGES = {
+  idle: TIA_ASSETS.idle,
+  walk: TIA_ASSETS.walk,
+  happy: TIA_ASSETS.happy,
+  sad: TIA_ASSETS.sad,
+  curious: TIA_ASSETS.curious,
+  celebrate: TIA_ASSETS.happy,
+};
+Object.values(MASCOT_IMAGES).forEach((src) => {
+  const img = new Image();
+  img.src = src;
+});
+
+// ---------- Real-time 3D Tia (Three.js, procedural model) ----------
+// The static 3D pose images above remain as the instant fallback. When
+// Three.js loads and WebGL works, each mascot becomes a small transparent
+// canvas with a rigged procedural parrot; if anything fails, the fallback
+// image simply stays visible and the mascot is never blank.
+let THREE = null;
+let tiaResources = null;
+const tiaInstances = new Set();
+let tiaRaf = 0;
+let tiaLastFrame = 0;
+let tiaObserver = null;
+let tiaVisibilityObserver = null;
+
+const TIA_POSES = {
+  idle:      { bodyY: 0,     bodyRot: 0,     headRot: 0,     headY: 0,     wingL: .58, wingR: .06, eyeY: 1,   pupilY: 0,    brow: 0, beak: .28, cheek: 1,   sparkle: 0 },
+  walk:      { bodyY: 0,     bodyRot: 0,     headRot: .04,   headY: 0,     wingL: .28, wingR: .28, eyeY: 1,   pupilY: 0,    brow: 0, beak: .35, cheek: 1,   sparkle: 0 },
+  happy:     { bodyY: .04,   bodyRot: 0,     headRot: -.04,  headY: .03,   wingL: 1.18, wingR: 1.18, eyeY: .2, pupilY: .02, brow: 0, beak: 1,   cheek: 1.08, sparkle: 1 },
+  sad:       { bodyY: -.07,  bodyRot: -.03,  headRot: .07,   headY: -.14,  wingL: -.1, wingR: -.1, eyeY: .72, pupilY: -.06, brow: 1, beak: 0,   cheek: .55, sparkle: 0 },
+  curious:   { bodyY: 0,     bodyRot: .02,   headRot: .17,   headY: .01,   wingL: .16, wingR: 1.38, eyeY: 1.05, pupilY: .015, brow: 0, beak: .42, cheek: 1, sparkle: .75 },
+  celebrate: { bodyY: .04,   bodyRot: 0,     headRot: 0,     headY: .03,   wingL: 1.22, wingR: 1.22, eyeY: .2, pupilY: .02, brow: 0, beak: 1,   cheek: 1.08, sparkle: 1 },
+};
+
+function tiaMaterial(color, roughness = .85) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
 }
+
+function createTiaResources() {
+  return {
+    geo: {
+      sphere: new THREE.SphereGeometry(1, 40, 28),
+      sphereLow: new THREE.SphereGeometry(1, 24, 18),
+      cone: new THREE.ConeGeometry(1, 1, 32),
+      cylinder: new THREE.CylinderGeometry(1, 1, 1, 20),
+      octa: new THREE.OctahedronGeometry(1, 0),
+      plane: new THREE.PlaneGeometry(6, 6),
+    },
+    mat: {
+      green: tiaMaterial(0x58cc02, .82),
+      greenLight: tiaMaterial(0x7ee83e, .85),
+      greenDark: tiaMaterial(0x35a102, .88),
+      cream: tiaMaterial(0xfff3c4, .92),
+      orange: tiaMaterial(0xf59e0b, .55),
+      gold: tiaMaterial(0xffc93c, .6),
+      pink: tiaMaterial(0xfda4af, .92),
+      black: tiaMaterial(0x141414, .16),
+      white: tiaMaterial(0xffffff, .28),
+      mouth: tiaMaterial(0x7c2d12, .7),
+      tongue: tiaMaterial(0xfb7185, .65),
+    },
+  };
+}
+
+function tiaMesh(geo, mat, pos, scale, rot = [0, 0, 0]) {
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(pos[0], pos[1], pos[2]);
+  mesh.scale.set(scale[0], scale[1], scale[2]);
+  mesh.rotation.set(rot[0], rot[1], rot[2]);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+function buildTiaModel() {
+  const { geo, mat } = tiaResources;
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  // Tail feathers behind the plump body.
+  [-.34, 0, .34].forEach((x, i) => {
+    body.add(tiaMesh(geo.sphereLow, mat.greenDark,
+      [x, -1.02 - (i === 1 ? .1 : 0), -.72], [.2, .52, .12],
+      [.55, 0, x * .8]));
+  });
+
+  // Round body, cream belly and soft side shading.
+  body.add(tiaMesh(geo.sphere, mat.green, [0, -.52, 0], [1.04, 1.02, .9]));
+  body.add(tiaMesh(geo.sphere, mat.greenDark, [.78, -.58, -.18], [.34, .72, .58], [0, 0, -.16]));
+  body.add(tiaMesh(geo.sphere, mat.greenDark, [-.78, -.58, -.18], [.34, .72, .58], [0, 0, .16]));
+  body.add(tiaMesh(geo.sphere, mat.cream, [0, -.72, .68], [.66, .73, .34]));
+  body.add(tiaMesh(geo.sphereLow, mat.greenLight, [-.42, .02, .72], [.34, .18, .12], [0, 0, -.45]));
+
+  // Layered wings pivoting at the shoulders.
+  const makeWing = (side) => {
+    const wing = new THREE.Group();
+    wing.position.set(side * .88, -.18, .04);
+    wing.add(tiaMesh(geo.sphere, mat.green, [side * .3, -.34, 0], [.36, .64, .18], [0, 0, side * -.3]));
+    wing.add(tiaMesh(geo.sphereLow, mat.greenLight, [side * .24, -.26, .1], [.24, .44, .1], [0, 0, side * -.24]));
+    for (let i = 0; i < 4; i += 1) {
+      wing.add(tiaMesh(geo.sphereLow, i % 2 ? mat.greenDark : mat.green,
+        [side * (.14 + i * .14), -.68 - (i === 1 || i === 2 ? .13 : 0), -.015 * i],
+        [.17, .44, .1], [0, 0, side * (.12 + i * .17)]));
+    }
+    body.add(wing);
+    return wing;
+  };
+  const wingL = makeWing(-1);
+  const wingR = makeWing(1);
+
+  // Orange feet with three toes each; groups step/kick independently.
+  const makeFoot = (side) => {
+    const foot = new THREE.Group();
+    foot.position.set(side * .38, -1.43, .24);
+    foot.add(tiaMesh(geo.cylinder, mat.orange, [0, .1, 0], [.09, .24, .09]));
+    [-.15, 0, .15].forEach((x, i) => {
+      foot.add(tiaMesh(geo.sphereLow, mat.orange,
+        [x, -.05, i === 1 ? .2 : .13], [.115, .075, .23], [.12, x * 1.4, 0]));
+    });
+    body.add(foot);
+    return foot;
+  };
+  const footL = makeFoot(-1);
+  const footR = makeFoot(1);
+
+  // Head group: face patch, huge glossy eyes, brows, beak, cheeks, sprout.
+  const head = new THREE.Group();
+  head.position.set(0, .38, 0);
+  body.add(head);
+  head.add(tiaMesh(geo.sphere, mat.green, [0, .2, 0], [.99, .91, .88]));
+  head.add(tiaMesh(geo.sphere, mat.greenLight, [-.38, .72, .58], [.34, .17, .14], [0, 0, -.42]));
+  head.add(tiaMesh(geo.sphere, mat.cream, [0, .1, .66], [.79, .63, .35]));
+
+  const makeEye = (side) => {
+    const eye = new THREE.Group();
+    eye.position.set(side * .35, .24, .93);
+    eye.add(tiaMesh(geo.sphere, mat.white, [0, 0, 0], [.235, .285, .13]));
+    const pupil = new THREE.Group();
+    pupil.position.set(side * -.015, -.015, .095);
+    pupil.add(tiaMesh(geo.sphere, mat.black, [0, 0, 0], [.168, .215, .085]));
+    pupil.add(tiaMesh(geo.sphereLow, mat.white, [-.055, .075, .075], [.052, .052, .03]));
+    pupil.add(tiaMesh(geo.sphereLow, mat.white, [.065, -.065, .078], [.026, .026, .02]));
+    eye.add(pupil);
+    head.add(eye);
+    return { eye, pupil };
+  };
+  const eyeL = makeEye(-1);
+  const eyeR = makeEye(1);
+
+  const makeBrow = (side) => {
+    const brow = tiaMesh(geo.cylinder, mat.greenDark,
+      [side * .36, .58, .94], [.035, .36, .035], [0, 0, Math.PI / 2 + side * .1]);
+    head.add(brow);
+    return brow;
+  };
+  const browL = makeBrow(-1);
+  const browR = makeBrow(1);
+
+  const cheekL = tiaMesh(geo.sphereLow, mat.pink, [-.59, -.11, .88], [.19, .125, .055], [0, -.28, .08]);
+  const cheekR = tiaMesh(geo.sphereLow, mat.pink, [.59, -.11, .88], [.19, .125, .055], [0, .28, -.08]);
+  head.add(cheekL, cheekR);
+
+  // Beak: fixed upper cone + hinged lower cone/mouth/tongue.
+  head.add(tiaMesh(geo.sphereLow, mat.mouth, [0, -.08, .94], [.15, .13, .08]));
+  const beakUpper = tiaMesh(geo.cone, mat.orange, [0, -.015, 1.02], [.24, .42, .2], [1.28, 0, 0]);
+  head.add(beakUpper);
+  const beakLower = new THREE.Group();
+  beakLower.position.set(0, -.1, .94);
+  beakLower.add(tiaMesh(geo.cone, mat.orange, [0, -.08, .1], [.17, .3, .15], [1.72, 0, 0]));
+  beakLower.add(tiaMesh(geo.sphereLow, mat.tongue, [0, -.075, .13], [.085, .045, .11]));
+  head.add(beakLower);
+
+  // Leaf sprout + golden feather.
+  const crest = new THREE.Group();
+  crest.position.set(0, 1.02, .08);
+  crest.add(tiaMesh(geo.cylinder, mat.greenDark, [0, .08, 0], [.035, .24, .035], [0, 0, .18]));
+  crest.add(tiaMesh(geo.sphereLow, mat.greenLight, [-.3, .24, 0], [.36, .17, .065], [0, -.15, .52]));
+  crest.add(tiaMesh(geo.sphereLow, mat.gold, [.27, .3, 0], [.18, .44, .065], [0, .12, -.36]));
+  crest.add(tiaMesh(geo.cylinder, mat.orange, [.25, .3, .07], [.018, .62, .018], [0, 0, -.36]));
+  head.add(crest);
+
+  // Celebration sparkles beside the head.
+  const sparkles = new THREE.Group();
+  [[-1.18, .72], [-.98, 1.02], [1.18, .72], [.98, 1.02]].forEach(([x, y], i) => {
+    sparkles.add(tiaMesh(geo.octa, mat.gold, [x, y, .45], [.075, .24, .075], [0, 0, (i % 2 ? -.35 : .35)]));
+  });
+  sparkles.visible = false;
+  root.add(sparkles);
+
+  return { root, body, head, wingL, wingR, footL, footR, eyeL, eyeR,
+    browL, browR, cheekL, cheekR, beakLower, crest, sparkles };
+}
+
+function createTiaInstance(canvas) {
+  const stage = canvas.closest(".mascot-stage");
+  const mascot = canvas.closest(".mascot");
+  const mood = mascot?.dataset.mood || "idle";
+  const home = mascot?.dataset.home === "1";
+  const poseName = mood === "idle" && home ? "walk" : (TIA_POSES[mood] ? mood : "idle");
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  } catch (e) {
+    canvas.dataset.tiaFailed = "1";
+    return null;
+  }
+  renderer.setClearColor(0x000000, 0);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, .92, .1, 30);
+  camera.position.set(0, .08, 7.45);
+  camera.lookAt(0, -.04, 0);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x2f7a3d, 1.25));
+  const key = new THREE.DirectionalLight(0xffffff, 2.35);
+  key.position.set(-3.2, 5, 5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(512, 512);
+  key.shadow.camera.left = -3; key.shadow.camera.right = 3;
+  key.shadow.camera.top = 3; key.shadow.camera.bottom = -3;
+  key.shadow.radius = 5;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xbfffc8, 1.15);
+  rim.position.set(4, 2.2, -4);
+  scene.add(rim);
+
+  const ground = new THREE.Mesh(tiaResources.geo.plane,
+    new THREE.ShadowMaterial({ opacity: .18 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -1.64;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const parts = buildTiaModel();
+  scene.add(parts.root);
+  const instance = {
+    canvas, stage, renderer, scene, camera, parts, mood, poseName, home,
+    visible: true, phase: Math.random() * 10,
+    current: { ...TIA_POSES.idle }, target: { ...TIA_POSES[poseName] },
+    width: 0, height: 0, ready: false,
+  };
+  canvas.dataset.tiaInit = "1";
+  tiaInstances.add(instance);
+  if (tiaVisibilityObserver) tiaVisibilityObserver.observe(canvas);
+  return instance;
+}
+
+function disposeTiaInstance(instance) {
+  tiaInstances.delete(instance);
+  if (tiaVisibilityObserver) tiaVisibilityObserver.unobserve(instance.canvas);
+  instance.renderer.dispose();
+  if (instance.renderer.forceContextLoss) instance.renderer.forceContextLoss();
+}
+
+function scanTiaCanvases() {
+  if (!THREE) return;
+  document.querySelectorAll(".mascot-canvas:not([data-tia-init]):not([data-tia-failed])")
+    .forEach((canvas) => createTiaInstance(canvas));
+  if (tiaInstances.size) startTiaLoop();
+}
+
+function startTiaLoop() {
+  if (!tiaRaf) tiaRaf = requestAnimationFrame(tiaFrame);
+}
+
+function tiaFrame(now) {
+  tiaRaf = 0;
+  // ~30fps is plenty for a mascot and keeps mobile GPUs cool.
+  if (now - tiaLastFrame < 32) { startTiaLoop(); return; }
+  const dt = Math.min(.08, Math.max(.001, (now - tiaLastFrame) / 1000 || .033));
+  tiaLastFrame = now;
+  const t = now / 1000;
+
+  for (const inst of [...tiaInstances]) {
+    if (!inst.canvas.isConnected) { disposeTiaInstance(inst); continue; }
+    if (!inst.visible || document.hidden) continue;
+    const w = inst.canvas.clientWidth, h = inst.canvas.clientHeight;
+    if (!w || !h) continue;
+    if (w !== inst.width || h !== inst.height) {
+      inst.width = w; inst.height = h;
+      inst.renderer.setSize(w, h, false);
+      inst.camera.aspect = w / h;
+      inst.camera.updateProjectionMatrix();
+    }
+    animateTia(inst, t, dt);
+    inst.renderer.render(inst.scene, inst.camera);
+    if (!inst.ready) {
+      inst.ready = true;
+      inst.stage?.classList.add("tia-3d-ready");
+    }
+  }
+  if (tiaInstances.size) startTiaLoop();
+}
+
+function animateTia(inst, t, dt) {
+  const p = inst.parts;
+  const cur = inst.current, target = inst.target;
+  const blend = 1 - Math.exp(-dt * 7);
+  for (const k of Object.keys(target)) cur[k] += (target[k] - cur[k]) * blend;
+
+  const time = t + inst.phase;
+  let rootY = cur.bodyY, rootRotZ = cur.bodyRot, rootRotY = Math.sin(time * .8) * .06;
+  let wingL = cur.wingL, wingR = cur.wingR;
+  let footLRot = 0, footRRot = 0, footLY = -1.43, footRY = -1.43;
+
+  if (inst.poseName === "idle") {
+    rootY += Math.sin(time * 2.4) * .035;
+    rootRotZ += Math.sin(time * 1.7) * .025;
+    const wave = Math.pow(Math.max(0, Math.sin(time * .85)), 6);
+    wingL += wave * (.42 + Math.sin(time * 7) * .09);
+    footLRot = Math.max(0, Math.sin(time * 2.4)) * .12;
+  } else if (inst.poseName === "walk") {
+    const step = Math.sin(time * 7);
+    rootY += Math.abs(Math.cos(time * 7)) * .07;
+    rootRotZ += step * .075;
+    rootRotY += .14;
+    wingL += step * .22; wingR -= step * .22;
+    footLRot = step * .55; footRRot = -step * .55;
+    footLY += Math.max(0, step) * .09;
+    footRY += Math.max(0, -step) * .09;
+  } else if (inst.poseName === "happy") {
+    rootY += Math.abs(Math.sin(time * 5.2)) * .3;
+    rootRotZ += Math.sin(time * 5.2) * .045;
+    const flap = Math.sin(time * 10.4) * .16;
+    wingL += flap; wingR += flap;
+    footLRot = Math.sin(time * 5.2) * .3;
+    footRRot = -Math.sin(time * 5.2) * .3;
+  } else if (inst.poseName === "sad") {
+    rootY += Math.sin(time * 1.35) * .018;
+    rootRotZ += Math.sin(time * 1.1) * .028;
+    footLRot = Math.sin(time * 2.2) * .08;
+  } else if (inst.poseName === "curious") {
+    rootY += Math.sin(time * 2.2) * .025;
+    wingR += Math.sin(time * 3.1) * .09;
+  } else if (inst.poseName === "celebrate") {
+    rootY += Math.abs(Math.sin(time * 6)) * .27;
+    rootRotZ += Math.sin(time * 6) * .09;
+    const cycle = (time % 2.8) / 2.8;
+    rootRotY = cycle < .32
+      ? (cycle / .32) * Math.PI * 2
+      : Math.sin(time * 3) * .18;
+    const flap = Math.sin(time * 12) * .18;
+    wingL += flap; wingR -= flap;
+    footLRot = Math.sin(time * 6) * .35;
+    footRRot = -Math.sin(time * 6) * .35;
+  }
+
+  p.root.position.y = rootY;
+  p.root.rotation.z = rootRotZ;
+  p.root.rotation.y = rootRotY;
+  p.head.rotation.z = cur.headRot + (inst.poseName === "idle" ? Math.sin(time * .9) * .035 : 0);
+  p.head.position.y = .38 + cur.headY;
+  p.wingL.rotation.z = -wingL;
+  p.wingR.rotation.z = wingR;
+  p.footL.rotation.x = footLRot;
+  p.footR.rotation.x = footRRot;
+  p.footL.position.y = footLY;
+  p.footR.position.y = footRY;
+  p.crest.rotation.z = Math.sin(time * (inst.poseName === "celebrate" ? 9 : 2.4)) * .07;
+
+  const blinkCycle = time % 3.8;
+  const blink = blinkCycle > 3.62 ? Math.sin((blinkCycle - 3.62) / .18 * Math.PI) : 0;
+  const eyeScale = Math.max(.06, cur.eyeY * (1 - .92 * blink));
+  p.eyeL.eye.scale.y = eyeScale;
+  p.eyeR.eye.scale.y = eyeScale;
+  p.eyeL.pupil.position.y = -.015 + cur.pupilY;
+  p.eyeR.pupil.position.y = -.015 + cur.pupilY;
+  p.browL.rotation.z = Math.PI / 2 - .1 - cur.brow * .42;
+  p.browR.rotation.z = Math.PI / 2 + .1 + cur.brow * .42;
+  p.browL.position.y = .58 - cur.brow * .07;
+  p.browR.position.y = .58 - cur.brow * .07;
+  p.beakLower.rotation.x = cur.beak * .52;
+  p.cheekL.scale.set(.19 * cur.cheek, .125 * cur.cheek, .055);
+  p.cheekR.scale.set(.19 * cur.cheek, .125 * cur.cheek, .055);
+  p.sparkles.visible = cur.sparkle > .08;
+  const sparkleScale = Math.max(.001, cur.sparkle * (.88 + Math.sin(time * 7) * .14));
+  p.sparkles.scale.set(sparkleScale, sparkleScale, sparkleScale);
+  p.sparkles.rotation.z = Math.sin(time * 3.4) * .08;
+}
+
+async function initTia3D() {
+  if (reducedMotion()) return; // static pose image, no WebGL
+  try {
+    THREE = await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
+    tiaResources = createTiaResources();
+  } catch (e) {
+    console.warn("Tia 3D unavailable, using static pose fallback.", e);
+    return;
+  }
+  if ("IntersectionObserver" in window) {
+    tiaVisibilityObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        for (const inst of tiaInstances) {
+          if (inst.canvas === entry.target) inst.visible = entry.isIntersecting;
+        }
+      }
+      startTiaLoop();
+    }, { threshold: .04 });
+  }
+  scanTiaCanvases();
+  tiaObserver = new MutationObserver(() => scanTiaCanvases());
+  tiaObserver.observe(document.body, { childList: true, subtree: true });
+}
+initTia3D();
+
 
 // Brand logo, Ask-Tia avatar and favicon all use the embedded logo.
 document.querySelectorAll(".logo-img").forEach((img) => { img.src = TIA_ASSETS.logo; });
@@ -642,9 +955,15 @@ favicon.type = "image/webp";
 favicon.href = TIA_ASSETS.logo;
 document.head.appendChild(favicon);
 function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
-  return `<div class="mascot mood-${mood} ${sizeClass}" role="button" tabindex="0" title="Tia-কে জিজ্ঞেস করো (Ask me)" aria-label="Tia-কে জিজ্ঞেস করো">
+  const pose = mood === "idle" && sizeClass.includes("mascot-home")
+    ? "walk"
+    : (MASCOT_IMAGES[mood] ? mood : "idle");
+  return `<div class="mascot mood-${mood} ${sizeClass}" data-mood="${mood}" data-home="${sizeClass.includes("mascot-home") ? "1" : "0"}" role="button" tabindex="0" title="Tia-কে জিজ্ঞেস করো (Ask me)" aria-label="Tia-কে জিজ্ঞেস করো">
     ${bubble ? `<div class="mascot-bubble">${esc(bubble)}</div>` : ""}
-    <div class="mascot-stage">${mascotSvg()}</div>
+    <div class="mascot-stage">
+      <img class="mascot-img" src="${MASCOT_IMAGES[pose]}" alt="" draggable="false">
+      <canvas class="mascot-canvas" aria-hidden="true"></canvas>
+    </div>
   </div>`;
 }
 
@@ -807,7 +1126,7 @@ async function askAi(action, message, displayText) {
   const typing = askBubble("model", "Tia ভাবছে");
   typing.classList.add("ask-typing");
   $("ask-avatar").classList.add("thinking");
-  if ($("game-mascot")) setMascot("game-mascot", "curious", "ভাবছি… 🤔");
+  ["game-mascot", "path-mascot"].forEach((id) => { if ($(id)) setMascot(id, "curious", "ভাবছি… 🤔", "mascot-game"); });
   $("ask-send").disabled = true;
 
   try {
@@ -831,7 +1150,7 @@ async function askAi(action, message, displayText) {
         exampleCycle[w.id] = cachedExamples(w.id).length; // next click: fresh one
       }
       sfx.correct();
-      if ($("game-mascot")) setMascot("game-mascot", "happy", "এই নাও! 🦜");
+      ["game-mascot", "path-mascot"].forEach((id) => { if ($(id)) setMascot(id, "happy", "এই নাও! 🦜", "mascot-game"); });
     } else if (data.error === "ai_not_configured") {
       askBubble("model", "আমার AI এখনো চালু হয়নি 🦜 একটু পরেই আসছি — ততক্ষণ game খেলতে থাকো!");
     } else if (data.error === "quota" || data.error === "rate_limited") {
@@ -904,7 +1223,7 @@ function defaultProgress() {
   return {
     setupDone: false, level: "A1", dailyTarget: 10,
     learned: [], weak: {}, today: null,
-    streak: 0, lastActive: null, history: {}, chests: [],
+    streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
   };
 }
 
@@ -1052,7 +1371,10 @@ function typePill(w) {
   return t ? ` <span class="type-pill type-${t.replace(" ", "-")}">${t}</span>` : "";
 }
 function totalXp() {
-  return progress.learned.length * 10 + ((progress.chests || []).length * 50);
+  const pathDone = progress.path && progress.path.done
+    ? Object.keys(progress.path.done).length : 0;
+  return progress.learned.length * 10 + pathDone * 15 +
+    ((progress.chests || []).length * 50);
 }
 
 function renderHome() {
@@ -1100,14 +1422,15 @@ function renderHome() {
   if ($("stat-level")) $("stat-level").textContent = progress.level;
   if ($("stat-level-note")) $("stat-level-note").textContent =
     `${bn(levelPct)}% শেষ · ${bn(progress.learned.length)}/${bn(levelTotal)} শব্দ`;
-  const unit = currentUnit();
-  if ($("featured-title")) $("featured-title").textContent = unit
-    ? `${unit.topic}` : "সব unit শেষ! 🎉";
-  if ($("featured-note")) $("featured-note").textContent = unit
-    ? `Unit ${bn(unit.index + 1)} · ${bn(unit.learned)}/${bn(unit.words.length)} শব্দ শেখা · click করে game শুরু করো`
+  const step = nextPathStep();
+  const unit = step ? step.unit : currentPathUnit();
+  if ($("featured-title")) $("featured-title").textContent = step
+    ? `${step.unit.title}` : "সব unit শেষ! 🎉";
+  if ($("featured-note")) $("featured-note").textContent = step
+    ? `Unit ${bn(step.unit.index + 1)} · পরের step: ${pathNodeLabel(step.node)} · ${bn(step.unit.learned)}/${bn(step.unit.words.length)} শব্দ শেখা`
     : "সব শেখা শেষ — revision practice করো";
   if ($("featured-progress-fill")) $("featured-progress-fill").style.width =
-    `${unit && unit.words.length ? Math.round((unit.learned / unit.words.length) * 100) : 100}%`;
+    `${unit ? Math.round(unit.nodeRatio * 100) : 100}%`;
   if ($("goal-text")) $("goal-text").textContent =
     `আজ ${bn(progress.dailyTarget)}টা শব্দ শেখো · ${bn(doneCount)}/${bn(ids.length)} হয়ে গেছে`;
   if ($("goal-fill")) $("goal-fill").style.width =
@@ -1222,10 +1545,88 @@ function renderAll() {
 
 // ---------- Library ----------
 let libraryLevel = null; // null = level list, otherwise a level id like "A1"
+let libraryQuery = "";
+
+function normalizeSearch(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replaceAll("ß", "ss")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+function expandedSearch(value) {
+  return normalizeSearch(String(value || "")
+    .replaceAll("ä", "ae").replaceAll("ö", "oe")
+    .replaceAll("ü", "ue").replaceAll("Ä", "Ae")
+    .replaceAll("Ö", "Oe").replaceAll("Ü", "Ue"));
+}
+function searchWords(query) {
+  const q = normalizeSearch(query);
+  const qExpanded = expandedSearch(query);
+  if (!q) return [];
+  const scored = [];
+  for (const w of WORDS) {
+    const fields = [w.word, `${w.article || ""} ${w.word}`, w.meaning, w.example,
+      w.exampleBn, w.topic, w.level, w.plural || "", wordType(w)];
+    const hay = fields.map(normalizeSearch).join(" | ");
+    const hayExpanded = fields.map(expandedSearch).join(" | ");
+    if (!hay.includes(q) && !hayExpanded.includes(qExpanded)) continue;
+    const word = normalizeSearch(w.word);
+    const meaning = normalizeSearch(w.meaning);
+    let score = 0;
+    if (word === q || expandedSearch(w.word) === qExpanded) score += 100;
+    else if (word.startsWith(q)) score += 70;
+    else if (word.includes(q)) score += 50;
+    if (meaning === q) score += 80;
+    else if (meaning.startsWith(q)) score += 45;
+    else if (meaning.includes(q)) score += 35;
+    if (normalizeSearch(w.topic).includes(q)) score += 12;
+    scored.push({ w, score });
+  }
+  return scored.sort((a, b) => b.score - a.score || a.w.word.localeCompare(b.w.word, "de"))
+    .map((x) => x.w);
+}
+function libraryWordCard(w) {
+  return `
+    <article class="word-card">
+      <div class="word-main">
+        <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+        <div class="word-meta">${esc(w.level)} · ${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}${
+          progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}</div>
+        <div class="word-meaning">${esc(w.meaning)}</div>
+        <div class="word-example">
+          <span class="de">${esc(w.example)}</span><br>
+          <span class="bn">${esc(w.exampleBn)}</span>
+        </div>
+        <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="library" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
+      </div>
+    </article>`;
+}
 
 function renderLibrary() {
   const box = $("library-content");
   if (!box) return;
+  if (libraryQuery.trim()) {
+    const results = searchWords(libraryQuery);
+    const shown = results.slice(0, 80);
+    box.innerHTML = `
+      <div class="section-head search-head">
+        <h2>🔍 “${esc(libraryQuery.trim())}”</h2>
+        <p class="muted">${results.length
+          ? `${bn(results.length)}টা শব্দ পাওয়া গেছে${results.length > shown.length ? ` · প্রথম ${bn(shown.length)}টা দেখাচ্ছি, আরও নির্দিষ্ট করে লিখো` : ""}`
+          : "পাওয়া যায়নি"}</p>
+      </div>
+      ${results.length
+        ? `<div class="word-list">${shown.map(libraryWordCard).join("")}</div>`
+        : `<div class="search-empty">
+             <div class="search-empty-icon" aria-hidden="true">🦜</div>
+             <h3>পাওয়া যায়নি</h3>
+             <p class="muted">বানানটা একটু বদলে দেখো — umlaut ছাড়াও চলবে (universitat), অথবা বাংলা অর্থ লিখে খুঁজো।</p>
+           </div>`}`;
+    return;
+  }
   if (!libraryLevel) {
     box.innerHTML = `<div class="library-levels">${LEVELS.map((l) => {
       const count = WORDS.filter((w) => w.level === l.id).length;
@@ -1244,20 +1645,6 @@ function renderLibrary() {
 
   const words = WORDS.filter((w) => w.level === libraryLevel);
   const topics = [...new Set(words.map((w) => w.topic))];
-  const wordCard = (w) => `
-    <article class="word-card">
-      <div class="word-main">
-        <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
-        <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}${
-          progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}</div>
-        <div class="word-meaning">${esc(w.meaning)}</div>
-        <div class="word-example">
-          <span class="de">${esc(w.example)}</span><br>
-          <span class="bn">${esc(w.exampleBn)}</span>
-        </div>
-        <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="library" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
-      </div>
-    </article>`;
   box.innerHTML = `
     <button class="btn btn-ghost library-back" id="library-back">← সব level</button>
     <div class="section-head">
@@ -1268,7 +1655,7 @@ function renderLibrary() {
       : topics.map((t) => {
           const inTopic = words.filter((w) => w.topic === t);
           return `<h3 class="library-topic">${esc(t)} <span class="muted">(${bn(inTopic.length)}টা)</span></h3>
-                  <div class="word-list">${inTopic.map(wordCard).join("")}</div>`;
+                  <div class="word-list">${inTopic.map(libraryWordCard).join("")}</div>`;
         }).join("")}`;
   $("library-back").addEventListener("click", () => { libraryLevel = null; renderLibrary(); });
   animateIn(box, "content-swap");
@@ -1283,132 +1670,382 @@ function openLibrary() {
 }
 
 
-// ---------- Learning Path (gamified units, one after another) ----------
-// Units = A1 topics in a sensible learning order. Each unit splits into
-// lesson nodes (~12 words); a chest node rewards finishing a unit.
-// Unlock rule (encouraging, never hard-blocks Practice): a unit unlocks
-// when the previous unit is >=40% learned, or if any of its words are
-// already learned. Node completed at >=80% of its words learned.
-const UNIT_ORDER = ["Menschen", "Familie", "Mein Tag", "Zeit", "Essen und Trinken",
-  "Einkaufen", "Wohnen", "Stadt und Verkehr", "Studium und Beruf", "Kommunikation",
-  "Körper und Gesundheit", "Kleidung", "Wetter und Natur", "Freizeit", "Reisen",
-  "Verben", "Eigenschaften", "Wörter"];
-const UNIT_ICONS = { "Menschen": "🧑", "Familie": "👨‍👩‍👧", "Mein Tag": "🌅", "Zeit": "🕐",
-  "Essen und Trinken": "🍞", "Einkaufen": "🛒", "Wohnen": "🏠", "Stadt und Verkehr": "🚌",
-  "Studium und Beruf": "🎓", "Kommunikation": "💬", "Körper und Gesundheit": "💪",
-  "Kleidung": "👕", "Wetter und Natur": "🌦️", "Freizeit": "⚽", "Reisen": "✈️",
-  "Verben": "🏃", "Eigenschaften": "✨", "Wörter": "🔤" };
-const LESSON_SIZE = 12;
+// ---------- Learning Path: separate pedagogical A1 journey ----------
+// Path is its own learning game, completely separate from Practice:
+// its own screens (inside the Path tab), sequential unlocks and stored
+// node progress. Practice stays free/unlocked regardless of Path, and
+// Path never launches Practice games. Only the underlying learned-words
+// data is shared, so Library/progress stay truthful.
+//
+// Every unit teaches before it tests, in small chunks:
+//   📖 শেখো (learn) -> 👀 চেনো (recognize meaning)
+//   -> 🃏 Article (nouns only, after learning) -> ... -> ⭐ Checkpoint
+//   -> 🎁 chest reward. Nodes unlock strictly in sequence.
+const PATH_CHUNK_SIZE = 10;
+const PATH_BASICS = new Set((
+  "rot blau grün gelb schwarz weiß wer was wo wann warum wie " +
+  "eins zwei drei vier fünf sechs sieben acht neun zehn zwanzig hundert").split(" "));
+const CURRICULUM = [
+  { id: "hallo", icon: "👋", title: "Hallo! পরিচয় ও শুভেচ্ছা", topics: ["Menschen"] },
+  { id: "zahlen", icon: "🔢", title: "সংখ্যা, রং ও প্রশ্ন", topics: ["Wörter"], basicsOnly: true },
+  { id: "familie", icon: "👨‍👩‍👧", title: "পরিবার", topics: ["Familie"] },
+  { id: "mein-tag", icon: "🌅", title: "আমার দিন", topics: ["Mein Tag"] },
+  { id: "essen", icon: "🍞", title: "খাবার ও পানীয়", topics: ["Essen und Trinken"] },
+  { id: "wohnen", icon: "🏠", title: "বাসা", topics: ["Wohnen"] },
+  { id: "stadt", icon: "🚌", title: "শহর ও যাতায়াত", topics: ["Stadt und Verkehr", "Stadt"] },
+  { id: "einkaufen", icon: "🛒", title: "কেনাকাটা", topics: ["Einkaufen"] },
+  { id: "beruf", icon: "🎓", title: "কাজ ও পড়াশোনা", topics: ["Studium und Beruf"] },
+  { id: "zeit", icon: "🕐", title: "সময়", topics: ["Zeit"] },
+  { id: "wetter", icon: "🌦️", title: "আবহাওয়া ও প্রকৃতি", topics: ["Wetter und Natur"] },
+  { id: "koerper", icon: "💪", title: "শরীর ও স্বাস্থ্য", topics: ["Körper und Gesundheit"] },
+  { id: "kleidung", icon: "👕", title: "পোশাক", topics: ["Kleidung"] },
+  { id: "freizeit", icon: "⚽", title: "অবসর", topics: ["Freizeit"] },
+  { id: "reisen", icon: "✈️", title: "ভ্রমণ", topics: ["Reisen"] },
+  { id: "kommunikation", icon: "💬", title: "যোগাযোগ", topics: ["Kommunikation"] },
+  { id: "eigenschaften", icon: "✨", title: "গুণ ও বর্ণনা", topics: ["Eigenschaften"] },
+  { id: "verben", icon: "🏃", title: "গুরুত্বপূর্ণ verb", topics: ["Verben"] },
+  { id: "woerter", icon: "🔤", title: "ছোট কিন্তু জরুরি শব্দ", topics: ["Wörter"], restOnly: true },
+];
+const PATH_NODE_META = {
+  learn: { icon: "📖", label: "শেখো" },
+  recognize: { icon: "👀", label: "চেনো" },
+  article: { icon: "🃏", label: "Article" },
+  checkpoint: { icon: "⭐", label: "Checkpoint" },
+  chest: { icon: "🎁", label: "Reward" },
+};
+
+function ensurePathProgress() {
+  if (!progress.path || typeof progress.path !== "object") progress.path = {};
+  if (!progress.path.done || typeof progress.path.done !== "object") progress.path.done = {};
+  if (!progress.path.scores || typeof progress.path.scores !== "object") progress.path.scores = {};
+  if (!Array.isArray(progress.chests)) progress.chests = [];
+  return progress.path;
+}
 
 function pathUnits() {
+  ensurePathProgress();
   const levelWords = WORDS.filter((w) => w.level === progress.level);
-  const topics = [...new Set(levelWords.map((w) => w.topic))];
-  const ordered = [...UNIT_ORDER.filter((t) => topics.includes(t)),
-                   ...topics.filter((t) => !UNIT_ORDER.includes(t))];
-  let prevRatio = 1;
-  return ordered.map((topic, index) => {
-    const words = levelWords.filter((w) =>
-      w.topic === topic || (topic === "Stadt und Verkehr" && w.topic === "Stadt"));
-    const learned = words.filter((w) => progress.learned.includes(w.id)).length;
-    const ratio = words.length ? learned / words.length : 0;
-    const unlocked = index === 0 || prevRatio >= 0.4 || learned > 0;
-    const lessons = [];
-    for (let i = 0; i < words.length; i += LESSON_SIZE) {
-      const chunk = words.slice(i, i + LESSON_SIZE);
-      const done = chunk.filter((w) => progress.learned.includes(w.id)).length;
-      lessons.push({ words: chunk, learned: done,
-        complete: chunk.length > 0 && done / chunk.length >= 0.8 });
-    }
-    const unit = { topic, index, words, learned, ratio, unlocked, lessons,
-      complete: ratio >= 0.8, icon: UNIT_ICONS[topic] || "📖" };
-    prevRatio = ratio;
-    return unit;
+  const assigned = new Set();
+  const defs = CURRICULUM.map((def) => {
+    const words = levelWords.filter((w) => {
+      if (assigned.has(w.id) || !def.topics.includes(w.topic)) return false;
+      if (def.basicsOnly && !PATH_BASICS.has(w.word)) return false;
+      if (def.restOnly && PATH_BASICS.has(w.word)) return false;
+      return true;
+    });
+    words.forEach((w) => assigned.add(w.id));
+    return { ...def, words };
   }).filter((u) => u.words.length > 0);
+  const leftover = levelWords.filter((w) => !assigned.has(w.id));
+  if (leftover.length) {
+    defs.push({ id: "mehr", icon: "📚", title: "আরও শব্দ", topics: [], words: leftover });
+  }
+
+  const units = defs.map((def, index) => {
+    const learned = def.words.filter((w) => progress.learned.includes(w.id)).length;
+    const nodes = [];
+    for (let i = 0, chunkIndex = 0; i < def.words.length; i += PATH_CHUNK_SIZE, chunkIndex += 1) {
+      const chunk = def.words.slice(i, i + PATH_CHUNK_SIZE);
+      const nouns = chunk.filter((w) => w.type === "noun");
+      nodes.push({ id: `${def.id}:${chunkIndex}:learn`, type: "learn", chunkIndex, words: chunk });
+      nodes.push({ id: `${def.id}:${chunkIndex}:recognize`, type: "recognize", chunkIndex, words: chunk });
+      if (nouns.length >= 3) {
+        nodes.push({ id: `${def.id}:${chunkIndex}:article`, type: "article", chunkIndex, words: nouns });
+      }
+    }
+    nodes.push({ id: `${def.id}:checkpoint`, type: "checkpoint", chunkIndex: -1, words: def.words });
+    nodes.push({ id: `${def.id}:chest`, type: "chest", chunkIndex: -1, words: [] });
+    return { ...def, index, learned, ratio: def.words.length ? learned / def.words.length : 0,
+      nodes, unlocked: false, complete: false, nodeRatio: 0 };
+  });
+
+  let prev = null;
+  for (const unit of units) {
+    const storedInUnit = unit.nodes.some((n) => progress.path.done[n.id]);
+    unit.unlocked = unit.index === 0 || !prev || prev.complete ||
+      prev.nodeRatio >= .75 || unit.learned > 0 || storedInUnit;
+    let previousComplete = unit.unlocked;
+    for (const node of unit.nodes) {
+      const chunkLearned = node.words.length
+        ? node.words.filter((w) => progress.learned.includes(w.id)).length / node.words.length : 0;
+      node.complete = node.type === "chest"
+        ? progress.chests.includes(unit.id) || progress.chests.includes(unit.topics[0])
+        : Boolean(progress.path.done[node.id]) ||
+          (node.type === "learn" && chunkLearned >= .8);
+      node.unlocked = node.type === "chest"
+        ? unit.nodes.find((n) => n.type === "checkpoint")?.complete && !node.complete
+        : previousComplete;
+      node.best = progress.path.scores[node.id] || null;
+      if (node.type !== "chest") previousComplete = node.complete;
+    }
+    const scored = unit.nodes.filter((n) => n.type !== "chest");
+    unit.nodeRatio = scored.length
+      ? scored.filter((n) => n.complete).length / scored.length : 0;
+    unit.complete = Boolean(unit.nodes.find((n) => n.type === "checkpoint")?.complete);
+    prev = unit;
+  }
+  return units;
 }
 
-function currentUnit() {
+function nextPathStep() {
   if (!progress) return null;
   const units = pathUnits();
-  return units.find((u) => u.unlocked && !u.complete) || units[units.length - 1] || null;
+  for (const unit of units) {
+    const node = unit.nodes.find((n) => n.type !== "chest" && n.unlocked && !n.complete);
+    if (node) return { unit, node };
+  }
+  for (const unit of units) {
+    const chest = unit.nodes.find((n) => n.type === "chest" && n.unlocked && !n.complete);
+    if (chest) return { unit, node: chest };
+  }
+  return null;
 }
 
-function startUnitGame(unit, lessonIndex) {
-  const lesson = unit.lessons[lessonIndex] || unit.lessons[0];
-  const nouns = lesson.words.filter((w) => w.type === "noun");
-  const title = `Unit ${bn(unit.index + 1)} · ${unit.topic}`;
-  switchTab("practice");
-  if (nouns.length >= 4) {
-    setGameMode("article");
-    startQuiz("article", { pool: lesson.words, title });
-  } else {
-    setGameMode("meaning");
-    startQuiz("meaning", { pool: lesson.words, title });
+function currentPathUnit() {
+  const step = nextPathStep();
+  if (step) return step.unit;
+  const units = pathUnits();
+  return units[units.length - 1] || null;
+}
+
+async function markPathNode(unit, node, ratio) {
+  ensurePathProgress();
+  if (typeof ratio === "number") {
+    const best = progress.path.scores[node.id] || 0;
+    progress.path.scores[node.id] = Math.max(best, Math.round(ratio * 100));
   }
+  progress.path.done[node.id] = true;
+  touchStreak();
+  await persist();
+  renderHome();
+  renderProgress();
+}
+
+function pathNodeLabel(node) {
+  const meta = PATH_NODE_META[node.type];
+  return node.chunkIndex >= 0
+    ? `${meta.icon} ${meta.label} ${bn(node.chunkIndex + 1)}`
+    : `${meta.icon} ${meta.label}`;
 }
 
 function renderPath() {
   const box = $("path-content");
   if (!box || !progress) return;
-  if (!progress.chests) progress.chests = [];
+  ensurePathProgress();
   const units = pathUnits();
-  const cur = currentUnit();
+  const step = nextPathStep();
   let nodeNo = 0;
   box.innerHTML = units.map((u) => {
-    const firstOpen = u.lessons.findIndex((l) => !l.complete);
-    const nodes = u.lessons.map((l, li) => {
+    const nodes = u.nodes.map((node) => {
       nodeNo += 1;
-      const isCurrent = u.unlocked && cur && u.topic === cur.topic && li === firstOpen;
-      const state = !u.unlocked ? "locked" : l.complete ? "done" : isCurrent ? "current" : "open";
-      const icon = state === "done" ? "✓" : state === "locked" ? "🔒"
-        : li === 0 ? u.icon : ["📖", "🎧", "💪", "⭐"][li % 4];
+      const isCurrent = step && step.unit.id === u.id && step.node.id === node.id;
+      const state = node.complete ? "done" : isCurrent ? "current"
+        : node.unlocked ? "open" : "locked";
+      const meta = PATH_NODE_META[node.type];
+      const icon = node.complete ? "✓" : state === "locked" ? "🔒" : meta.icon;
       const offset = [0, -52, -78, -52, 0, 52, 78, 52][nodeNo % 8];
+      const sub = node.type === "chest"
+        ? (node.complete ? "নেওয়া হয়েছে" : node.unlocked ? "+৫০ XP নাও!" : "Checkpoint পাশ করো")
+        : node.best
+          ? `সেরা ${bn(node.best)}%`
+          : node.type === "checkpoint"
+            ? "মিশ্র test · ৭০% পেলে পাশ"
+            : `${bn(node.words.length)}টা শব্দ`;
       return `<div class="path-node-wrap" style="--off:${offset}px">
         ${isCurrent ? `<span class="path-start-bubble">Start ▶</span>
           <span class="path-tia">${mascotHtml("idle", "", "mascot-path")}</span>` : ""}
-        <button class="path-node ${state}" type="button" data-unit="${u.index}" data-lesson="${li}"
-          ${state === "locked" ? "disabled" : ""}
-          aria-label="Unit ${bn(u.index + 1)} ${esc(u.topic)} lesson ${bn(li + 1)}">
+        <button class="path-node node-${node.type} ${state}" type="button"
+          data-path-unit="${u.index}" data-path-node="${esc(node.id)}"
+          ${state === "locked" || (node.type === "chest" && node.complete) ? "disabled" : ""}
+          aria-label="Unit ${bn(u.index + 1)} ${esc(u.title)} ${esc(pathNodeLabel(node))}">
           <span class="path-node-icon">${icon}</span>
         </button>
-        <span class="path-node-label">${bn(l.learned)}/${bn(l.words.length)}</span>
+        <span class="path-node-label">${esc(pathNodeLabel(node))}<small>${esc(sub)}</small></span>
       </div>`;
     }).join("");
-    const chestClaimed = progress.chests.includes(u.topic);
-    const chestReady = u.complete && !chestClaimed;
-    const chest = `<div class="path-node-wrap" style="--off:0px">
-        <button class="path-node chest ${chestClaimed ? "done" : chestReady ? "current" : "locked"}"
-          type="button" data-chest="${esc(u.topic)}" ${chestReady ? "" : "disabled"}
-          aria-label="Unit ${bn(u.index + 1)} reward chest">
-          <span class="path-node-icon">${chestClaimed ? "✓" : "🎁"}</span>
-        </button>
-        <span class="path-node-label">${chestClaimed ? "নেওয়া হয়েছে" : chestReady ? "+৫০ XP নাও!" : "Unit শেষ করো"}</span>
-      </div>`;
     return `<section class="path-unit ${u.unlocked ? "" : "locked"}">
       <div class="unit-banner">
         <div>
-          <span class="unit-eyebrow">${esc(progress.level)} Beginner · Unit ${bn(u.index + 1)}</span>
-          <h3>${u.icon} ${esc(u.topic)}</h3>
-          <small>${bn(u.learned)}/${bn(u.words.length)} শব্দ শেখা${u.complete ? " · শেষ! 🎉" : u.unlocked ? "" : " · আগের unit ৪০% শেষ করলে খুলবে"}</small>
-          <div class="progress-track unit-track"><div class="progress-fill" style="width:${Math.round(u.ratio * 100)}%"></div></div>
+          <span class="unit-eyebrow">${esc(progress.level)} · Unit ${bn(u.index + 1)}</span>
+          <h3>${u.icon} ${esc(u.title)}</h3>
+          <small>${bn(u.learned)}/${bn(u.words.length)} শব্দ শেখা · ${bn(Math.round(u.nodeRatio * 100))}% step শেষ${u.complete ? " · Unit শেষ! 🎉" : u.unlocked ? "" : " · আগের unit শেষ করলে খুলবে"}</small>
+          <div class="progress-track unit-track"><div class="progress-fill" style="width:${Math.round(u.nodeRatio * 100)}%"></div></div>
         </div>
-        <span class="unit-banner-icon" aria-hidden="true">${u.unlocked ? "📖" : "🔒"}</span>
+        <span class="unit-banner-icon" aria-hidden="true">${u.unlocked ? u.icon : "🔒"}</span>
       </div>
-      <div class="path-track">${nodes}${chest}</div>
+      <div class="path-track">${nodes}</div>
     </section>`;
   }).join("");
-  box.querySelectorAll("[data-unit]").forEach((b) => b.addEventListener("click", () => {
-    const unit = units[Number(b.dataset.unit)];
-    if (unit) startUnitGame(unit, Number(b.dataset.lesson));
-  }));
-  box.querySelectorAll("[data-chest]").forEach((b) => b.addEventListener("click", async () => {
-    const topic = b.dataset.chest;
-    if (progress.chests.includes(topic)) return;
-    progress.chests.push(topic);
-    await persist();
-    sfx.fanfare(); setTimeout(() => sfx.hurray(), 650);
-    renderPath(); renderHome();
+  box.querySelectorAll("[data-path-node]").forEach((b) => b.addEventListener("click", () => {
+    const unit = units[Number(b.dataset.pathUnit)];
+    const node = unit?.nodes.find((n) => n.id === b.dataset.pathNode);
+    if (unit && node) startPathNode(unit, node);
   }));
 }
+
+function pathShell(title, bodyHtml) {
+  $("path-content").innerHTML = `
+    <button class="btn btn-ghost library-back" id="path-back" type="button">← Learning Path</button>
+    <div class="game-box${reducedMotion() ? "" : " game-enter"}">
+      <span class="game-label">${esc(title)}</span>${bodyHtml}
+    </div>`;
+  $("path-back").addEventListener("click", () => { renderPath(); window.scrollTo({ top: 0 }); });
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+}
+
+function pathStage(mood, bubble, mainHtml) {
+  return `<div class="game-stage">
+    <div class="game-main">${mainHtml}</div>
+    <aside class="game-side"><div class="mascot-row-wrap">
+      <div class="mascot-row" id="path-mascot">${mascotHtml(mood, bubble, "mascot-game")}</div>
+      <button class="ask-badge" type="button">Ask me 💬</button>
+    </div></aside>
+  </div>`;
+}
+
+function startPathStep() {
+  const step = nextPathStep();
+  switchTab("path");
+  if (!step) { renderPath(); return; }
+  startPathNode(step.unit, step.node);
+}
+
+async function claimPathChest(unit) {
+  ensurePathProgress();
+  if (progress.chests.includes(unit.id)) return;
+  progress.chests.push(unit.id);
+  await persist();
+  sfx.fanfare(); setTimeout(() => sfx.hurray(), 650);
+  renderPath(); renderHome();
+}
+
+function checkpointPool(unit) {
+  const nouns = shuffle(unit.words.filter((w) => w.type === "noun"));
+  const others = shuffle(unit.words.filter((w) => w.type !== "noun"));
+  const picked = [...nouns.slice(0, 7), ...others.slice(0, 5)];
+  if (picked.length < 12) {
+    picked.push(...shuffle(unit.words.filter((w) => !picked.includes(w)))
+      .slice(0, 12 - picked.length));
+  }
+  return shuffle(picked);
+}
+
+function startPathNode(unit, node) {
+  if (currentTab !== "path") switchTab("path");
+  if (node.type === "chest") { claimPathChest(unit); return; }
+  if (node.type === "learn") { startLearnNode(unit, node); return; }
+
+  const kind = node.type === "recognize" ? "meaning"
+    : node.type === "article" ? "article" : "checkpoint";
+  const passRatio = node.type === "checkpoint" ? .7 : .6;
+  startQuiz(kind, {
+    pool: node.type === "checkpoint" ? checkpointPool(unit) : node.words,
+    title: `Unit ${bn(unit.index + 1)} · ${unit.title} · ${pathNodeLabel(node)}`,
+    containerId: "path-content",
+    mascotId: "path-mascot",
+    stage: pathStage,
+    shell: pathShell,
+    limit: node.type === "checkpoint" ? 12 : node.words.length,
+    passRatio,
+    onReturn: () => { renderPath(); window.scrollTo({ top: 0 }); },
+    onComplete: async (score, total) => {
+      const ratio = total ? score / total : 0;
+      ensurePathProgress();
+      const best = progress.path.scores[node.id] || 0;
+      progress.path.scores[node.id] = Math.max(best, Math.round(ratio * 100));
+      if (ratio >= passRatio) {
+        progress.path.done[node.id] = true;
+        touchStreak();
+      }
+      await persist();
+      renderHome(); renderProgress();
+      if (ratio < passRatio) return null;
+      const next = nextPathStep();
+      return next ? {
+        label: `পরের step: ${pathNodeLabel(next.node)} →`,
+        action: () => startPathNode(next.unit, next.node),
+      } : { label: "Path-এ ফিরো →", action: () => renderPath() };
+    },
+  });
+}
+
+// Learn node: teaching, not testing. One word at a time, full details,
+// prev/next, জানি/শিখেছি marking, then an end summary.
+function startLearnNode(unit, node) {
+  const words = node.words;
+  let i = 0;
+  const title = `Unit ${bn(unit.index + 1)} · ${unit.title} · ${pathNodeLabel(node)}`;
+
+  function summary() {
+    setContext(null, "library", true);
+    const marked = words.filter((w) => progress.learned.includes(w.id)).length;
+    pathShell(title, pathStage("celebrate", "শেখা শেষ! 🎉", `
+      <div class="progress-track"><div class="progress-fill" style="width:100%"></div></div>
+      <p class="game-question">এই ধাপের ${bn(words.length)}টা শব্দ দেখা শেষ 📖</p>
+      <p class="muted">${bn(marked)}টা “শিখেছি” হিসাবে mark করা আছে। পরের ধাপে এবার চিনতে পারো কিনা দেখা যাক!</p>
+      <div class="learn-summary-chips">${words.map((w) =>
+        `<span class="chip">${articleChip(w)}${esc(w.word)}${typePill(w)}</span>`).join("")}</div>
+      <div class="combined-actions">
+        <button class="btn btn-ghost btn-large" id="learn-again" type="button">আবার দেখো</button>
+        <button class="btn btn-primary btn-large" id="learn-finish" type="button">শেষ করো ✓</button>
+      </div>`));
+    sfx.fanfare();
+    $("learn-again").addEventListener("click", () => { i = 0; showWord(); });
+    $("learn-finish").addEventListener("click", async () => {
+      await markPathNode(unit, node, 1);
+      const next = nextPathStep();
+      if (next) startPathNode(next.unit, next.node);
+      else renderPath();
+    });
+  }
+
+  function showWord(moodOverride = "", bubbleOverride = "") {
+    if (i >= words.length) { summary(); return; }
+    const w = words[i];
+    setContext(w, "library", true, "learn");
+    const marked = progress.learned.includes(w.id);
+    pathShell(title, pathStage(moodOverride || (i === 0 ? "curious" : "idle"),
+      bubbleOverride || (i === 0 ? "আগে শিখি, test পরে! 📖" : ""), `
+      <div class="game-progress">শব্দ ${bn(i + 1)}/${bn(words.length)}</div>
+      <div class="progress-track"><div class="progress-fill" style="width:${Math.round((i / words.length) * 100)}%"></div></div>
+      <article class="learn-card">
+        <span class="question-label">📖 শেখো · ${esc(unit.title)}</span>
+        <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+        <div class="learn-meaning">${esc(w.meaning)}</div>
+        ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
+        <div class="learn-example">
+          <span class="de">${esc(w.example)}</span><br>
+          <span class="bn">${esc(w.exampleBn)}</span>
+        </div>
+        <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="library" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
+      </article>
+      <div class="learn-actions">
+        <button class="btn btn-ghost" id="learn-prev" type="button" ${i === 0 ? "disabled" : ""}>← আগেরটা</button>
+        <button class="btn ${marked ? "btn-primary" : "btn-secondary"}" id="learn-mark" type="button">
+          ${marked ? "✓ শিখেছি" : "জানি / শিখেছি"}</button>
+        <button class="btn btn-primary" id="learn-next" type="button">
+          ${i === words.length - 1 ? "সারাংশ দেখো →" : "পরের শব্দ →"}</button>
+      </div>`));
+    $("learn-prev").addEventListener("click", () => { i = Math.max(0, i - 1); showWord(); });
+    $("learn-next").addEventListener("click", () => { i += 1; showWord(); });
+    $("learn-mark").addEventListener("click", async () => {
+      if (progress.learned.includes(w.id)) {
+        progress.learned = progress.learned.filter((x) => x !== w.id);
+      } else {
+        progress.learned.push(w.id);
+        touchStreak();
+        progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
+        sfx.correct();
+      }
+      await persist();
+      renderHome(); renderProgress();
+      showWord(progress.learned.includes(w.id) ? "happy" : "",
+        progress.learned.includes(w.id) ? pick(MASCOT_PRAISE) : "");
+    });
+  }
+  showWord();
+}
+
 
 // ---------- Practice games ----------
 function practicePool() {
@@ -1434,11 +2071,12 @@ async function recordAnswer(word, correct) {
 
 let lastGameProgress = 0;
 
-function gameShell(title, bodyHtml) {
-  $("game-area").innerHTML = `<div class="game-box${reducedMotion() ? "" : " game-enter"}"><span class="game-label">${title}</span>${bodyHtml}</div>`;
+function gameShell(title, bodyHtml, areaId = "game-area") {
+  const area = $(areaId);
+  area.innerHTML = `<div class="game-box${reducedMotion() ? "" : " game-enter"}"><span class="game-label">${title}</span>${bodyHtml}</div>`;
   // Animate the progress bar from where the last question left it,
   // instead of snapping (the element is re-created each question).
-  const fill = $("game-area").querySelector(".progress-fill[data-progress]");
+  const fill = area.querySelector(".progress-fill[data-progress]");
   if (fill) {
     const target = Number(fill.dataset.progress) || 0;
     fill.style.width = `${lastGameProgress}%`;
@@ -1449,19 +2087,19 @@ function gameShell(title, bodyHtml) {
   }
 }
 
-function gameMascotRow(mood = "idle", bubble = "") {
+function gameMascotRow(mood = "idle", bubble = "", mascotId = "game-mascot") {
   return `<div class="mascot-row-wrap">
-    <div class="mascot-row" id="game-mascot">${mascotHtml(mood, bubble, "mascot-game")}</div>
+    <div class="mascot-row" id="${mascotId}">${mascotHtml(mood, bubble, "mascot-game")}</div>
     <button class="ask-badge" type="button">Ask me 💬</button>
   </div>`;
 }
 
 // One-screen stage: main column (progress, card, options, actions) with
 // Tia in a side column beside the card (small corner column on mobile).
-function gameStage(mood, bubble, mainHtml) {
+function gameStage(mood, bubble, mainHtml, mascotId = "game-mascot") {
   return `<div class="game-stage">
     <div class="game-main">${mainHtml}</div>
-    <aside class="game-side">${gameMascotRow(mood, bubble)}</aside>
+    <aside class="game-side">${gameMascotRow(mood, bubble, mascotId)}</aside>
   </div>`;
 }
 
@@ -1500,6 +2138,12 @@ function exitGame() {
 }
 
 function startQuiz(kind, opts = {}) {
+  const containerId = opts.containerId || "game-area";
+  const container = $(containerId);
+  const mascotId = opts.mascotId || "game-mascot";
+  const shell = opts.shell || ((title, body) => gameShell(title, body, containerId));
+  const stage = opts.stage || ((mood, bubble, main) => gameStage(mood, bubble, main, mascotId));
+  const q = (id) => container.querySelector("#" + id);
   let pool;
   if (opts.pool) pool = opts.pool.filter((w) => kind !== "article" || w.type === "noun");
   else if (kind === "article") pool = practicePool().filter((w) => w.type === "noun");
@@ -1507,23 +2151,24 @@ function startQuiz(kind, opts = {}) {
   else pool = practicePool();
 
   if (pool.length === 0) {
-    gameShell("Practice", `<p class="muted">${kind === "weak"
+    shell(opts.title || "Practice", `<p class="muted">${kind === "weak"
       ? "কোনো weak শব্দ নেই। আগে অন্য game খেলো, ভুল হলে এখানে জমা হবে।"
       : "আগে আজকের শব্দগুলো পড়ো, তারপর practice করো।"}</p>`);
     return;
   }
 
   lastGameProgress = 0;
-  const questions = shuffle(pool).slice(0, 20);
+  const questions = shuffle(pool).slice(0, opts.limit || 20);
   let i = 0, score = 0;
   const results = [];
   const titles = {
     article: opts.title || "Article card — article আর অর্থ বেছে নাও",
     meaning: opts.title || "অর্থ game",
     weak: "Weak শব্দ revision",
+    checkpoint: opts.title || "Checkpoint",
   };
 
-  function resultScreen() {
+  async function resultScreen() {
     setContext(null, kind, true);
     const wrong = results.filter((r) => !r.correct);
     const right = results.filter((r) => r.correct);
@@ -1535,23 +2180,36 @@ function startQuiz(kind, opts = {}) {
           ? `ঠিক উত্তর: ${esc(r.rightAnswer)}`
           : `তুমি দিয়েছিলে: ${esc(r.given)} · ঠিক উত্তর: ${esc(r.rightAnswer)}`}</span>
       </li>`;
-    const goodScore = questions.length > 0 && score / questions.length >= 0.6;
-    gameShell(titles[kind], gameStage(goodScore ? "celebrate" : "sad",
+    const ratio = questions.length ? score / questions.length : 0;
+    const passRatio = opts.passRatio ?? .6;
+    const goodScore = ratio >= passRatio;
+    const completionAction = opts.onComplete
+      ? await opts.onComplete(score, questions.length) : null;
+    shell(titles[kind], stage(goodScore ? "celebrate" : "sad",
         goodScore ? "হুররে! 🎉" : "কোনো ব্যাপার না, আবার চেষ্টা করো!", `
       <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
-      <p class="game-question">Lesson complete! 🎉</p>
+      <p class="game-question">${goodScore ? "Lesson complete! 🎉" : "আরেকটু practice করলেই হবে! 💪"}</p>
       <div class="result-tiles">
         <div class="result-tile"><span class="tile-icon">⭐</span><strong>${bn(score * 10)} XP</strong><small>XP পেয়েছো</small></div>
         <div class="result-tile"><span class="tile-icon">🎯</span><strong>${bn(questions.length ? Math.round((score / questions.length) * 100) : 0)}%</strong><small>ঠিক উত্তর (${bn(score)}/${bn(questions.length)})</small></div>
         <div class="result-tile"><span class="tile-icon">🔥</span><strong>${bn(progress.streak)}</strong><small>দিনের streak</small></div>
       </div>
-      <p class="muted">${score === questions.length ? "সব ঠিক! অসাধারণ 🎉" : "ভুলগুলো weak list-এ গেছে, পরে আবার revision হবে।"}</p>
+      <p class="muted">${opts.passRatio
+        ? (goodScore ? `পাশ! কমপক্ষে ${bn(Math.round(passRatio * 100))}% লাগতো। পরের step খুলে গেছে 🎉`
+                     : `পাশ করতে কমপক্ষে ${bn(Math.round(passRatio * 100))}% লাগবে। আবার চেষ্টা করো, তুমি পারবে!`)
+        : score === questions.length ? "সব ঠিক! অসাধারণ 🎉" : "ভুলগুলো weak list-এ গেছে, পরে আবার revision হবে।"}</p>
       ${wrong.length ? `<h3 class="result-head bad">✗ যেগুলো ভুল হয়েছে (${bn(wrong.length)}টা)</h3><ul class="result-list">${wrong.map(row).join("")}</ul>` : ""}
       ${right.length ? `<h3 class="result-head ok">✓ যেগুলো ঠিক হয়েছে (${bn(right.length)}টা)</h3><ul class="result-list">${right.map(row).join("")}</ul>` : ""}
-      <button class="btn btn-primary" id="game-again">আবার খেলো</button>`));
+      <div class="combined-actions">
+        ${opts.onReturn ? `<button class="btn btn-ghost btn-large" id="game-return" type="button">← Path-এ ফিরো</button>` : ""}
+        <button class="btn ${completionAction ? "btn-secondary" : "btn-primary"} btn-large" id="game-again" type="button">${opts.onComplete ? "আবার চেষ্টা করো" : "আবার খেলো"}</button>
+        ${completionAction ? `<button class="btn btn-primary btn-large" id="game-next-step" type="button">${esc(completionAction.label)}</button>` : ""}
+      </div>`));
     if (goodScore) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
     else sfx.wrong();
-    $("game-again").addEventListener("click", () => startQuiz(kind, opts));
+    q("game-again").addEventListener("click", () => startQuiz(kind, opts));
+    if (opts.onReturn) q("game-return").addEventListener("click", opts.onReturn);
+    if (completionAction) q("game-next-step").addEventListener("click", completionAction.action);
   }
 
   // Combined card (article game + weak nouns): word only on the card,
@@ -1565,7 +2223,7 @@ function startQuiz(kind, opts = {}) {
     const meaningOptions = shuffle([w, ...wrongMeanings]);
     let selArticle = null, selMeaning = null, answered = false;
 
-    gameShell(titles[kind], gameStage("idle",
+    shell(titles[kind], stage("idle",
       i === 0 ? "article আর অর্থ — দুইটাই বেছে নাও!" : "", `
       <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
@@ -1606,39 +2264,39 @@ function startQuiz(kind, opts = {}) {
       </div>`));
 
     const syncCheck = () => {
-      $("combined-check").disabled = !(selArticle && selMeaning);
+      q("combined-check").disabled = !(selArticle && selMeaning);
     };
-    document.querySelectorAll("[data-article]").forEach((btn) =>
+    container.querySelectorAll("[data-article]").forEach((btn) =>
       btn.addEventListener("click", () => {
         if (answered) return;
         selArticle = btn.dataset.article;
-        document.querySelectorAll("[data-article]").forEach((b) =>
+        container.querySelectorAll("[data-article]").forEach((b) =>
           b.classList.toggle("selected", b === btn));
         sfx.select(); syncCheck();
       }));
-    document.querySelectorAll("[data-meaning]").forEach((btn) =>
+    container.querySelectorAll("[data-meaning]").forEach((btn) =>
       btn.addEventListener("click", () => {
         if (answered) return;
         selMeaning = btn.dataset.meaning;
-        document.querySelectorAll("[data-meaning]").forEach((b) =>
+        container.querySelectorAll("[data-meaning]").forEach((b) =>
           b.classList.toggle("selected", b === btn));
         sfx.select(); syncCheck();
       }));
 
     const flipCard = () => {
       if (!answered) {
-        setMascot("game-mascot", "curious", "আগে উত্তর দাও, তারপর কার্ড উল্টাবে! 🦜");
+        setMascot(mascotId, "curious", "আগে উত্তর দাও, তারপর কার্ড উল্টাবে! 🦜");
         return;
       }
       sfx.flip();
-      $("combined-card").classList.toggle("flipped");
+      q("combined-card").classList.toggle("flipped");
     };
-    $("combined-card").addEventListener("click", flipCard);
-    $("combined-card").addEventListener("keydown", (e) => {
+    q("combined-card").addEventListener("click", flipCard);
+    q("combined-card").addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flipCard(); }
     });
 
-    $("combined-check").addEventListener("click", async () => {
+    q("combined-check").addEventListener("click", async () => {
       if (answered || !selArticle || !selMeaning) return;
       answered = true;
       setContext(w, kind, true, "combined");
@@ -1651,34 +2309,34 @@ function startQuiz(kind, opts = {}) {
         given: `${selArticle} ${w.word} · ${selMeaning}`,
         rightAnswer: `${w.article} ${w.word} · ${w.meaning}`,
       });
-      document.querySelectorAll("[data-article]").forEach((b) => {
+      container.querySelectorAll("[data-article]").forEach((b) => {
         b.disabled = true;
         b.classList.remove("selected");
         if (b.dataset.article === w.article) b.classList.add("correct");
         else if (b.dataset.article === selArticle) b.classList.add("wrong");
       });
-      document.querySelectorAll("[data-meaning]").forEach((b) => {
+      container.querySelectorAll("[data-meaning]").forEach((b) => {
         b.disabled = true;
         b.classList.remove("selected");
         if (b.dataset.meaning === w.meaning) b.classList.add("correct");
         else if (b.dataset.meaning === selMeaning) b.classList.add("wrong");
       });
-      $("game-feedback").innerHTML = correct
+      q("game-feedback").innerHTML = correct
         ? "✓ Correct! +১০ XP — কার্ডে click করে details দেখো ↻"
         : `✗ ${!articleOk && !meaningOk ? "article আর অর্থ দুইটাই ভুল।"
             : !articleOk ? "article টা ভুল হয়েছে।" : "অর্থটা ভুল হয়েছে।"}
            ঠিক উত্তর: ${articleChip(w)}${esc(w.word)} — ${esc(w.meaning)}।
            কার্ডে click করে details দেখো ↻`;
-      $("combined-hint").textContent = "কার্ডে click করে details দেখো ↻";
-      if (correct) { sfx.correct(); setMascot("game-mascot", "happy", pick(MASCOT_PRAISE)); }
-      else { sfx.wrong(); setMascot("game-mascot", "sad", pick(MASCOT_COMFORT)); }
+      q("combined-hint").textContent = "কার্ডে click করে details দেখো ↻";
+      if (correct) { sfx.correct(); setMascot(mascotId, "happy", pick(MASCOT_PRAISE)); }
+      else { sfx.wrong(); setMascot(mascotId, "sad", pick(MASCOT_COMFORT)); }
       await recordAnswer(w, correct);
-      $("combined-check").classList.add("hidden");
-      $("combined-next").classList.remove("hidden");
-      $("combined-next").focus();
+      q("combined-check").classList.add("hidden");
+      q("combined-next").classList.remove("hidden");
+      q("combined-next").focus();
     });
 
-    $("combined-next").addEventListener("click", () => { i += 1; next(); });
+    q("combined-next").addEventListener("click", () => { i += 1; next(); });
   }
 
   // Single-question card (meaning game + weak non-nouns), as before.
@@ -1686,7 +2344,7 @@ function startQuiz(kind, opts = {}) {
     setContext(w, kind, false, "meaning");
     const wrong = shuffle(WORDS.filter((x) => x.id !== w.id && x.meaning !== w.meaning)).slice(0, 3);
     const options = shuffle([w, ...wrong]);
-    gameShell(titles[kind], gameStage("idle",
+    shell(titles[kind], stage("idle",
       i === 0 ? "শুরু করো, তুমি পারবে!" : "", `
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
@@ -1697,11 +2355,11 @@ function startQuiz(kind, opts = {}) {
         `<button class="answer-btn answer-option" data-answer="${esc(o.meaning)}"><span class="option-num">${bn(idx + 1)}</span><span>${esc(o.meaning)}</span></button>`).join("")}</div>
       <div class="game-feedback" id="game-feedback"></div>`));
 
-    document.querySelectorAll(".answer-btn").forEach((btn) => {
+    container.querySelectorAll(".answer-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const correct = btn.dataset.answer === w.meaning;
         setContext(w, kind, true, "meaning");
-        document.querySelectorAll(".answer-btn").forEach((b) => {
+        container.querySelectorAll(".answer-btn").forEach((b) => {
           b.disabled = true;
           if (b.dataset.answer === w.meaning) b.classList.add("correct");
         });
@@ -1712,11 +2370,11 @@ function startQuiz(kind, opts = {}) {
           given: btn.dataset.answer,
           rightAnswer: w.meaning,
         });
-        $("game-feedback").textContent = correct
+        q("game-feedback").textContent = correct
           ? "✓ Correct! +১০ XP"
           : `✗ ভুল। ঠিক উত্তর: ${w.meaning}`;
-        if (correct) { sfx.correct(); setMascot("game-mascot", "happy", pick(MASCOT_PRAISE)); }
-        else { sfx.wrong(); setMascot("game-mascot", "sad", pick(MASCOT_COMFORT)); }
+        if (correct) { sfx.correct(); setMascot(mascotId, "happy", pick(MASCOT_PRAISE)); }
+        else { sfx.wrong(); setMascot(mascotId, "sad", pick(MASCOT_COMFORT)); }
         await recordAnswer(w, correct);
         i += 1;
         setTimeout(next, correct ? 700 : 1600);
@@ -1727,7 +2385,7 @@ function startQuiz(kind, opts = {}) {
   function next() {
     if (i >= questions.length) { resultScreen(); return; }
     const w = questions[i];
-    if (kind === "article" || (kind === "weak" && w.type === "noun")) combinedCard(w);
+    if (kind === "article" || ((kind === "weak" || kind === "checkpoint") && w.type === "noun")) combinedCard(w);
     else meaningCard(w);
   }
   next();
@@ -1909,11 +2567,8 @@ function wireApp() {
   });
   const featured = $("featured-lesson");
   if (featured) featured.addEventListener("click", () => {
-    const unit = currentUnit();
-    if (unit) {
-      const li = Math.max(0, unit.lessons.findIndex((l) => !l.complete));
-      startUnitGame(unit, li);
-    } else {
+    if (nextPathStep()) startPathStep();
+    else {
       document.querySelector('[data-tab="practice"]').click();
       startGame("article");
     }
@@ -1955,6 +2610,29 @@ function wireApp() {
     renderProgress();
   });
   $("library-btn").addEventListener("click", openLibrary);
+  const searchInput = $("vocab-search-input");
+  const searchClear = $("vocab-search-clear");
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      libraryQuery = searchInput.value;
+      if (searchClear) searchClear.classList.toggle("hidden", !libraryQuery);
+      renderLibrary();
+    });
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && libraryQuery) {
+        searchInput.value = "";
+        libraryQuery = "";
+        if (searchClear) searchClear.classList.add("hidden");
+        renderLibrary();
+      }
+    });
+  }
+  if (searchClear) searchClear.addEventListener("click", () => {
+    if (searchInput) { searchInput.value = ""; searchInput.focus(); }
+    libraryQuery = "";
+    searchClear.classList.add("hidden");
+    renderLibrary();
+  });
 }
 
 // ---------- Theme (dark / light) ----------
