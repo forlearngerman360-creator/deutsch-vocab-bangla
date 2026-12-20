@@ -1706,3 +1706,118 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
 .lesson-option.wrong { background:rgba(239,68,68,.18); border-color:#ef4444; }
 .lesson-feedback { margin-top:12px; line-height:1.7; }
 .lesson-goal { opacity:.85; margin:4px 0 0; }
+
+/* ---------- Compact mobile lesson player (<=640px) ----------
+   Lesson only (.lesson-shell/.lesson-stage): Tia becomes a small top
+   row with her bubble beside her, text gets the full width, and the
+   Back/Next bar sticks above the bottom nav so Next is always on
+   screen. Desktop and quiz/practice layouts are untouched. */
+@media (max-width: 640px) {
+  .container:has(#tab-path.lesson-active) { padding: 10px 12px 104px; }
+  #tab-path.lesson-active .section-head { margin: 0 0 6px; }
+  #tab-path.lesson-active .section-head h2 { font-size: 1.22rem; margin: 0; }
+  #tab-path.lesson-active .section-head .muted { display: none; }
+  #tab-path.lesson-active .library-back {
+    margin: 0 0 6px; padding: 6px 12px; font-size: .85rem;
+  }
+  .game-box.lesson-shell {
+    margin-top: 0; padding: 10px 12px 12px; border-radius: 24px; text-align: left;
+  }
+  .lesson-shell .game-label { font-size: .66rem; padding: 4px 10px; letter-spacing: .09em; }
+
+  /* Mascot row on top (DOM order is main,aside -> column-reverse) */
+  .lesson-stage {
+    display: flex; flex-direction: column-reverse; gap: 4px; position: relative;
+  }
+  .lesson-stage .game-main { width: 100%; min-width: 0; }
+  .lesson-stage .game-side {
+    position: static; width: auto; padding-top: 2px; z-index: auto;
+  }
+  .lesson-stage .mascot-row-wrap {
+    flex-direction: row; align-items: center; gap: 8px;
+  }
+  .lesson-stage .game-side .mascot-row { margin-top: 0; flex: none; }
+  .lesson-stage .game-side .mascot-game { width: 60px; }
+  .lesson-stage .game-side .mascot-bubble {
+    left: calc(100% + 10px); right: auto; top: 50%; bottom: auto;
+    transform: translateY(-50%);
+    width: max-content; max-width: min(190px, calc(100vw - 205px));
+    font-size: .8rem; line-height: 1.3; padding: 7px 10px; text-align: left;
+    animation: bubble-pop-side .3s cubic-bezier(.2, .9, .3, 1.4);
+    transform-origin: 0 50%;
+  }
+  .lesson-stage .game-side .mascot-bubble::after {
+    left: auto; right: 100%; top: 50%;
+    transform: translateY(-50%);
+    border: 7px solid transparent; border-right-color: var(--surface);
+    border-left: 0; border-top-color: transparent;
+  }
+  @keyframes bubble-pop-side {
+    from { transform: translateY(-50%) scale(.6); opacity: 0; }
+    to { transform: translateY(-50%) scale(1); opacity: 1; }
+  }
+  .lesson-stage .game-side .ask-badge {
+    margin: 0 0 0 auto; width: auto; padding: 6px 10px;
+    font-size: .8rem; white-space: nowrap; flex: none;
+  }
+
+  /* Compact dots + full-width card/text */
+  .lesson-stage .lesson-dots { margin: 2px 0 6px; gap: 5px; }
+  .lesson-stage .lesson-dot { width: 7px; height: 7px; }
+  .lesson-stage .learn-card {
+    margin: 6px 0 0; max-width: none; padding: 14px 14px 12px; border-radius: 22px;
+  }
+  .lesson-stage .question-label { font-size: .68rem; padding: 4px 10px; margin-top: 0; }
+  .lesson-stage .lesson-card h3 {
+    font-size: 1.12rem; line-height: 1.3; margin: 5px 0 6px;
+  }
+  .lesson-stage .lesson-body { font-size: .95rem; line-height: 1.55; }
+  .lesson-stage .lesson-body p { margin: .35em 0; }
+  .lesson-stage .lesson-examples,
+  .lesson-stage .lesson-dialogue { gap: 7px; margin: 9px 0; }
+  .lesson-stage .lesson-example { padding: 9px 12px; border-radius: 14px; }
+  .lesson-stage .lesson-example .de { font-size: 1rem; }
+  .lesson-stage .lesson-line { max-width: 92%; padding: 8px 11px; border-radius: 15px; }
+  .lesson-stage .lesson-q {
+    font-size: 1.02rem; line-height: 1.45; margin: 6px 0 10px;
+  }
+  .lesson-stage .lesson-options { gap: 7px; }
+  .lesson-stage .lesson-option { padding: 11px 13px; border-radius: 14px; }
+  .lesson-stage .lesson-feedback { margin-top: 9px; line-height: 1.5; font-size: .94rem; }
+  .lesson-stage .learn-word { font-size: 1.8rem; margin-top: 8px; }
+  .lesson-stage .learn-meaning { font-size: 1.15rem; margin: 5px 0 2px; }
+  .lesson-stage .learn-example {
+    margin: 10px auto 2px; padding: 10px 12px; font-size: .95rem; line-height: 1.4;
+  }
+  .lesson-stage .game-main .game-progress {
+    text-align: left; padding-right: 0; margin-top: 2px; font-size: .85rem;
+  }
+  .lesson-stage .game-main .progress-track { margin: 4px 0 0; max-width: none; }
+  .lesson-stage .game-main > .game-question {
+    font-size: 1.35rem; margin: 8px 0 4px; padding-right: 0;
+  }
+  .lesson-stage .game-main > .muted,
+  .lesson-stage .game-main > .game-hint { padding-right: 0; }
+  .lesson-stage .learn-summary-chips { margin: 10px 0; gap: 6px; }
+
+  /* Sticky action bar: Back/Next always visible above bottom nav */
+  .lesson-stage .learn-actions,
+  .lesson-stage .combined-actions {
+    position: sticky; bottom: calc(86px + env(safe-area-inset-bottom));
+    z-index: 30; margin-top: 10px; padding: 8px; gap: 8px; flex-wrap: nowrap;
+    border: 1px solid var(--glass-border); border-radius: 20px;
+    background: var(--glass-strong);
+    backdrop-filter: blur(8px) saturate(1.7);
+    -webkit-backdrop-filter: blur(8px) saturate(1.7);
+    box-shadow: var(--glass-highlight), var(--shadow-sm);
+  }
+  .lesson-stage .learn-actions .btn,
+  .lesson-stage .combined-actions .btn {
+    flex: 1 1 0; min-width: 0; max-width: none; width: auto;
+    padding: 10px 8px; font-size: .92rem; white-space: nowrap;
+  }
+  .lesson-stage .btn-primary.btn-large { padding-right: 36px; }
+  .lesson-stage .btn-primary.btn-large::after {
+    right: 5px; width: 26px; height: 26px; font-size: 1.1rem;
+  }
+}

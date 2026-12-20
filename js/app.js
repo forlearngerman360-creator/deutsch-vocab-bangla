@@ -1698,6 +1698,7 @@ function pathNodeLabel(node) {
 }
 
 function renderPath() {
+  $("tab-path")?.classList.remove("lesson-active");
   const box = $("path-content");
   if (!box || !progress) return;
   ensurePathProgress();
@@ -1752,18 +1753,19 @@ function renderPath() {
   }));
 }
 
-function pathShell(title, bodyHtml) {
+function pathShell(title, bodyHtml, shellClass = "") {
+  $("tab-path")?.classList.toggle("lesson-active", shellClass.includes("lesson-shell"));
   $("path-content").innerHTML = `
     <button class="btn btn-ghost library-back" id="path-back" type="button">← Learning Path</button>
-    <div class="game-box${reducedMotion() ? "" : " game-enter"}">
+    <div class="game-box ${shellClass}${reducedMotion() ? "" : " game-enter"}">
       <span class="game-label">${esc(title)}</span>${bodyHtml}
     </div>`;
   $("path-back").addEventListener("click", () => { renderPath(); window.scrollTo({ top: 0 }); });
   window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
 }
 
-function pathStage(mood, bubble, mainHtml) {
-  return `<div class="game-stage">
+function pathStage(mood, bubble, mainHtml, stageClass = "") {
+  return `<div class="game-stage ${stageClass}">
     <div class="game-main">${mainHtml}</div>
     <aside class="game-side"><div class="mascot-row-wrap">
       <div class="mascot-row" id="path-mascot">${mascotHtml(mood, bubble, "mascot-game")}</div>
@@ -1879,7 +1881,7 @@ function startLesson(unit, node) {
       <p class="muted">${esc(lesson.goal || "")}</p>
       <div class="combined-actions">
         <button class="btn btn-primary btn-large" id="lesson-continue" type="button">পরের ধাপে যাই →</button>
-      </div>`));
+      </div>`, "lesson-stage"), "lesson-shell");
     $("lesson-continue").addEventListener("click", () => {
       const next = nextPathStep();
       if (next) startPathNode(next.unit, next.node);
@@ -1902,7 +1904,7 @@ function startLesson(unit, node) {
           ${(step.examples || []).length ? `<div class="lesson-examples">${step.examples.map(([de, bnText]) =>
             `<div class="lesson-example"><span class="de">${esc(de)}</span><br><span class="bn">${esc(bnText)}</span></div>`).join("")}</div>` : ""}
         </article>
-        ${nav()}`));
+        ${nav()}`, "lesson-stage"), "lesson-shell");
       wireNav();
     } else if (step.type === "dialogue") {
       pathShell(title, pathStage("happy", "শুনে শুনে বলো! 💬", `
@@ -1918,7 +1920,7 @@ function startLesson(unit, node) {
             </div>`).join("")}</div>
           ${step.note ? `<p class="lesson-body">${step.note}</p>` : ""}
         </article>
-        ${nav()}`));
+        ${nav()}`, "lesson-stage"), "lesson-shell");
       wireNav();
     } else if (step.type === "words") {
       const words = node.words;
@@ -1945,7 +1947,7 @@ function startLesson(unit, node) {
             ${marked ? "✓ শিখেছি" : "জানি / শিখেছি"}</button>
           <button class="btn btn-primary" id="lesson-next" type="button">
             ${wordIndex >= words.length - 1 ? "বুঝেছি, পরেরটা →" : "পরের শব্দ →"}</button>
-        </div>`));
+        </div>`, "lesson-stage"), "lesson-shell");
       $("lesson-prev").addEventListener("click", () => {
         if (wordIndex > 0) { wordIndex -= 1; show(); }
         else { i = Math.max(0, i - 1); show(); }
@@ -1974,7 +1976,7 @@ function startLesson(unit, node) {
             ${dots()}
             <p class="game-question">Practice শেষ: ${bn(score)}/${bn(qs.length)} ঠিক ✅</p>
             <p class="muted">ভুল হলেও সমস্যা নেই — শেখার জন্যই practice।</p>
-            ${nav("বুঝেছি, পরেরটা →", false)}`));
+            ${nav("বুঝেছি, পরেরটা →", false)}`, "lesson-stage"), "lesson-shell");
           wireNav();
           return;
         }
@@ -1987,7 +1989,7 @@ function startLesson(unit, node) {
             <div class="lesson-options">${q.options.map((opt, oi) =>
               `<button class="lesson-option" type="button" data-opt="${oi}">${esc(opt)}</button>`).join("")}</div>
             <div class="lesson-feedback" id="lesson-feedback"></div>
-          </article>`));
+          </article>`, "lesson-stage"), "lesson-shell");
         document.querySelectorAll(".lesson-option").forEach((btn) => {
           btn.addEventListener("click", () => {
             const chosen = Number(btn.dataset.opt);
@@ -2024,7 +2026,7 @@ function startLesson(unit, node) {
           <button class="btn btn-ghost" id="lesson-prev" type="button">← আগেরটা</button>
           <button class="btn btn-secondary" id="lesson-reveal" type="button">উত্তর দেখো 👀</button>
           <button class="btn btn-primary btn-large" id="lesson-next" type="button">বলেছি, পরেরটা →</button>
-        </div>`));
+        </div>`, "lesson-stage"), "lesson-shell");
       $("lesson-reveal").addEventListener("click", () => { $("lesson-answer").hidden = false; });
       wireNav();
     } else {
@@ -2053,7 +2055,7 @@ function startLearnNode(unit, node) {
       <div class="combined-actions">
         <button class="btn btn-ghost btn-large" id="learn-again" type="button">আবার দেখো</button>
         <button class="btn btn-primary btn-large" id="learn-finish" type="button">শেষ করো ✓</button>
-      </div>`));
+      </div>`, "lesson-stage"), "lesson-shell");
     sfx.fanfare();
     $("learn-again").addEventListener("click", () => { i = 0; showWord(); });
     $("learn-finish").addEventListener("click", async () => {
@@ -2090,7 +2092,7 @@ function startLearnNode(unit, node) {
           ${marked ? "✓ শিখেছি" : "জানি / শিখেছি"}</button>
         <button class="btn btn-primary" id="learn-next" type="button">
           ${i === words.length - 1 ? "সারাংশ দেখো →" : "পরের শব্দ →"}</button>
-      </div>`));
+      </div>`, "lesson-stage"), "lesson-shell");
     $("learn-prev").addEventListener("click", () => { i = Math.max(0, i - 1); showWord(); });
     $("learn-next").addEventListener("click", () => { i += 1; showWord(); });
     $("learn-mark").addEventListener("click", async () => {
