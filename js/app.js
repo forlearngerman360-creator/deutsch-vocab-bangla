@@ -1,5 +1,6 @@
 import { WORDS, LEVELS } from "./data.js";
 import { COURSE } from "./course.js";
+import { GRAMMAR } from "./grammar.js";
 import {
   FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle, linkPassword,
   resetPassword, signOutUser, loadProgress, saveProgress,
@@ -1039,6 +1040,7 @@ function defaultProgress() {
     setupDone: false, level: "A1", dailyTarget: 10, name: "",
     learned: [], weak: {}, today: null,
     streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
+    grammar: { done: [] },
   };
 }
 
@@ -1065,6 +1067,11 @@ function sanitizeProgress(raw) {
   if (!p.path || typeof p.path !== "object") p.path = { done: {}, scores: {} };
   if (!p.path.done || typeof p.path.done !== "object") p.path.done = {};
   if (!p.path.scores || typeof p.path.scores !== "object") p.path.scores = {};
+  const grammarIds = new Set(GRAMMAR.map((t) => t.id));
+  p.grammar = {
+    done: p.grammar && Array.isArray(p.grammar.done)
+      ? [...new Set(p.grammar.done.filter((id) => grammarIds.has(id)))] : [],
+  };
   p.streak = Number.isFinite(p.streak) ? p.streak : 0;
   p.name = typeof p.name === "string" ? p.name.trim().slice(0, 40) : "";
   return p;
@@ -1134,7 +1141,7 @@ function ensureTodaySet() {
 // (AL request): on every tab change each card/object gently fades in
 // while rising up, staggered one after another. Header/bottom nav are
 // outside the tab pages and never move. Reduced-motion: instant.
-const TAB_ORDER = ["home", "path", "practice", "library", "progress", "settings"];
+const TAB_ORDER = ["home", "path", "practice", "library", "grammar", "progress", "settings"];
 let currentTab = "home";
 
 function navBars() {
@@ -1214,6 +1221,7 @@ function switchTab(name) {
   // Compact game chrome (hidden demo banner) only on the Practice tab.
   document.body.classList.toggle("game-active", name === "practice" && Boolean(activeGame));
   if (name === "path") renderPath();
+  if (name === "grammar") renderGrammar();
   // Instant scroll reset on tab change: without it, switching to a
   // shorter page clamps the scroll position, mobile browser chrome
   // resizes the visual viewport, and the fixed bottom nav visibly
@@ -1425,6 +1433,7 @@ function renderProgress() {
   $("progress-summary").innerHTML = `
     <p class="progress-summary-line">Level <strong>${progress.level}</strong> · প্রতিদিন <strong>${bn(progress.dailyTarget)}টা</strong> শব্দ ·
     মোট শেখা <strong>${bn(progress.learned.length)}/${bn(total)}</strong> (${bn(pct)}%) ·
+    Grammar <strong>${bn((progress.grammar && progress.grammar.done.length) || 0)}/${bn(GRAMMAR.length)}</strong> ·
     Streak <strong>${bn(progress.streak)} দিন</strong> 🔥</p>
     <div class="progress-track progress-track-wide"><div class="progress-fill" style="width:${pct}%"></div></div>`;
   $("learned-list").innerHTML = progress.learned.length
@@ -1473,6 +1482,171 @@ function renderAll() {
   renderProgress();
   renderSettings();
   renderLibrary();
+  renderGrammar();
+}
+
+// ---------- Grammar (20 topics, Netzwerk neu A1 serial) ----------
+// List view: numbered cards, all open, done ✓ from progress.grammar.done.
+// Detail view: Bengali explanation, scrollable tables, examples, 4-question
+// practice with instant feedback, sticky action bar (list / mark done /
+// next topic). Practice answers live in memory per topic for the session.
+let grammarTopicId = null; // null = topic list, otherwise a GRAMMAR id
+const grammarAnswers = {}; // topicId -> { questionIndex: chosenOptionIndex }
+
+// **bold** markers in grammar.js text -> <strong>, everything else escaped.
+const gRich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+
+function grammarDoneSet() {
+  return new Set(progress && progress.grammar ? progress.grammar.done : []);
+}
+
+function renderGrammar() {
+  const box = $("grammar-content");
+  if (!box || !progress) return;
+  const topic = GRAMMAR.find((t) => t.id === grammarTopicId);
+  if (topic) renderGrammarDetail(box, topic);
+  else renderGrammarList(box);
+}
+
+function renderGrammarList(box) {
+  const done = grammarDoneSet();
+  const pct = Math.round((done.size / GRAMMAR.length) * 100);
+  box.innerHTML = `
+    <div class="card grammar-progress-card">
+      <div class="grammar-progress-head">
+        <strong>✎ Grammar progress</strong>
+        <span class="grammar-progress-count">${bn(done.size)}/${bn(GRAMMAR.length)}টা topic শেষ (${bn(pct)}%)</span>
+      </div>
+      <div class="progress-track progress-track-wide"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <p class="muted grammar-progress-note">${done.size === GRAMMAR.length
+        ? "সবগুলো topic শেষ! 🎉 মাঝে মাঝে আবার পড়ে revision দাও।"
+        : "সিরিয়াল ধরে একটা একটা করে শেষ করো — সব topic খোলা আছে, যেকোনোটা থেকে শুরু করা যায়।"}</p>
+    </div>
+    <div class="grammar-list">
+      ${GRAMMAR.map((t, i) => `
+        <button class="grammar-card ${done.has(t.id) ? "done" : ""}" data-grammar-topic="${t.id}" type="button">
+          <span class="grammar-num">${done.has(t.id) ? "✓" : bn(i + 1)}</span>
+          <span class="grammar-card-text">
+            <strong>${esc(t.title)}</strong>
+            <small>${esc(t.chapter)}${done.has(t.id) ? " · শেষ ✓" : ""}</small>
+          </span>
+          <span class="grammar-card-arrow" aria-hidden="true">›</span>
+        </button>`).join("")}
+    </div>`;
+  box.querySelectorAll("[data-grammar-topic]").forEach((b) =>
+    b.addEventListener("click", () => openGrammarTopic(b.dataset.grammarTopic)));
+}
+
+function openGrammarTopic(id) {
+  grammarTopicId = id;
+  renderGrammar();
+  window.scrollTo(0, 0);
+}
+
+function grammarTableHtml(table) {
+  return `
+    <div class="grammar-table-block">
+      ${table.title ? `<h4>${esc(table.title)}</h4>` : ""}
+      <div class="grammar-table-wrap">
+        <table class="grammar-table">
+          <thead><tr>${table.head.map((h) => `<th>${gRich(h)}</th>`).join("")}</tr></thead>
+          <tbody>${table.rows.map((r) =>
+            `<tr>${r.map((c) => `<td>${gRich(c)}</td>`).join("")}</tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderGrammarDetail(box, topic) {
+  const idx = GRAMMAR.indexOf(topic);
+  const done = grammarDoneSet().has(topic.id);
+  const next = GRAMMAR[idx + 1] || null;
+  const answers = grammarAnswers[topic.id] || {};
+  const answered = topic.practice.filter((_, qi) => answers[qi] !== undefined).length;
+  const score = topic.practice.filter((p, qi) => answers[qi] === p.answer).length;
+  const practiceDone = answered === topic.practice.length;
+
+  box.innerHTML = `
+    <button class="btn btn-ghost btn-small grammar-back" id="grammar-back" type="button">← সব topic</button>
+    <article class="card grammar-detail">
+      <p class="eyebrow">Grammar ${bn(idx + 1)}/${bn(GRAMMAR.length)} · ${esc(topic.chapter)}${done ? " · শেষ ✓" : ""}</p>
+      <h3 class="grammar-title">${esc(topic.title)}</h3>
+      <div class="grammar-intro">${topic.intro.map((p) => `<p>${gRich(p)}</p>`).join("")}</div>
+      ${(topic.tables || []).map(grammarTableHtml).join("")}
+      <h4 class="grammar-subhead">উদাহরণ</h4>
+      <div class="grammar-examples">
+        ${topic.examples.map((e) => `
+          <div class="grammar-example">
+            <span class="de">${esc(e.de)}</span>
+            <span class="bn">${esc(e.bn)}</span>
+          </div>`).join("")}
+      </div>
+      <h4 class="grammar-subhead">ছোট্ট practice <span class="muted">(${bn(topic.practice.length)}টা প্রশ্ন)</span></h4>
+      <div class="grammar-practice">
+        ${topic.practice.map((p, qi) => {
+          const chosen = answers[qi];
+          return `
+          <div class="grammar-q" data-grammar-q="${qi}">
+            <p class="grammar-q-text"><span class="grammar-q-num">${bn(qi + 1)}</span> ${esc(p.q)}</p>
+            <div class="grammar-options">
+              ${p.options.map((opt, oi) => {
+                let cls = "";
+                if (chosen !== undefined) {
+                  if (oi === p.answer) cls = " correct";
+                  else if (oi === chosen) cls = " wrong";
+                }
+                return `<button class="grammar-option${cls}" data-grammar-opt="${oi}" type="button" ${chosen !== undefined ? "disabled" : ""}>${esc(opt)}</button>`;
+              }).join("")}
+            </div>
+            ${chosen !== undefined ? `
+              <p class="grammar-feedback ${chosen === p.answer ? "ok" : "bad"}">
+                ${chosen === p.answer ? "ঠিক! ✓" : "ভুল হয়েছে।"} ${esc(p.explain)}
+              </p>` : ""}
+          </div>`;
+        }).join("")}
+      </div>
+      <p class="grammar-score" id="grammar-score">${practiceDone
+        ? `Practice শেষ! Score: <strong>${bn(score)}/${bn(topic.practice.length)}</strong>${done ? "" : " — এবার নিচে “শেষ করেছি ✓” চাপ দাও।"}`
+        : `উত্তর দিয়েছো ${bn(answered)}/${bn(topic.practice.length)}টা${answered ? ` · ঠিক ${bn(score)}টা` : ""}`}</p>
+    </article>
+    <div class="grammar-action-bar">
+      <button class="btn btn-ghost" id="grammar-list-btn" type="button">← তালিকা</button>
+      <button class="btn ${done ? "btn-secondary" : "btn-primary"} ${practiceDone && !done ? "grammar-suggest" : ""}" id="grammar-done-btn" type="button">
+        ${done ? "শেষ ✓ (আবার খুলতে চাপ দাও)" : "শেষ করেছি ✓"}
+      </button>
+      ${next
+        ? `<button class="btn btn-ghost" id="grammar-next-btn" type="button">পরের topic →</button>`
+        : `<button class="btn btn-ghost" id="grammar-next-btn" type="button">তালিকায় ফিরে যাও</button>`}
+    </div>`;
+
+  $("grammar-back").addEventListener("click", () => { grammarTopicId = null; renderGrammar(); window.scrollTo(0, 0); });
+  $("grammar-list-btn").addEventListener("click", () => { grammarTopicId = null; renderGrammar(); window.scrollTo(0, 0); });
+  $("grammar-next-btn").addEventListener("click", () => {
+    if (next) openGrammarTopic(next.id);
+    else { grammarTopicId = null; renderGrammar(); window.scrollTo(0, 0); }
+  });
+  $("grammar-done-btn").addEventListener("click", async () => {
+    const set = grammarDoneSet();
+    if (set.has(topic.id)) set.delete(topic.id);
+    else { set.add(topic.id); sfx.correct(); }
+    progress.grammar.done = GRAMMAR.filter((t) => set.has(t.id)).map((t) => t.id);
+    await persist();
+    renderGrammar();
+    renderProgress();
+  });
+  box.querySelectorAll(".grammar-q").forEach((qEl) => {
+    const qi = Number(qEl.dataset.grammarQ);
+    qEl.querySelectorAll("[data-grammar-opt]").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (!grammarAnswers[topic.id]) grammarAnswers[topic.id] = {};
+        if (grammarAnswers[topic.id][qi] !== undefined) return;
+        const oi = Number(b.dataset.grammarOpt);
+        grammarAnswers[topic.id][qi] = oi;
+        if (oi === topic.practice[qi].answer) sfx.correct(); else sfx.wrong();
+        renderGrammar();
+      }));
+  });
 }
 
 // ---------- Library ----------

@@ -13,12 +13,14 @@ A1 শব্দভাণ্ডার এসেছে **Goethe-Institut-এর �
 A2 শব্দ এসেছে Goethe-Zertifikat A2 Wortliste থেকে
 (https://www.goethe.de/pro/relaunch/prf/de/Goethe-Zertifikat_A2_Wortliste.pdf) —
 শুধু A1-এ নেই এমন নতুন শব্দ, যাতে level গুলোর মধ্যে double না হয়।
-B1-এর শব্দও পরে Goethe Wortliste থেকেই আসবে।
+B1 শব্দ এসেছে Goethe-Zertifikat B1 Wortliste থেকে
+(https://www.goethe.de/pro/relaunch/prf/de/Goethe-Zertifikat_B1_Wortliste.pdf) —
+শুধু A1/A2-তে নেই এমন নতুন শব্দ। মোট শব্দ: A1 ৮৩৭ + A2 ৭২৪ + B1 ১৯২৬ = ৩৪৮৭।
 
 ## Features
 
 - Email + password account, Google login, password reset email (phone/SMS নেই)
-- Level select (A1 + A2 এখন, B1 পরে) আর daily target (৫/১০/২০)
+- Level select (A1 + A2 + B1) আর daily target (৫/১০/২০)
 - আজকের শব্দ: article color (der = নীল, die = লাল, das = সবুজ), plural,
   বাংলা অর্থ, German উদাহরণ + বাংলা অনুবাদ
 - Practice: combined article card (article + অর্থ দুইটাই বেছে check, তারপর
