@@ -1,518 +1,570 @@
-// Tia 3D model — GPT version supplied by AL (2026-12-20), replacing the
-// Gemini version (kept locally as tia-model-gemini.js.bak, not pushed).
-// Design unchanged; small bug fixes marked "FIX:" below.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+// tia-model.js — Tia the mascot, built from Three.js primitives only (r160)
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
+const TAU = Math.PI * 2;
+const H = 1.05;   // body half-height
+const DZ = 0.95;  // body depth squash
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+
+const C = {
+  cream: 0xfff1c1, orange: 0xffa31f, orangeDark: 0xee8a14, blush: 0xff9fb0,
+  wing: 0x5cc230, wingLayer: 0x4aae2b, wingTip: 0x72d243,
+  leaf: 0x4fbf2a, feather: 0xffc21a, dark: 0x1c110d,
+};
+
+const MOODS = ["idle", "walk", "happy", "sad", "curious", "celebrate", "talk"];
+
+const BASE = {
+  x: 0, by: 0, rx: 0, ry: 0, rz: 0, sq: 0, jump: 0,
+  wL: 0.45, wR: 0.45, sL: 0, sR: 0,
+  fLy: 0, fRy: 0, fLz: 0, fRz: 0,
+  eye: 1, arc: 0, lid: 0, brow: 0, px: 0, py: 0,
+  beak: 0, spark: 0, dash: 0, sprout: 0,
+};
+
+/* ---------- egg-body surface helpers (body-local space) ---------- */
+const rAt = (y) => {
+  const yy = THREE.MathUtils.clamp(y / H, -1, 1);
+  return Math.sqrt(1 - yy * yy) * (1 - 0.14 * yy);
+};
+const zAt = (x, y) => DZ * Math.sqrt(Math.max(0, rAt(y) ** 2 - x * x));
+const normalAt = (x, y) => new THREE.Vector3(x, y * 0.3, zAt(x, y) / (DZ * DZ)).normalize();
+function placeOnSurface(obj, x, y, lift = 0) {
+  const n = normalAt(x, y);
+  obj.position.set(x, y, zAt(x, y)).addScaledVector(n, lift);
+  obj.quaternion.setFromUnitVectors(Z_AXIS, n);
+}
+
+/* ---------- small builders ---------- */
+const vinyl = (color, o = {}) =>
+  new THREE.MeshPhysicalMaterial({
+    color, roughness: 0.42, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.28, ...o,
+  });
+
+function blob(r, sx, sy, sz, mat, ws = 20, hs = 14) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), mat);
+  m.scale.set(sx, sy, sz);
+  return m;
+}
+
+function makeBodyGeometry() {
+  const N = 36, pts = [];
+  for (let i = 0; i <= N; i++) {
+    const t = (i / N) * Math.PI, yy = -Math.cos(t);
+    pts.push(new THREE.Vector2(Math.sin(t) * (1 - 0.14 * yy), yy * H));
+  }
+  const g = new THREE.LatheGeometry(pts, 56);
+  g.scale(1, 1, DZ);
+  const cBot = new THREE.Color(0x4caf2e), cMid = new THREE.Color(0x6bcb3f), cTop = new THREE.Color(0x86e05c);
+  const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const u = THREE.MathUtils.clamp((pos.getY(i) + H) / (2 * H), 0, 1);
+    if (u < 0.5) c.copy(cBot).lerp(cMid, u * 2); else c.copy(cMid).lerp(cTop, (u - 0.5) * 2);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+// Thin cream shell that hugs the body surface (face mask / belly)
+function makePatch(cx, cy, rx, ry, notch, mat) {
+  const RINGS = 7, SEG = 44, pos = [], idx = [];
+  const add = (x, y) => {
+    const lim = rAt(y) - 0.01;
+    x = THREE.MathUtils.clamp(x, -lim, lim);
+    const n = normalAt(x, y), z = zAt(x, y);
+    pos.push(x + n.x * 0.016, y + n.y * 0.016, z + n.z * 0.016);
+  };
+  add(cx, cy);
+  for (let k = 1; k <= RINGS; k++) {
+    const s = k / RINGS;
+    for (let j = 0; j < SEG; j++) {
+      const a = (j / SEG) * TAU, sa = Math.sin(a), ca = Math.cos(a);
+      add(
+        cx + rx * s * ca * (1 - 0.07 * sa),
+        cy + ry * s * sa - notch * s * Math.exp(-(((a - Math.PI / 2) / 0.35) ** 2))
+      );
+    }
+  }
+  const ri = (k, j) => 1 + (k - 1) * SEG + (j % SEG);
+  for (let j = 0; j < SEG; j++) idx.push(0, ri(1, j), ri(1, j + 1));
+  for (let k = 1; k < RINGS; k++)
+    for (let j = 0; j < SEG; j++) {
+      const a = ri(k, j), b = ri(k + 1, j), c = ri(k + 1, j + 1), d = ri(k, j + 1);
+      idx.push(a, b, c, a, c, d);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+
+function leafGeometry(kind) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  if (kind === "leaf") {
+    s.quadraticCurveTo(0.21, 0.2, 0, 0.44);
+    s.quadraticCurveTo(-0.21, 0.2, 0, 0);
+  } else {
+    s.bezierCurveTo(0.26, 0.1, 0.28, 0.42, 0.02, 0.6);
+    s.bezierCurveTo(-0.2, 0.42, -0.2, 0.12, 0, 0);
+  }
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: 0.03, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012,
+    bevelSegments: 2, curveSegments: 8,
+  });
+  g.translate(0, 0, -0.015);
+  return g;
+}
+
+/* ---------- mood poses (procedural, blended by weight) ---------- */
+const POSES = {
+  idle(t, p) {
+    const s = Math.sin(t * 2.2);
+    p.by = s * 0.035; p.sq = Math.sin(t * 2.2 + 1) * 0.012;
+    p.rz = Math.sin(t * 1.1) * 0.03; p.rx = Math.sin(t * 1.1 + 1) * 0.015;
+    p.wL = 0.45 + s * 0.04; p.wR = 0.45 + s * 0.04;
+    const ph = t % 7;
+    if (ph < 1.8) {
+      const e = Math.sin((Math.PI * ph) / 1.8);
+      p.wR = 0.45 + 1.5 * e + Math.sin(t * 13) * 0.22 * e;
+    }
+    p.px = Math.sin(t * 0.7) * 0.3; p.py = Math.sin(t * 0.5 + 2) * 0.15;
+  },
+  walk(t, p) {
+    const f = t * 6.5, s = Math.sin(f), c = Math.cos(f);
+    p.rz = s * 0.13; p.ry = s * 0.1; p.rx = 0.06; p.x = s * 0.07;
+    p.by = 0.03 - Math.abs(s) * 0.03;
+    p.fLy = Math.max(0, s) * 0.16; p.fRy = Math.max(0, -s) * 0.16;
+    p.fLz = -c * 0.12; p.fRz = c * 0.12;
+    p.wL = 0.35; p.wR = 0.35; p.sL = s * 0.55; p.sR = -s * 0.55;
+  },
+  happy(t, p) {
+    const u = Math.abs(Math.sin(t * 4.2));
+    p.jump = u * 0.5; p.sq = u * 0.07 - Math.pow(1 - u, 6) * 0.12;
+    p.wL = p.wR = 2.25 + Math.sin(t * 8.4) * 0.2;
+    p.arc = 1; p.eye = 0; p.beak = 0.8; p.dash = 1;
+    p.fLy = p.fRy = u * 0.1; p.rz = Math.sin(t * 2.1) * 0.06; p.rx = -0.05; p.sprout = -0.3;
+  },
+  sad(t, p) {
+    p.by = -0.04 + Math.sin(t * 1.3) * 0.012; p.sq = -0.03; p.rx = 0.26;
+    p.rz = Math.sin(t * 0.9) * 0.07; p.ry = Math.sin(t * 0.9 + 1) * 0.05;
+    p.wL = p.wR = 0.1; p.sL = p.sR = 0.25;
+    p.lid = 0.5; p.brow = 1; p.py = -0.7; p.px = Math.sin(t * 0.9) * 0.2; p.sprout = 1;
+  },
+  curious(t, p) {
+    p.rz = -0.2 + Math.sin(t * 1.5) * 0.03; p.ry = 0.3; p.by = Math.sin(t * 2) * 0.02;
+    p.wR = 1.9 + Math.sin(t * 3) * 0.06; p.wL = 0.15; p.sL = 0.7;
+    p.px = 0.8; p.py = 0.6; p.beak = 0.2;
+  },
+  celebrate(t, p) {
+    const g = Math.sin(t * 6.5), u = Math.abs(g);
+    p.jump = u * 0.22; p.sq = u * 0.04 - Math.pow(1 - u, 6) * 0.07;
+    p.rz = Math.sin(t * 3.25) * 0.14; p.rx = -0.04;
+    p.wL = 1.3 + Math.sin(t * 9) * 0.85; p.wR = 1.3 + Math.sin(t * 9 + Math.PI) * 0.85;
+    p.arc = 1; p.eye = 0; p.beak = 0.7 + 0.2 * Math.sin(t * 13);
+    p.spark = 1; p.dash = 1;
+    p.fLy = Math.max(0, g) * 0.12; p.fRy = Math.max(0, -g) * 0.12; p.sprout = -0.2;
+  },
+  talk(t, p) {
+    const m = Math.abs(Math.sin(t * 10.5)) * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.7)));
+    p.beak = m * 0.75; p.rx = Math.sin(t * 4.4) * 0.05; p.by = Math.sin(t * 4.4) * 0.025;
+    p.rz = Math.sin(t * 1.7) * 0.04;
+    p.wL = 0.45 + Math.max(0, Math.sin(t * 1.3 + 2)) * 0.2;
+    p.wR = 0.45 + Math.max(0, Math.sin(t * 1.9)) * 0.6;
+    p.px = Math.sin(t * 1.1) * 0.15;
+  },
+};
+
+/* =============================== TiaModel =============================== */
 export class TiaModel {
-    constructor() {
-        this.group = new THREE.Group();
-        this.group.name = 'TiaMascot';
-        this.clock = 0;
-        this.mood = 'idle';
-        this.previousMood = 'idle';
-        this.moodTransition = 1;
-        this.transitionDuration = 0.45;
-        this._spinY = 0; // FIX: celebrate spin accumulator
-        this.parts = {};
-        this.materials = {};
-        this._createMaterials();
-        this._createLighting();
-        this._createBody();
-        this._createFace();
-        this._createWings();
-        this._createFeet();
-        this._createHeadDecoration();
-        this._createSparkles();
-        this.group.scale.setScalar(1);
-        this._moodSettings = {
-            idle: { bodyTilt: 0, faceTilt: 0, wingLeft: 0.08, wingRight: -0.08, wingHeight: 0, footLift: 0, bodyScale: 1, beakOpen: 0.05, eyeScale: 1, headDroop: 0, pointWing: 0, spin: 0, bounce: 0, happyEyes: false },
-            walk: { bodyTilt: 0.08, faceTilt: 0, wingLeft: -0.15, wingRight: 0.15, wingHeight: 0, footLift: 0.35, bodyScale: 1, beakOpen: 0.02, eyeScale: 1, headDroop: 0, pointWing: 0, spin: 0, bounce: 0, happyEyes: false },
-            happy: { bodyTilt: 0, faceTilt: 0, wingLeft: -1.05, wingRight: 1.05, wingHeight: 0.35, footLift: 0.45, bodyScale: 1, beakOpen: 0.65, eyeScale: 0.15, headDroop: 0, pointWing: 0, spin: 0, bounce: 0.35, happyEyes: true },
-            sad: { bodyTilt: -0.04, faceTilt: -0.12, wingLeft: 0.65, wingRight: -0.65, wingHeight: -0.25, footLift: 0, bodyScale: 0.98, beakOpen: 0, eyeScale: 0.85, headDroop: 0.25, pointWing: 0, spin: 0, bounce: 0, happyEyes: false },
-            curious: { bodyTilt: 0, faceTilt: -0.22, wingLeft: 0.1, wingRight: -0.65, wingHeight: 0, footLift: 0, bodyScale: 1, beakOpen: 0.12, eyeScale: 1, headDroop: 0, pointWing: 1, spin: 0, bounce: 0, happyEyes: false },
-            celebrate: { bodyTilt: 0, faceTilt: 0, wingLeft: -1.2, wingRight: 1.2, wingHeight: 0.4, footLift: 0.4, bodyScale: 1, beakOpen: 0.7, eyeScale: 0.15, headDroop: 0, pointWing: 0, spin: 1, bounce: 0.4, happyEyes: true },
-            talk: { bodyTilt: 0, faceTilt: 0, wingLeft: 0.05, wingRight: -0.05, wingHeight: 0, footLift: 0, bodyScale: 1, beakOpen: 0.45, eyeScale: 1, headDroop: 0, pointWing: 0, spin: 0, bounce: 0, happyEyes: false }
-        };
-        this._current = { ...this._moodSettings.idle };
-        this._target = { ...this._moodSettings.idle };
-        this.setMood('idle');
+  static moods = MOODS;
+
+  constructor() {
+    this.group = new THREE.Group();
+    this.group.name = "Tia";
+    this.time = 0;
+    this.spin = 0;
+    this.mood = "idle";
+    this.w = {};
+    MOODS.forEach((m) => (this.w[m] = m === "idle" ? 1 : 0));
+    this.P = { ...BASE };
+    this._tmp = { ...BASE };
+    this._blink = { next: 1.6, t: 0, on: false };
+    this._buildLights();
+    this._buildCharacter();
+  }
+
+  setMood(name) {
+    if (!(name in this.w)) { console.warn(`TiaModel: unknown mood "${name}"`); return; }
+    this.mood = name;
+  }
+
+  /* ---------------- construction ---------------- */
+  _buildLights() {
+    const g = this.group;
+    g.add(new THREE.AmbientLight(0xffffff, 1.25));
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xd8f0b8, 0.6);
+    g.add(hemi);
+    const key = new THREE.DirectionalLight(0xfff4e4, 2.2);
+    key.position.set(2.5, 4, 5);
+    const rim = new THREE.DirectionalLight(0xcfeaff, 1.9);
+    rim.position.set(-3, 3, -4);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.55);
+    fill.position.set(-3, 1, 4);
+    for (const l of [key, rim, fill]) { l.target.position.set(0, 1, 0); g.add(l, l.target); }
+  }
+
+  _buildCharacter() {
+    const rig = (this.rig = new THREE.Group());
+    this.group.add(rig);
+
+    // soft blob shadow (FIX: opacities halved — on the site's glass cards
+    // plus the canvas CSS drop-shadow, the original discs read too dark)
+    this.shadow = new THREE.Group();
+    [[1.0, 0.03], [0.82, 0.035], [0.64, 0.04]].forEach(([r, o]) => {
+      const m = new THREE.Mesh(
+        new THREE.CircleGeometry(r, 28),
+        new THREE.MeshBasicMaterial({ color: 0x1a2a10, transparent: true, opacity: o, depthWrite: false })
+      );
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.004;
+      this.shadow.add(m);
+    });
+    this.group.add(this.shadow);
+
+    // body pivot sits at the bottom so tilt/squash feels grounded
+    const pivot = (this.pivot = new THREE.Group());
+    pivot.position.y = 0.1;
+    rig.add(pivot);
+    const body = (this.body = new THREE.Group());
+    body.position.y = H;
+    pivot.add(body);
+
+    // egg body (head + body merged) with vertex-color gradient
+    const bodyMesh = new THREE.Mesh(
+      makeBodyGeometry(),
+      new THREE.MeshPhysicalMaterial({
+        vertexColors: true, roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.35,
+        sheen: 0.8, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xbdf59a),
+      })
+    );
+    body.add(bodyMesh);
+
+    // cream face mask + belly patch
+    const creamMat = vinyl(C.cream, {
+      roughness: 0.55, clearcoat: 0.25, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    body.add(makePatch(0, 0.36, 0.78, 0.5, 0.05, creamMat));
+    body.add(makePatch(0, -0.58, 0.62, 0.4, 0, creamMat));
+    this._creamMat = creamMat;
+
+    // cheeks
+    const blushMat = new THREE.MeshStandardMaterial({
+      color: C.blush, roughness: 0.8, transparent: true, opacity: 0.88,
+    });
+    for (const s of [-1, 1]) {
+      const b = blob(1, 0.19, 0.15, 0.05, blushMat, 16, 10);
+      const q = new THREE.Object3D();
+      placeOnSurface(q, s * 0.6, 0.16, 0.02);
+      b.position.copy(q.position); b.quaternion.copy(q.quaternion);
+      body.add(b);
     }
 
-    _createMaterials() {
-        const createMaterial = (color, roughness = 0.32, metalness = 0) =>
-            new THREE.MeshStandardMaterial({ color, roughness, metalness });
-        this.materials.green = createMaterial('#65C83D', 0.3);
-        this.materials.greenLight = createMaterial('#83E34B', 0.32);
-        this.materials.greenDark = createMaterial('#399B2D', 0.38);
-        this.materials.greenFeather = createMaterial('#72D344', 0.32);
-        this.materials.cream = createMaterial('#FFF1D4', 0.42);
-        this.materials.belly = createMaterial('#FFF0D2', 0.45);
-        this.materials.orange = createMaterial('#FF9E19', 0.28);
-        this.materials.orangeDark = createMaterial('#DB7110', 0.35);
-        this.materials.pink = createMaterial('#FF9BA9', 0.5);
-        this.materials.eyeBlack = new THREE.MeshPhysicalMaterial({
-            color: '#080A0E', roughness: 0.08, metalness: 0,
-            clearcoat: 1, clearcoatRoughness: 0.03
-        });
-        this.materials.eyeOutline = createMaterial('#513B29', 0.3);
-        this.materials.eyeWhite = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
-        this.materials.leaf = createMaterial('#51B932', 0.35);
-        this.materials.gold = createMaterial('#FFC329', 0.3, 0.04);
-        this.materials.mouth = createMaterial('#7C2819', 0.45);
+    // eyes
+    this.eyes = [-1, 1].map((s) => this._makeEye(s));
+    this.eyes.forEach((e) => body.add(e.root));
+
+    // beak
+    this._makeBeak();
+
+    // sprout: leaf + golden feather
+    const sprout = new THREE.Group();
+    sprout.position.set(0, H - 0.05, 0.02);
+    this.leaf = new THREE.Mesh(leafGeometry("leaf"), vinyl(C.leaf, { side: THREE.DoubleSide }));
+    this.feather = new THREE.Mesh(leafGeometry("feather"), vinyl(C.feather, { side: THREE.DoubleSide }));
+    this.leaf.position.x = -0.03; this.feather.position.x = 0.04;
+    this.leaf.rotation.x = 0.15; this.feather.rotation.x = 0.1;
+    sprout.add(this.leaf, this.feather);
+    body.add(sprout);
+
+    // wings
+    this.wingL = this._makeWing(-1);
+    this.wingR = this._makeWing(1);
+    body.add(this.wingL, this.wingR);
+
+    // feet (in rig, so they stay planted while body tilts)
+    this.footL = this._makeFoot(-1);
+    this.footR = this._makeFoot(1);
+    rig.add(this.footL, this.footR);
+
+    // effects
+    const fx = (this.fx = new THREE.Group());
+    this.group.add(fx);
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffd84a });
+    this.sparks = [];
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), sparkMat);
+      fx.add(m);
+      this.sparks.push({ m, ph: i / 12, a: (i / 12) * TAU * 2.3, r: 1.25 + (i % 3) * 0.28, size: 0.8 + (i % 4) * 0.22 });
+    }
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xffc400 });
+    this.dashes = [];
+    for (const s of [-1, 1])
+      [28, 52, 76].forEach((deg, i) => {
+        const a = (deg * Math.PI) / 180;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.04), dashMat);
+        m.position.set(s * Math.sin(a) * 1.95, 1.4 + Math.cos(a) * 1.95, 0);
+        m.rotation.z = -s * a;
+        fx.add(m);
+        this.dashes.push({ m, ph: i * 1.3 + (s > 0 ? 0.6 : 0) });
+      });
+  }
+
+  _makeEye(side) {
+    const root = new THREE.Group();
+    placeOnSurface(root, side * 0.4, 0.5, 0);
+    const open = new THREE.Group();
+    root.add(open);
+
+    const outline = blob(0.3, 1, 1, 0.33, vinyl(C.dark, { roughness: 0.3 }), 24, 12);
+    const white = blob(0.285, 1, 1, 0.36, vinyl(0xffffff, { roughness: 0.25 }), 24, 12);
+    white.position.z = 0.008;
+    const pupilG = new THREE.Group();
+    const pupil = blob(
+      0.235, 1, 1, 0.4,
+      vinyl(0x080505, { roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 }), 24, 16
+    );
+    pupil.position.z = 0.03;
+    const hiMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const hi1 = blob(0.07, 1, 1, 0.3, hiMat, 12, 8); hi1.position.set(-0.075, 0.085, 0.105);
+    const hi2 = blob(0.032, 1, 1, 0.3, hiMat, 10, 8); hi2.position.set(0.085, -0.09, 0.108);
+    pupilG.add(pupil, hi1, hi2);
+    open.add(outline, white, pupilG);
+
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 6, 18, Math.PI), vinyl(C.dark, { roughness: 0.3 }));
+    arc.position.set(0, -0.05, 0.1);
+    arc.visible = false;
+    root.add(arc);
+
+    const lid = new THREE.Group();
+    lid.position.z = 0.185;
+    const lidMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(0.33, 20, 0, Math.PI),
+      new THREE.MeshStandardMaterial({ color: C.cream, roughness: 0.6, side: THREE.DoubleSide })
+    );
+    lid.add(lidMesh);
+    lid.visible = false;
+    root.add(lid);
+
+    const browGeo = new THREE.CapsuleGeometry(0.022, 0.13, 3, 6);
+    browGeo.rotateZ(Math.PI / 2);
+    const brow = new THREE.Mesh(browGeo, vinyl(0x2a1a12, { roughness: 0.4 }));
+    brow.position.set(0, 0.36, 0.05);
+    brow.visible = false;
+    root.add(brow);
+
+    return { root, side, open, pupilG, arc, lid, lidMesh, brow };
+  }
+
+  _makeBeak() {
+    const beak = (this.beak = new THREE.Group());
+    beak.position.set(0, 0.28, zAt(0, 0.28) - 0.02);
+    beak.rotation.x = 0.3;
+    this.body.add(beak);
+
+    const upperGeo = new THREE.ConeGeometry(0.14, 0.26, 16);
+    upperGeo.rotateX(Math.PI / 2); upperGeo.translate(0, 0, 0.13);
+    this.upper = new THREE.Mesh(upperGeo, vinyl(C.orange, { roughness: 0.3 }));
+    this.upper.scale.y = 0.7;
+
+    const inside = blob(0.09, 1, 0.7, 1.1, new THREE.MeshStandardMaterial({ color: 0xb3262e, roughness: 0.6 }), 12, 8);
+    inside.position.set(0, -0.035, 0.07);
+
+    this.jaw = new THREE.Group();
+    this.jaw.position.set(0, -0.03, 0);
+    const jawGeo = new THREE.ConeGeometry(0.1, 0.18, 12);
+    jawGeo.rotateX(Math.PI / 2); jawGeo.translate(0, 0, 0.09);
+    const jawMesh = new THREE.Mesh(jawGeo, vinyl(C.orangeDark, { roughness: 0.3 }));
+    jawMesh.scale.y = 0.6; jawMesh.position.y = -0.005;
+    this.jaw.add(jawMesh);
+
+    beak.add(inside, this.jaw, this.upper);
+  }
+
+  _makeWing(side) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.97, 0.0, 0.15);
+    const main = blob(1, 0.17, 0.42, 0.12, vinyl(C.wing), 16, 12); main.position.set(0, -0.3, 0);
+    const layer = blob(1, 0.15, 0.34, 0.1, vinyl(C.wingLayer), 14, 10); layer.position.set(side * 0.04, -0.42, 0.07);
+    pivot.add(main, layer);
+    [-0.1, 0, 0.1].forEach((x) => {
+      const tip = blob(1, 0.06, 0.16, 0.045, vinyl(C.wingTip), 10, 8);
+      tip.position.set(x, x === 0 ? -0.69 : -0.62, 0.03);
+      tip.rotation.z = (x / 0.1) * 0.4;
+      pivot.add(tip);
+    });
+    return pivot;
+  }
+
+  _makeFoot(side) {
+    const g = new THREE.Group();
+    g.position.set(side * 0.34, 0.08, 0.22);
+    const mat = vinyl(0xffa531, { roughness: 0.35 });
+    g.add(blob(1, 0.17, 0.075, 0.2, mat, 12, 8));
+    [-0.1, 0, 0.1].forEach((x) => {
+      const toe = blob(0.05, 1, 0.8, 1.3, mat, 8, 6);
+      toe.position.set(x, 0, x === 0 ? 0.24 : 0.2);
+      g.add(toe);
+    });
+    return g;
+  }
+
+  /* ---------------- per-frame update ---------------- */
+  update(deltaTime) {
+    const dt = Math.min(Math.max(deltaTime || 0, 0), 0.05);
+    this.time += dt;
+    const t = this.time, P = this.P;
+
+    // mood weights (lerp) and pose blending
+    const k = 1 - Math.exp(-7 * dt);
+    for (const m of MOODS) this.w[m] += ((m === this.mood ? 1 : 0) - this.w[m]) * k;
+    for (const key in BASE) P[key] = 0;
+    for (const m of MOODS) {
+      const w = this.w[m];
+      if (w < 0.0005) continue;
+      Object.assign(this._tmp, BASE);
+      POSES[m](t, this._tmp);
+      for (const key in BASE) P[key] += this._tmp[key] * w;
     }
 
-    _createLighting() {
-        const ambient = new THREE.AmbientLight('#FFFFFF', 1.8);
-        this.group.add(ambient);
-        const key = new THREE.DirectionalLight('#FFF4DF', 3.0);
-        key.position.set(-4, 6, 7);
-        this.group.add(key);
-        const fill = new THREE.DirectionalLight('#D7F9FF', 1.5);
-        fill.position.set(5, 2, 5);
-        this.group.add(fill);
-        const rim = new THREE.DirectionalLight('#B5FF8C', 2.2);
-        rim.position.set(0, 5, -5);
-        this.group.add(rim);
+    // celebrate spin (unwinds to the nearest full turn afterwards)
+    this.spin += this.w.celebrate * 5.2 * dt;
+    if (this.w.celebrate < 0.35) {
+      const target = Math.round(this.spin / TAU) * TAU;
+      this.spin += (target - this.spin) * (1 - Math.exp(-7 * dt));
     }
 
-    _sphere(parent, name, material, position, scale, segments = 32) {
-        const geometry = new THREE.SphereGeometry(1, segments, Math.max(16, segments / 2));
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.name = name;
-        mesh.position.set(...position);
-        mesh.scale.set(...scale);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        parent.add(mesh);
-        return mesh;
+    // blink
+    const b = this._blink;
+    let blink = 1;
+    b.next -= dt;
+    if (!b.on && b.next <= 0) { b.on = true; b.t = 0; }
+    if (b.on) {
+      b.t += dt;
+      if (b.t >= 0.16) { b.on = false; b.next = 2 + Math.random() * 3; }
+      else blink = 1 - Math.sin((Math.PI * b.t) / 0.16);
     }
 
-    _group(parent, name, position = [0, 0, 0]) {
-        const group = new THREE.Group();
-        group.name = name;
-        group.position.set(...position);
-        parent.add(group);
-        return group;
+    // rig + body
+    this.rig.position.set(P.x, P.jump, 0);
+    this.rig.rotation.y = this.spin;
+    this.pivot.position.y = 0.1 + P.by;
+    this.pivot.rotation.set(P.rx, P.ry, P.rz);
+    this.pivot.scale.set(1 - P.sq * 0.5, 1 + P.sq, 1 - P.sq * 0.5);
+    this.shadow.position.x = P.x;
+    this.shadow.scale.setScalar(Math.max(0.4, 1 - P.jump * 0.7));
+
+    // sprout
+    const sway = Math.sin(t * 2.3) * 0.05;
+    this.leaf.rotation.z = 0.8 + P.sprout * 0.45 + sway;
+    this.feather.rotation.z = -0.28 - P.sprout * 0.6 - sway;
+
+    // wings
+    this.wingL.rotation.set(-P.sL, 0, -P.wL);
+    this.wingR.rotation.set(-P.sR, 0, P.wR);
+
+    // feet
+    this.footL.position.set(-0.34, 0.08 + P.fLy, 0.22 + P.fLz);
+    this.footR.position.set(0.34, 0.08 + P.fRy, 0.22 + P.fRz);
+
+    // eyes
+    const openAmt = Math.max(0, P.eye * blink);
+    for (const e of this.eyes) {
+      e.open.scale.y = Math.max(openAmt, 0.001);
+      e.open.visible = openAmt > 0.05;
+      e.arc.visible = P.arc > 0.5;
+      e.arc.scale.setScalar(Math.max(P.arc, 0.001));
+      e.pupilG.position.set(P.px * 0.045, P.py * 0.045, 0);
+      const L = P.lid;
+      e.lid.visible = L > 0.03;
+      if (e.lid.visible) {
+        e.lid.position.y = 0.28 - L * 0.56;
+        e.lid.rotation.z = -e.side * 0.35 * L;
+        e.lidMesh.scale.y = (0.56 * L + 0.07) / 0.33;
+      }
+      e.brow.visible = P.brow > 0.03;
+      if (e.brow.visible) {
+        e.brow.scale.setScalar(P.brow);
+        e.brow.rotation.z = -e.side * 0.38;
+      }
     }
 
-    _capsule(parent, name, material, position, radius, length) {
-        const geometry = new THREE.CapsuleGeometry(radius, length, 4, 12);
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.name = name;
-        mesh.position.set(...position);
-        mesh.castShadow = true;
-        parent.add(mesh);
-        return mesh;
+    // beak
+    this.jaw.rotation.x = P.beak * 0.6;
+    this.beak.rotation.x = 0.3 - P.beak * 0.12;
+
+    // effects
+    this.fx.position.y = P.jump;
+    for (const s of this.sparks) {
+      const frac = (t * 0.55 + s.ph) % 1, ang = s.a + t * 1.2;
+      s.m.visible = P.spark > 0.02;
+      s.m.position.set(Math.cos(ang) * s.r, 0.4 + frac * 2.6, Math.sin(ang) * s.r * 0.6);
+      const sc = Math.max(0.0001, Math.sin(Math.PI * frac) * P.spark) * s.size;
+      s.m.scale.set(sc, sc * 1.6, sc);
+      s.m.rotation.y = t * 3;
     }
-
-    _createBody() {
-        const bodyGroup = this._group(this.group, 'BodyGroup', [0, 0, 0]);
-        this.parts.bodyGroup = bodyGroup;
-        const geometry = new THREE.SphereGeometry(1, 48, 40);
-        const positions = geometry.attributes.position;
-        for (let i = 0; i < positions.count; i++) {
-            const y = positions.getY(i);
-            const widthFactor = 1 + (-y * 0.13);
-            positions.setX(i, positions.getX(i) * widthFactor);
-            positions.setZ(i, positions.getZ(i) * widthFactor);
-        }
-        geometry.computeVertexNormals();
-        const body = new THREE.Mesh(geometry, this.materials.green);
-        body.name = 'TiaUnifiedBody';
-        body.position.set(0, 1.12, 0);
-        body.scale.set(0.77, 1.05, 0.60);
-        body.castShadow = true;
-        body.receiveShadow = true;
-        bodyGroup.add(body);
-        this.parts.body = body;
-        this.parts.belly = this._sphere(bodyGroup, 'CreamBelly', this.materials.belly,
-            [0, 0.93, 0.545], [0.49, 0.53, 0.075], 40);
-        const faceRig = this._group(bodyGroup, 'FaceRig', [0, 1.92, 0.47]);
-        this.parts.faceRig = faceRig;
-        this.parts.face = this._sphere(faceRig, 'CreamFaceMask', this.materials.cream,
-            [0, 0, 0], [0.665, 0.57, 0.145], 48);
-        this.parts.face.position.z = 0.015;
+    for (const d of this.dashes) {
+      const sc = P.dash * (0.8 + 0.2 * Math.sin(t * 16 + d.ph));
+      d.m.visible = P.dash > 0.02;
+      d.m.scale.setScalar(Math.max(sc, 0.0001));
     }
+  }
 
-    _createFace() {
-        const face = this.parts.faceRig;
-        this.parts.eyes = [];
-        for (const side of [-1, 1]) {
-            const eyeGroup = this._group(face, side === -1 ? 'LeftEye' : 'RightEye',
-                [side * 0.285, 0.105, 0.145]);
-            this._sphere(eyeGroup, 'EyeOuterRing', this.materials.eyeOutline,
-                [0, 0, 0], [0.225, 0.25, 0.065], 32);
-            const pupil = this._sphere(eyeGroup, 'HugeBlackEye', this.materials.eyeBlack,
-                [0, 0, 0.043], [0.198, 0.221, 0.078], 40);
-            const highlight = this._sphere(eyeGroup, 'EyeHighlight', this.materials.eyeWhite,
-                [-0.064, 0.092, 0.113], [0.047, 0.053, 0.018], 20);
-            this._sphere(eyeGroup, 'EyeSmallHighlight', this.materials.eyeWhite,
-                [0.075, -0.045, 0.113], [0.018, 0.021, 0.012], 16);
-            this.parts.eyes.push({ group: eyeGroup, pupil, highlight, baseScale: pupil.scale.clone() });
-        }
-        this.parts.cheeks = [];
-        for (const side of [-1, 1]) {
-            const cheek = this._sphere(face,
-                side === -1 ? 'LeftRosyCheek' : 'RightRosyCheek', this.materials.pink,
-                [side * 0.475, -0.19, 0.13], [0.14, 0.105, 0.035], 28);
-            this.parts.cheeks.push(cheek);
-        }
-        const beak = this._group(face, 'BeakGroup', [0, -0.105, 0.235]);
-        this.parts.beak = beak;
-        const upperBeakGeometry = new THREE.ConeGeometry(0.115, 0.19, 5, 1);
-        const upperBeak = new THREE.Mesh(upperBeakGeometry, this.materials.orange);
-        upperBeak.position.set(0, -0.005, 0.015);
-        // FIX: cone apex points +Y by default (up, into the face). Rotate so
-        // the tip points down-forward like a parrot beak, slightly flattened.
-        upperBeak.rotation.x = Math.PI - 0.35;
-        upperBeak.scale.set(1.15, 1, 0.75);
-        upperBeak.castShadow = true;
-        beak.add(upperBeak);
-        this.parts.upperBeak = upperBeak;
-        this.parts.mouth = this._sphere(beak, 'MouthInterior', this.materials.mouth,
-            [0, -0.055, 0.075], [0.072, 0.025, 0.015], 20);
-        this.parts.lowerBeak = this._sphere(beak, 'LowerBeak', this.materials.orangeDark,
-            [0, -0.095, 0.065], [0.074, 0.035, 0.035], 20);
-        this.parts.brows = [];
-        for (const side of [-1, 1]) {
-            const brow = this._capsule(face, 'Eyebrow', this.materials.greenDark,
-                [side * 0.28, 0.37, 0.13], 0.018, 0.09);
-            brow.rotation.z = side * -0.15;
-            this.parts.brows.push(brow);
-        }
-        this.parts.happyEyes = [];
-        for (const side of [-1, 1]) {
-            // FIX: control point was below the endpoints, making a ∪ (smile)
-            // arc; happy closed eyes are ∩, so the control point goes above.
-            const curve = new THREE.QuadraticBezierCurve3(
-                new THREE.Vector3(-0.15, 0.01, 0),
-                new THREE.Vector3(0, 0.11, 0),
-                new THREE.Vector3(0.15, 0.01, 0)
-            );
-            const geometry = new THREE.TubeGeometry(curve, 16, 0.022, 8, false);
-            const happyEye = new THREE.Mesh(geometry, this.materials.eyeOutline);
-            happyEye.position.set(side * 0.285, 0.105, 0.22);
-            happyEye.visible = false;
-            face.add(happyEye);
-            this.parts.happyEyes.push(happyEye);
-        }
-    }
+  dispose() {
+    this.group.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+    });
+  }
 
-    _createWing(side) {
-        const name = side === -1 ? 'LeftWing' : 'RightWing';
-        const pivot = this._group(this.parts.bodyGroup, name + 'Pivot',
-            [side * 0.68, 1.30, 0.02]);
-        this.parts[name] = pivot;
-        this._sphere(pivot, 'WingBase', this.materials.greenDark,
-            [side * 0.055, 0, 0], [0.24, 0.32, 0.17], 28);
-        const featherOffsets = [
-            [-0.10, -0.18, 0.02], [-0.02, -0.08, 0.035],
-            [0.08, 0.02, 0.045], [0.15, 0.12, 0.035]
-        ];
-        featherOffsets.forEach((offset, index) => {
-            const feather = this._sphere(pivot, 'WingFeather' + index,
-                index % 2 === 0 ? this.materials.green : this.materials.greenFeather,
-                [side * offset[0], offset[1], offset[2]], [0.105, 0.205, 0.095], 24);
-            feather.rotation.z = side * -0.45;
-        });
-        this._sphere(pivot, 'WingTip', this.materials.greenLight,
-            [side * 0.12, 0.23, 0.04], [0.095, 0.15, 0.085], 20);
-        return pivot;
-    }
+  /* Optional helper: transparent-background renderer + camera + loop */
+  static mount(container, { cameraZ = 8.5 } = {}) {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    container.appendChild(renderer.domElement);
 
-    _createWings() {
-        this.parts.leftWing = this._createWing(-1);
-        this.parts.rightWing = this._createWing(1);
-    }
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+    camera.position.set(0, 1.6, cameraZ);
+    camera.lookAt(0, 1.45, 0);
 
-    _createFeet() {
-        this.parts.feet = [];
-        for (const side of [-1, 1]) {
-            const footGroup = this._group(this.parts.bodyGroup,
-                side === -1 ? 'LeftFoot' : 'RightFoot', [side * 0.29, 0.115, 0.12]);
-            const ankle = this._sphere(footGroup, 'FootAnkle', this.materials.orange,
-                [0, 0.04, 0], [0.105, 0.105, 0.11], 20);
-            for (let i = -1; i <= 1; i++) {
-                const toe = this._capsule(footGroup, 'Toe', this.materials.orange,
-                    [i * 0.065, -0.025, 0.105], 0.045, 0.095);
-                toe.rotation.x = Math.PI / 2;
-                toe.rotation.z = -i * 0.16;
-            }
-            this.parts.feet.push({ group: footGroup, ankle });
-        }
-    }
+    const tia = new TiaModel();
+    scene.add(tia.group);
 
-    _createLeafMesh(material, name) {
-        const shape = new THREE.Shape();
-        shape.moveTo(0, 0);
-        shape.bezierCurveTo(-0.24, 0.12, -0.28, 0.42, 0, 0.53);
-        shape.bezierCurveTo(0.28, 0.42, 0.24, 0.12, 0, 0);
-        const geometry = new THREE.ExtrudeGeometry(shape, {
-            depth: 0.035, bevelEnabled: true, bevelSegments: 2,
-            steps: 1, bevelSize: 0.012, bevelThickness: 0.012
-        });
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.name = name;
-        mesh.castShadow = true;
-        return mesh;
-    }
+    const resize = () => {
+      const w = container.clientWidth || 400, h = container.clientHeight || 400;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
+    resize();
 
-    _createHeadDecoration() {
-        const decoration = this._group(this.parts.bodyGroup, 'HeadDecoration', [0, 2.15, 0.02]);
-        this.parts.decoration = decoration;
-        const leaf = this._createLeafMesh(this.materials.leaf, 'GreenLeaf');
-        leaf.position.set(-0.12, 0.07, 0.02);
-        leaf.rotation.z = -0.55;
-        leaf.rotation.x = -0.18;
-        decoration.add(leaf);
-        const veinGeometry = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(-0.12, 0.07, 0.065),
-            new THREE.Vector3(-0.19, 0.30, 0.065)
-        ]);
-        decoration.add(new THREE.Line(veinGeometry,
-            new THREE.LineBasicMaterial({ color: '#A0E979' })));
-        const feather = this._createLeafMesh(this.materials.gold, 'GoldenFeather');
-        feather.scale.set(0.78, 1.2, 0.85);
-        feather.position.set(0.12, 0.08, 0.035);
-        feather.rotation.z = 0.48;
-        feather.rotation.x = -0.12;
-        decoration.add(feather);
-        const shaftGeometry = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(0.12, 0.08, 0.08),
-            new THREE.Vector3(0.24, 0.60, 0.08)
-        ]);
-        decoration.add(new THREE.Line(shaftGeometry,
-            new THREE.LineBasicMaterial({ color: '#EBA20E' })));
-    }
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      tia.update(clock.getDelta());
+      renderer.render(scene, camera);
+    });
 
-    _createSparkles() {
-        this.parts.sparkles = [];
-        for (let i = 0; i < 8; i++) {
-            const sparkleGroup = new THREE.Group();
-            const material = new THREE.MeshBasicMaterial({
-                color: i % 2 === 0 ? '#FFD34F' : '#FFFFFF'
-            });
-            const sparkle = new THREE.Mesh(
-                new THREE.OctahedronGeometry(0.055, 0), material);
-            sparkleGroup.add(sparkle);
-            sparkleGroup.position.set(
-                Math.cos(i * Math.PI / 4) * 1.05,
-                1.4 + Math.sin(i * Math.PI / 4) * 0.9, 0.3);
-            sparkleGroup.visible = false;
-            this.group.add(sparkleGroup);
-            this.parts.sparkles.push(sparkleGroup);
-        }
-    }
-
-    setMood(name) {
-        if (!this._moodSettings[name]) {
-            console.warn(`TiaModel: Unknown mood "${name}"`);
-            return;
-        }
-        if (this.mood === name) return;
-        this.previousMood = this.mood;
-        this.mood = name;
-        this._target = { ...this._moodSettings[name] };
-        this.moodTransition = 0;
-    }
-
-    _lerpMood(deltaTime) {
-        this.moodTransition = Math.min(1,
-            this.moodTransition + deltaTime / this.transitionDuration);
-        const t = this.moodTransition;
-        const smooth = t * t * (3 - 2 * t);
-        for (const key of Object.keys(this._target)) {
-            if (key === 'happyEyes') {
-                this._current[key] = this._target[key];
-                continue;
-            }
-            this._current[key] = THREE.MathUtils.lerp(
-                this._current[key], this._target[key], smooth);
-        }
-    }
-
-    update(deltaTime = 1 / 60) {
-        const dt = Math.min(deltaTime, 0.05);
-        this.clock += dt;
-        this._lerpMood(dt);
-        const time = this.clock;
-        const mood = this.mood;
-        const p = this._current;
-        const body = this.parts.bodyGroup;
-        const face = this.parts.faceRig;
-        const leftWing = this.parts.leftWing;
-        const rightWing = this.parts.rightWing;
-        let bob = Math.sin(time * 2.5) * 0.035;
-        let rotation = 0;
-        let leftWingRotation = p.wingLeft;
-        let rightWingRotation = p.wingRight;
-        let footLeft = 0;
-        let footRight = 0;
-        let faceTilt = p.faceTilt;
-        let bounce = 0;
-
-        if (mood === 'idle') {
-            bob = Math.sin(time * 2.4) * 0.035;
-            leftWingRotation += Math.sin(time * 2.1) * 0.06;
-            rightWingRotation -= Math.sin(time * 2.1) * 0.06;
-            const wave = Math.max(0, Math.sin(time * 0.75 - 1.5));
-            rightWingRotation -= wave * 0.5;
-            const blinkCycle = time % 4.2;
-            let blink = 1;
-            if (blinkCycle > 3.85 && blinkCycle < 4.05) blink = 0.12;
-            this._setEyeScale(blink);
-        } else if (mood === 'walk') {
-            const walkSpeed = 8;
-            bob = Math.abs(Math.sin(time * walkSpeed)) * 0.09;
-            rotation = Math.sin(time * walkSpeed) * 0.12;
-            footLeft = Math.max(0, Math.sin(time * walkSpeed)) * 0.28;
-            footRight = Math.max(0, Math.sin(time * walkSpeed + Math.PI)) * 0.28;
-            leftWingRotation += Math.sin(time * walkSpeed) * 0.18;
-            rightWingRotation += Math.sin(time * walkSpeed + Math.PI) * 0.18;
-            faceTilt = Math.sin(time * walkSpeed) * 0.025;
-            this._setEyeScale(1);
-        } else if (mood === 'happy') {
-            bounce = Math.abs(Math.sin(time * 5)) * 0.30;
-            bob = bounce;
-            leftWingRotation = -1.05 + Math.sin(time * 5) * 0.12;
-            rightWingRotation = 1.05 - Math.sin(time * 5) * 0.12;
-            footLeft = 0.2;
-            footRight = 0.2;
-            this._setHappyEyes(true);
-        } else if (mood === 'sad') {
-            bob = Math.sin(time * 1.2) * 0.018;
-            leftWingRotation = 0.7 + Math.sin(time * 1.3) * 0.04;
-            rightWingRotation = -0.7 - Math.sin(time * 1.3) * 0.04;
-            faceTilt = -0.16;
-            this._setEyeScale(0.85);
-            this._setWorriedBrows(true);
-        } else if (mood === 'curious') {
-            bob = Math.sin(time * 2) * 0.025;
-            faceTilt = -0.24 + Math.sin(time * 1.8) * 0.025;
-            rightWingRotation = -0.95;
-            leftWingRotation = 0.08;
-            this._lookAtPoint();
-            this._setEyeScale(1);
-        } else if (mood === 'celebrate') {
-            bounce = Math.abs(Math.sin(time * 7)) * 0.36;
-            bob = bounce;
-            rotation = Math.sin(time * 3) * 0.24;
-            leftWingRotation = -1.1 + Math.sin(time * 9) * 0.35;
-            rightWingRotation = 1.1 - Math.sin(time * 9) * 0.35;
-            footLeft = Math.abs(Math.sin(time * 7)) * 0.3;
-            footRight = Math.abs(Math.sin(time * 7 + Math.PI)) * 0.3;
-            this._setHappyEyes(true);
-            this._updateSparkles(true, time);
-            // FIX: celebrate had spin:1 in settings but rotation.y was never
-            // applied — the dance now actually spins (mod 2π, no unwind).
-            this._spinY = (this._spinY + dt * 5) % (Math.PI * 2);
-        } else if (mood === 'talk') {
-            bob = Math.sin(time * 4) * 0.025;
-            faceTilt = Math.sin(time * 3) * 0.035;
-            const talking = Math.abs(Math.sin(time * 9));
-            this.parts.beak.scale.y = 0.85 + talking * 0.7;
-            // FIX: mouth base scale.y is 0.025 (unit sphere); writing
-            // 0.3+talking*1.5 made a giant ellipsoid. Scale relative to base.
-            this.parts.mouth.scale.y = 0.025 + talking * 0.055;
-            this.parts.lowerBeak.position.y = -0.095 - talking * 0.045;
-            this._setEyeScale(1);
-        }
-
-        // FIX: ease spin back to facing forward after celebrate ends.
-        if (mood !== 'celebrate' && this._spinY !== 0) {
-            const target = this._spinY > Math.PI ? Math.PI * 2 : 0;
-            this._spinY += (target - this._spinY) * Math.min(1, dt * 8);
-            if (Math.abs(target - this._spinY) < 0.01) this._spinY = 0;
-        }
-        body.rotation.y = this._spinY;
-
-        // FIX: pupil look offset from curious used to stick in other moods.
-        if (mood !== 'curious') {
-            for (const eye of this.parts.eyes) eye.pupil.position.x = 0;
-        }
-
-        body.position.y = bob;
-        body.rotation.z = rotation + p.bodyTilt;
-        body.scale.set(1, p.bodyScale, 1);
-        face.rotation.z = faceTilt;
-        leftWing.rotation.z = leftWingRotation;
-        rightWing.rotation.z = rightWingRotation;
-        leftWing.position.y = 1.30 + p.wingHeight;
-        rightWing.position.y = 1.30 + p.wingHeight;
-        this.parts.feet[0].group.position.y = 0.115 + footLeft;
-        this.parts.feet[1].group.position.y = 0.115 + footRight;
-        this.parts.feet[0].group.rotation.z = footLeft * 0.4;
-        this.parts.feet[1].group.rotation.z = -footRight * 0.4;
-
-        if (mood !== 'talk') {
-            this.parts.beak.scale.y = THREE.MathUtils.lerp(
-                this.parts.beak.scale.y, 1 + p.beakOpen * 0.35, 0.15);
-            this.parts.mouth.scale.y = THREE.MathUtils.lerp(
-                this.parts.mouth.scale.y, 0.012 + p.beakOpen * 0.045, 0.15);
-            this.parts.lowerBeak.position.y = -0.095 - p.beakOpen * 0.035;
-        }
-
-        if (mood !== 'happy' && mood !== 'celebrate') this._setHappyEyes(false);
-        if (mood !== 'sad') this._setWorriedBrows(false);
-        if (mood !== 'celebrate') this._updateSparkles(false, time);
-
-        this.parts.decoration.rotation.z = Math.sin(time * 2) * 0.035;
-        this.parts.decoration.rotation.x = Math.sin(time * 1.8) * 0.025;
-    }
-
-    _setEyeScale(value) {
-        // FIX: was scaling only the pupil, leaving the eye ring and
-        // highlights full-size during blink/sad. Squash the whole eye group.
-        for (const eye of this.parts.eyes) eye.group.scale.y = value;
-    }
-
-    _setHappyEyes(enabled) {
-        this.parts.eyes.forEach((eye) => { eye.group.visible = !enabled; });
-        this.parts.happyEyes.forEach(eye => { eye.visible = enabled; });
-    }
-
-    _setWorriedBrows(enabled) {
-        this.parts.brows.forEach((brow, index) => {
-            brow.rotation.z = enabled
-                ? (index === 0 ? 0.55 : -0.55)
-                : (index === 0 ? 0.15 : -0.15);
-            brow.position.y = enabled ? 0.34 : 0.37;
-        });
-    }
-
-    _lookAtPoint() {
-        const offset = Math.sin(this.clock * 1.2) * 0.035;
-        for (const eye of this.parts.eyes) eye.pupil.position.x = offset;
-    }
-
-    _updateSparkles(enabled, time) {
-        this.parts.sparkles.forEach((sparkle, index) => {
-            sparkle.visible = enabled;
-            if (!enabled) return;
-            const phase = time * 4 + index;
-            sparkle.scale.setScalar(0.7 + Math.abs(Math.sin(phase)) * 0.6);
-            sparkle.rotation.y = phase;
-            sparkle.rotation.z = phase * 0.7;
-            sparkle.position.y = 1.4 + Math.sin(index * Math.PI / 4) * 0.9
-                + Math.sin(phase) * 0.12;
-        });
-    }
-
-    getMood() { return this.mood; }
-    setScale(scale) { this.group.scale.setScalar(scale); }
-    setPosition(x, y, z) { this.group.position.set(x, y, z); }
-    setRotation(y) { this.group.rotation.y = y; }
-
-    dispose() {
-        this.group.traverse(object => {
-            if (object.geometry) object.geometry.dispose();
-            if (object.material) {
-                if (Array.isArray(object.material)) {
-                    object.material.forEach(m => m.dispose());
-                } else {
-                    object.material.dispose();
-                }
-            }
-        });
-    }
+    return {
+      tia, scene, camera, renderer,
+      dispose() { renderer.setAnimationLoop(null); ro.disconnect(); tia.dispose(); renderer.dispose(); renderer.domElement.remove(); },
+    };
+  }
 }

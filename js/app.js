@@ -563,7 +563,7 @@ function reducedMotion() {
 
 
 // Mascot markup: AL's static pose image renders instantly and stays as
-// the fallback; the GPT-generated 3D model (js/tia-model.js) draws on
+// the fallback; the Claude-generated 3D model (js/tia-model.js) draws on
 // the canvas over it once Three.js + WebGL are ready (.tia-3d class).
 // Logo/favicon/avatar are untouched: still AL's app icon (initBrandLogo).
 function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
@@ -627,7 +627,7 @@ function tiaTalk() {
   }, 5000);
 }
 
-// ---------- 3D Tia renderer (GPT model, static-image fallback) ----------
+// ---------- 3D Tia renderer (Claude model, static-image fallback) ----------
 const TIA3D = {
   THREE: null, TiaModel: null, loading: null, failed: false,
   instances: new Map(), raf: 0, last: 0, observer: null,
@@ -675,15 +675,21 @@ async function initTiaInstance(el) {
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.setClearColor(0x000000, 0);
+    // Claude model is lit for ACES tone mapping (see its static mount());
+    // without it the strong studio lights would blow out.
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
     const scene = new THREE.Scene();
-    // GPT model framing (measured headlessly): bbox y 0.04..2.88, celebrate
-    // bounce peaks at y≈3.35. Center y≈1.55 at distance 5.7 (fov 35, stage
-    // aspect 0.92) fits the whole model plus bounce/sparkles.
+    // Claude model framing (visible bbox measured headlessly, all moods):
+    // x ±2.02 (happy/celebrate dashes), y -0.09..3.74 (happy jump + dash
+    // top); idle body y 0..2.84. Center y≈1.7 at distance 6.6 (fov 35,
+    // stage aspect 0.92) fits the full height and all but the outermost
+    // dash tips, without shrinking Tia herself.
     const camera = new THREE.PerspectiveCamera(35, 0.92, 0.1, 50);
-    camera.position.set(0, 1.6, 5.7);
-    camera.lookAt(0, 1.55, 0);
-    // No scene lights: the GPT model carries its own studio lighting
-    // (ambient + key + fill + rim); adding more would blow it out.
+    camera.position.set(0, 1.72, 6.6);
+    camera.lookAt(0, 1.7, 0);
+    // No scene lights: the Claude model carries its own studio lighting
+    // (ambient + hemisphere + key + rim + fill); adding more would blow it out.
     const model = new TIA3D.TiaModel();
     model.setMood(tiaMoodFor(el));
     scene.add(model.group);
