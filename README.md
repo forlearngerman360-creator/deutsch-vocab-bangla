@@ -65,11 +65,6 @@ AI ছাড়াও website পুরোপুরি চলবে; Tia তখ�
    - Value: তোমার key টা
    - (Optional) Name: `GEMINI_MODEL`, Value: অন্য model চাইলে তার নাম
      (default: `gemini-3.5-flash-lite`)
-   - AI Speaking-এর native German voice-এর জন্য একই key-ই যথেষ্ট
-     (`api/tts.js`, Gemini TTS)। Optional: `GEMINI_TTS_MODEL`
-     (default: `gemini-3.8-flash-tts`) আর `GEMINI_TTS_VOICE`
-     (default: `Aoede`)। TTS free quota ছোট, তাই voice cache হয় আর
-     quota শেষ হলে text conversation চলতে থাকে।
 3. **Deployments** থেকে latest deployment টা **Redeploy** করো, যাতে নতুন
    environment variable টা চালু হয়।
 

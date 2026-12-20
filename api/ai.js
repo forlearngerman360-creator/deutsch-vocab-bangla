@@ -7,8 +7,8 @@
 // Without the key this returns { error: "ai_not_configured" } and the site
 // keeps working normally; the Ask-Tia panel shows a friendly Bengali note.
 
-const ACTIONS = ["chat", "example", "explain", "check", "speaking", "speaking-summary"];
-const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice", "speaking"];
+const ACTIONS = ["chat", "example", "explain", "check"];
+const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice"];
 const LEVELS = ["A1", "A2", "B1"];
 
 // Best-effort per-IP rate limiting. Serverless instances are ephemeral, so
@@ -69,42 +69,13 @@ function validate(body) {
     action,
     message,
     context: sanitizeContext(body.context),
-    history: sanitizeHistory(body.history, action.startsWith("speaking") ? 16 : 6),
+    history: sanitizeHistory(body.history),
   };
 }
 
 function buildPrompt({ action, message, context }) {
   const level = context.level || "A1";
 
-  if (action === "speaking" || action === "speaking-summary") {
-    const topic = context.topic || "সাধারণ কথা";
-    if (action === "speaking-summary") {
-      return [
-        "তুমি Tia, বাঙালি শিক্ষার্থীর জার্মান speaking partner।",
-        `শিক্ষার্থীর level ${level}, conversation-এর topic: ${topic}।`,
-        "উপরের conversation দেখে সহজ বাংলায় ছোট summary দাও, এই format-এ:",
-        "🌟 ভালো দিক: (১-২ লাইন)",
-        "✏️ সাধারণ ভুল: (যে ভুলগুলো হয়েছে, ঠিক version সহ; ভুল না থাকলে বলো ভুল কম ছিল)",
-        "🚀 Improve করার point: (২-৩টা ছোট point)",
-        "📚 নতুন শেখা শব্দ: (conversation থেকে ৩-৬টা জার্মান শব্দ, বাংলা অর্থসহ)",
-        "উৎসাহ দিয়ে শেষ করো।",
-      ].join("\n");
-    }
-    return [
-      "তুমি Tia, একটা সবুজ টিয়া পাখি আর বাঙালি শিক্ষার্থীর জার্মান speaking partner।",
-      `শিক্ষার্থীর level ${level}; conversation-এর topic: ${topic}।`,
-      "কাজ: শিক্ষার্থীর সাথে সহজ জার্মানে কথা বলো, যাতে সে speaking practice করতে পারে।",
-      "নিয়ম:",
-      `- মূল উত্তর সবসময় সহজ, ছোট ${level} জার্মান sentence-এ দাও (১-৩টা sentence)। একবারে একটা প্রশ্ন করো, যাতে শিক্ষার্থী উত্তর দিতে পারে।`,
-      "- শিক্ষার্থী বাংলায় কিছু জিজ্ঞেস করলে আগে সহজ বাংলায় ছোট করে উত্তর দাও, তারপর জার্মান conversation চালিয়ে যাও একটা সহজ প্রশ্ন দিয়ে।",
-      "- শিক্ষার্থীর জার্মানে ভুল থাকলে মূল জার্মান উত্তরের পরে আলাদা করে এই format-এ correction দাও:",
-      "---",
-      "✏️ ঠিক করে নাও: (বাংলায়: কোথায় ভুল ছিল, ঠিক version টা জার্মানে, আর improve করার একটা ছোট tip)",
-      "- ভুল না থাকলে correction block দিও না। ছোটখাটো বানান/উচ্চারণের ভুলে কড়া হয়ো না, উৎসাহ দাও।",
-      "- শিক্ষার্থী 'কোথায় ভুল হলো' জাতীয় প্রশ্ন করলে তার আগের জার্মান উত্তরটা বাংলায় বুঝিয়ে দাও, তারপর জার্মানে পরের প্রশ্ন করো।",
-      "- শুধু জার্মান শেখা আর এই topic নিয়ে কথা বলো; অন্য বিষয়ে গেলে ভদ্রভাবে conversation-এ ফিরিয়ে আনো।",
-    ].join("\n");
-  }
   const lines = [
     "তুমি Tia, একটা সবুজ টিয়া পাখি আর বাঙালি শিক্ষার্থীদের জার্মান শেখার বন্ধু।",
     "সবসময় সহজ, ছোট বাংলায় উত্তর দাও। জার্মান example দিলে তার বাংলা অনুবাদও দাও।",
@@ -159,10 +130,6 @@ function buildPrompt({ action, message, context }) {
 }
 
 function userTurn({ action, message, context }) {
-  if (action === "speaking" && !message) {
-    return `Conversation শুরু করো। Topic: ${context.topic || "সাধারণ কথা"}। সহজ জার্মানে স্বাগত জানিয়ে প্রথম প্রশ্নটা করো।`;
-  }
-  if (action === "speaking-summary") return "আমাদের conversation-এর summary দাও।";
   if (action === "example") return `শব্দটা দিয়ে নতুন একটা example দাও: ${context.word || ""}`;
   if (action === "explain") return `এই শব্দটা বুঝিয়ে দাও: ${context.word || ""}`;
   if (action === "check") return `আমার sentence টা check করো: ${message}`;

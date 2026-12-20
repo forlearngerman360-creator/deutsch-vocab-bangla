@@ -137,7 +137,6 @@
     <nav class="tabs" aria-label="Main">
       <button class="tab active" data-tab="home"><span class="tab-icon" aria-hidden="true">⌂</span>আজকের শব্দ</button>
       <button class="tab" data-tab="practice"><span class="tab-icon" aria-hidden="true">▶</span>Practice</button>
-      <button class="tab" data-tab="speaking"><span class="tab-icon" aria-hidden="true">🎙️</span>AI Speaking</button>
       <button class="tab" data-tab="library"><span class="tab-icon" aria-hidden="true">▤</span>Library</button>
       <button class="tab" data-tab="progress"><span class="tab-icon" aria-hidden="true">↗</span>আমার progress</button>
       <button class="tab" data-tab="settings"><span class="tab-icon" aria-hidden="true">⚙</span>Settings</button>
@@ -243,66 +242,6 @@
       <div id="game-area"></div>
     </div>
 
-<div id="tab-speaking" class="tab-page hidden">
-      <div class="section-head">
-        <h2>🎙️ AI Speaking</h2>
-        <p class="muted">Tia-র সাথে জার্মানে কথা বলো। সে সহজ জার্মানে প্রশ্ন করবে, তুমি মুখে উত্তর দাও — ভুল হলে বাংলায় ঠিক করে দেবে।</p>
-      </div>
-      <div class="card speaking-card">
-        <div class="speaking-hero">
-          <div class="speaking-hero-text">
-            <p class="eyebrow">Topic বেছে নাও</p>
-            <h3>কী নিয়ে কথা বলবে?</h3>
-            <div class="topic-chips" id="speak-topics">
-              <button class="topic-chip" data-topic="নিজের পরিচয় (sich vorstellen)" type="button">🙋 নিজের পরিচয়</button>
-              <button class="topic-chip" data-topic="পরিবার (die Familie)" type="button">👨‍👩‍👧 পরিবার</button>
-              <button class="topic-chip" data-topic="আমার দিন (mein Tag)" type="button">🌅 আমার দিন</button>
-              <button class="topic-chip" data-topic="কেনাকাটা (einkaufen)" type="button">🛒 কেনাকাটা</button>
-              <button class="topic-chip" data-topic="খাবার (Essen und Trinken)" type="button">🍞 খাবার</button>
-              <button class="topic-chip" data-topic="কাজ ও পড়াশোনা (Arbeit und Studium)" type="button">💼 কাজ/পড়াশোনা</button>
-              <button class="topic-chip" data-topic="শহর (die Stadt)" type="button">🏙️ শহর</button>
-              <button class="topic-chip" data-topic="ছুটি ও ভ্রমণ (Urlaub und Reisen)" type="button">✈️ ছুটি</button>
-            </div>
-            <label for="speak-topic-input">অথবা নিজের topic লেখো (বাংলা বা জার্মানে)
-              <input id="speak-topic-input" type="text" maxlength="80" placeholder="যেমন: আমার শখ / mein Hobby">
-            </label>
-          </div>
-          <div class="speaking-mascot-wrap">
-            <div id="speaking-mascot"></div>
-            <button class="ask-badge" type="button">Ask me 💬</button>
-          </div>
-        </div>
-
-        <div id="speak-voice-note" class="voice-note hidden"></div>
-        <p class="voice-ai-note">🇩🇪 Tia-র voice এখন AI native German — আসল জার্মান উচ্চারণে শুনবে।</p>
-
-        <div class="speaking-controls">
-          <button id="speak-start" class="btn btn-primary btn-large" type="button">🎙️ কথা শুরু করো</button>
-          <button id="speak-end" class="btn btn-ghost hidden" type="button">শেষ করো + summary দেখো</button>
-        </div>
-
-        <div id="speak-messages" class="speak-messages"></div>
-        <p id="speak-status" class="speak-status" role="status"></p>
-
-        <div id="speak-input-area" class="hidden">
-          <div class="lang-toggle" role="group" aria-label="কোন ভাষায় বলবে">
-            <button id="speak-lang-de" class="active" type="button">🇩🇪 জার্মানে বলো</button>
-            <button id="speak-lang-bn" type="button">🇧🇩 বাংলায় বলো</button>
-          </div>
-          <div class="speak-input-row">
-            <button id="speak-mic" class="mic-btn" type="button" aria-label="Microphone দিয়ে বলো">🎙️</button>
-            <input id="speak-input" type="text" maxlength="500" autocomplete="off"
-                   placeholder="মুখে বলো, অথবা এখানে লিখে পাঠাও…">
-            <button id="speak-send" class="btn btn-primary" type="submit">পাঠাও</button>
-          </div>
-          <div class="speak-quick">
-            <button id="speak-where-wrong" class="ask-quick-btn" type="button">✏️ কোথায় ভুল হলো? improve করবো কীভাবে?</button>
-            <button id="speak-slower" class="ask-quick-btn" type="button">🐢 আবার ধীরে বলো</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <div id="tab-progress" class="tab-page hidden">
       <div class="section-head">
         <h2>আমার progress</h2>
@@ -356,7 +295,6 @@
     <nav class="bottom-nav" aria-label="Main mobile">
       <button class="tab bottom-tab active" data-tab="home"><span class="tab-icon" aria-hidden="true">⌂</span><span>আজ</span></button>
       <button class="tab bottom-tab" data-tab="practice"><span class="tab-icon" aria-hidden="true">▶</span><span>Practice</span></button>
-      <button class="tab bottom-tab" data-tab="speaking"><span class="tab-icon" aria-hidden="true">🎙️</span><span>Speaking</span></button>
       <button class="tab bottom-tab" data-tab="library"><span class="tab-icon" aria-hidden="true">▤</span><span>Library</span></button>
       <button class="tab bottom-tab" data-tab="progress"><span class="tab-icon" aria-hidden="true">↗</span><span>Progress</span></button>
       <button class="tab bottom-tab" data-tab="settings"><span class="tab-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
