@@ -1040,7 +1040,7 @@ function defaultProgress() {
     setupDone: false, level: "A1", dailyTarget: 10, name: "",
     learned: [], learnedAt: {}, weak: {}, today: null,
     streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
-    grammar: { done: [] },
+    grammar: { done: [] }, stars: {}, dailyStars: {},
   };
 }
 
@@ -1080,9 +1080,91 @@ function sanitizeProgress(raw) {
     done: p.grammar && Array.isArray(p.grammar.done)
       ? [...new Set(p.grammar.done.filter((id) => grammarIds.has(id)))] : [],
   };
+  const cleanStars = (obj) => obj && typeof obj === "object" && !Array.isArray(obj)
+    ? Object.fromEntries(Object.entries(obj)
+        .filter(([k, v]) => /^[a-z0-9:_-]{1,100}$/i.test(k) &&
+          Number.isFinite(Number(v)) && Number(v) > 0)
+        .map(([k, v]) => [k, Math.min(3, Math.floor(Number(v)))])) : {};
+  p.stars = cleanStars(p.stars); // gameKey -> best stars (1-3)
+  p.dailyStars = p.dailyStars && typeof p.dailyStars === "object" && !Array.isArray(p.dailyStars)
+    ? Object.fromEntries(Object.entries(p.dailyStars)
+        .filter(([d]) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .map(([d, v]) => [d, cleanStars(v)])
+        .filter(([, v]) => Object.keys(v).length)) : {};
   p.streak = Number.isFinite(p.streak) ? p.streak : 0;
   p.name = typeof p.name === "string" ? p.name.trim().slice(0, 40) : "";
   return p;
+}
+
+
+// ---------- 3-star game ratings ----------
+// 3 stars >=90%, 2 stars >=70%, 1 star >=40%, otherwise 0. Best-ever
+// stars stay on the game cards; Practice games also keep today's best
+// separately so the daily set's stars remain visible for that day.
+function starsForScore(score, total) {
+  if (!total) return 0;
+  const ratio = score / total;
+  return ratio >= .9 ? 3 : ratio >= .7 ? 2 : ratio >= .4 ? 1 : 0;
+}
+function bestStars(key) {
+  return progress && progress.stars ? progress.stars[key] || 0 : 0;
+}
+function todayStars(key) {
+  return progress && progress.dailyStars && progress.dailyStars[todayStr()]
+    ? progress.dailyStars[todayStr()][key] || 0 : 0;
+}
+async function awardStars(key, score, total, { daily = false } = {}) {
+  const earned = starsForScore(score, total);
+  if (!progress.stars || typeof progress.stars !== "object") progress.stars = {};
+  if (!progress.dailyStars || typeof progress.dailyStars !== "object") progress.dailyStars = {};
+  const previousBest = bestStars(key);
+  const best = Math.max(previousBest, earned);
+  if (best) progress.stars[key] = best;
+  let todayBest = null;
+  if (daily) {
+    const today = todayStr();
+    if (!progress.dailyStars[today]) progress.dailyStars[today] = {};
+    todayBest = Math.max(progress.dailyStars[today][key] || 0, earned);
+    if (todayBest) progress.dailyStars[today][key] = todayBest;
+    // Keep only the last 31 days of daily star history.
+    for (const d of Object.keys(progress.dailyStars).sort().slice(0, -31))
+      delete progress.dailyStars[d];
+  }
+  await persist();
+  renderGameStars();
+  return { earned, best, previousBest, isNewBest: earned > previousBest, todayBest };
+}
+function starHtml(count, { animated = false, small = false } = {}) {
+  const n = Math.max(0, Math.min(3, Math.floor(Number(count) || 0)));
+  return `<span class="game-stars${small ? " game-stars-small" : ""}" role="img" aria-label="${bn(n)} star পেয়েছো, ৩টার মধ্যে">${[1, 2, 3].map((i) =>
+    `<span class="game-star ${i <= n ? "filled" : "empty"}${animated && i <= n ? " pop" : ""}" style="--star-i:${i}" aria-hidden="true">★</span>`).join("")}</span>`;
+}
+function starMessage(earned) {
+  return earned === 3 ? "অসাধারণ! ৩ star-ই পেয়েছো! 🎉"
+    : earned === 2 ? "খুব ভালো! আরেকটু হলেই ৩ star ⭐"
+    : earned === 1 ? "১ star পেয়েছো — আবার খেললেই আরও star আসবে, তুমি পারবে! 💪"
+    : "এবার star আসেনি, কোনো ব্যাপার না — আবার খেলে star জিতে নাও! 💪";
+}
+function resultStarsHtml(award, score, total) {
+  return `<div class="result-stars">
+    ${starHtml(award.earned, { animated: true })}
+    <p class="result-stars-line"><strong>${bn(award.earned)} star</strong> · ${bn(score)}/${bn(total)} ঠিক
+      · সেরা ${starHtml(award.best, { small: true })}${award.isNewBest && award.earned ? " · নতুন সেরা! 🎉" : ""}</p>
+    <p class="muted result-stars-msg">${starMessage(award.earned)}</p>
+  </div>`;
+}
+function renderGameStars() {
+  if (!progress) return;
+  document.querySelectorAll("[data-game-stars]").forEach((el) => {
+    const key = el.dataset.gameStars;
+    const today = todayStars(key);
+    el.innerHTML = `${starHtml(bestStars(key), { small: true })}<span class="game-stars-note">${bestStars(key) ? "সেরা" : "star জেতো!"}${today ? ` · আজ ${bn(today)}★` : ""}</span>`;
+  });
+  document.querySelectorAll("[data-my-stars]").forEach((el) => {
+    el.innerHTML = starHtml(bestStars(el.dataset.myStars), { small: true });
+  });
+  const weak = $("weak-stars");
+  if (weak) weak.innerHTML = starHtml(bestStars("weak"), { small: true });
 }
 
 async function persist() {
@@ -1477,6 +1559,7 @@ function renderMyWords() {
   });
   const weakBtn = $("weak-practice-btn");
   if (weakBtn) weakBtn.disabled = !Object.keys(progress.weak).length;
+  renderGameStars();
 
   if (!words.length) {
     list.innerHTML = `<div class="search-empty my-words-empty">
@@ -1531,6 +1614,28 @@ function closeMyWordsGame() {
   setContext(null, "mywords", true);
   renderMyWords();
 }
+const MY_WORDS_SEQUENCE = ["meaning", "article", "flashcard", "sentence"];
+const MY_WORDS_STEP_LABELS = {
+  meaning: "অর্থ game", article: "der/die/das",
+  flashcard: "Flashcard", sentence: "Sentence বানাও",
+};
+function nextMyWordsStep(kind) {
+  const i = MY_WORDS_SEQUENCE.indexOf(kind);
+  return i >= 0 && i < MY_WORDS_SEQUENCE.length - 1
+    ? MY_WORDS_SEQUENCE[i + 1] : null;
+}
+function myNextStepButton(kind) {
+  const next = nextMyWordsStep(kind);
+  return next
+    ? `<button class="btn btn-primary btn-large" id="my-next-step" type="button">পরের ধাপ: ${MY_WORDS_STEP_LABELS[next]} →</button>`
+    : "";
+}
+function wireMyNextStep(container, kind) {
+  const next = nextMyWordsStep(kind);
+  const btn = container.querySelector("#my-next-step");
+  if (btn && next) btn.addEventListener("click", () => startMyWordsPractice(next));
+}
+
 function startMyWordsPractice(kind) {
   const words = myWords();
   if (!words.length) { renderMyWords(); return; }
@@ -1542,11 +1647,11 @@ function startMyWordsPractice(kind) {
   };
   if (kind === "sentence") { startSentenceMaking(words); return; }
   if (kind === "flashcard") {
-    startFlashcards({ pool: words, containerId: "my-words-game",
+    startFlashcards({ pool: words, containerId: "my-words-game", myStep: kind,
       mascotId: "my-words-mascot", title: titles.flashcard,
       onReturn: closeMyWordsGame, returnLabel: "← আমার শব্দে ফিরো" });
   } else {
-    startQuiz(kind, { pool: words, containerId: "my-words-game",
+    startQuiz(kind, { pool: words, containerId: "my-words-game", myStep: kind,
       mascotId: "my-words-mascot", title: titles[kind],
       onReturn: closeMyWordsGame, returnLabel: "← আমার শব্দে ফিরো" });
   }
@@ -1563,13 +1668,15 @@ function startSentenceMaking(words) {
   const area = $("my-words-game");
   const stage = (mood, bubble, main) => gameStage(mood, bubble, main, "my-words-mascot");
 
-  function finish() {
+  async function finish() {
     setContext(null, "sentence", true);
+    const award = await awardStars("mywords-sentence", score, cards.length);
     myWordsShell("আমার শব্দ · Sentence বানাও", stage(
-      score === cards.length ? "celebrate" : "happy",
-      score === cards.length ? "হুররে! 🎉" : "ভালো হচ্ছে! 💪", `
+      award.earned === 3 ? "celebrate" : award.earned ? "happy" : "sad",
+      award.earned === 3 ? "হুররে! 🎉" : award.earned === 1 ? "আবার খেলো, আরও star আসবে! 💪" : "ভালো হচ্ছে! 💪", `
       <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
-      <p class="game-question">Sentence practice শেষ: ${bn(score)}/${bn(cards.length)} ঠিক ✍️</p>
+      <p class="game-question">Sentence practice শেষ ✍️</p>
+      ${resultStarsHtml(award, score, cards.length)}
       <p class="muted">${score === cards.length
         ? "সব sentence ঠিক! অসাধারণ 🎉"
         : "যেগুলো পারোনি সেগুলো weak list-এ গেছে — weak practice-এ ঠিক করলেই বের হয়ে যাবে।"}</p>
@@ -1577,7 +1684,7 @@ function startSentenceMaking(words) {
         <button class="btn btn-ghost btn-large" id="sentence-return" type="button">← আমার শব্দে ফিরো</button>
         <button class="btn btn-primary btn-large" id="sentence-again" type="button">আবার খেলো</button>
       </div>`));
-    if (score === cards.length) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
+    if (award.earned === 3) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
     area.querySelector("#sentence-return").addEventListener("click", closeMyWordsGame);
     area.querySelector("#sentence-again").addEventListener("click",
       () => startSentenceMaking(myWords()));
@@ -1743,6 +1850,7 @@ function renderSettings() {
 }
 
 function renderAll() {
+  renderGameStars();
   renderHome();
   renderPath();
   renderProgress();
@@ -2411,7 +2519,7 @@ function renderPath() {
       const sub = node.type === "chest"
         ? (node.complete ? "নেওয়া হয়েছে" : node.unlocked ? "+৫০ XP নাও!" : "Checkpoint পাশ করো")
         : node.best
-          ? `সেরা ${bn(node.best)}%`
+          ? `সেরা ${bn(node.best)}%${bestStars(node.id) ? ` · ${"★".repeat(bestStars(node.id))}${"☆".repeat(3 - bestStars(node.id))}` : ""}`
           : node.type === "checkpoint"
             ? "মিশ্র test · ৭০% পেলে পাশ"
             : `${bn(node.words.length)}টা শব্দ`;
@@ -2514,6 +2622,7 @@ function startPathNode(unit, node) {
     shell: pathShell,
     limit: node.type === "checkpoint" ? 12 : node.words.length,
     passRatio,
+    starKey: node.id,
     onReturn: () => { renderPath(); window.scrollTo({ top: 0 }); },
     onComplete: async (score, total) => {
       const ratio = total ? score / total : 0;
@@ -2890,6 +2999,29 @@ function setGameMode(kind) {
   if (inGame) window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
 }
 
+// Practice sequence (AL): ১ অর্থ -> ২ Flashcard -> ৩ Article -> ৪ Weak.
+const PRACTICE_SEQUENCE = ["meaning", "flashcard", "article", "weak"];
+const PRACTICE_STEP_LABELS = {
+  meaning: "অর্থ game", flashcard: "Flashcard",
+  article: "Article game", weak: "Weak revision",
+};
+function nextPracticeStep(kind) {
+  const i = PRACTICE_SEQUENCE.indexOf(kind);
+  return i >= 0 && i < PRACTICE_SEQUENCE.length - 1
+    ? PRACTICE_SEQUENCE[i + 1] : null;
+}
+function practiceNextStepButton(kind) {
+  const next = nextPracticeStep(kind);
+  return next
+    ? `<button class="btn btn-primary btn-large" id="practice-next-step" type="button">পরের ধাপ: ${PRACTICE_STEP_LABELS[next]} →</button>`
+    : "";
+}
+function wirePracticeNextStep(container, kind) {
+  const next = nextPracticeStep(kind);
+  const btn = container.querySelector("#practice-next-step");
+  if (btn && next) btn.addEventListener("click", () => startGame(next));
+}
+
 function startGame(kind) {
   setGameMode(kind);
   if (kind === "flashcard") startFlashcards();
@@ -2923,6 +3055,9 @@ function startQuiz(kind, opts = {}) {
   }
 
   lastGameProgress = 0;
+  // অর্থ game direction: "de-bn" German word -> Bengali meaning,
+  // "bn-de" Bengali meaning -> German word. Chosen at game start.
+  let direction = opts.direction === "bn-de" ? "bn-de" : "de-bn";
   const questions = shuffle(pool).slice(0, opts.limit || 20);
   let i = 0, score = 0;
   const results = [];
@@ -2948,12 +3083,16 @@ function startQuiz(kind, opts = {}) {
     const ratio = questions.length ? score / questions.length : 0;
     const passRatio = opts.passRatio ?? .6;
     const goodScore = ratio >= passRatio;
+    const starKey = opts.starKey || (opts.pool ? `mywords-${kind}` : kind);
+    const award = await awardStars(starKey, score, questions.length,
+      { daily: !opts.pool && !opts.onComplete });
     const completionAction = opts.onComplete
       ? await opts.onComplete(score, questions.length) : null;
-    shell(titles[kind], stage(goodScore ? "celebrate" : "sad",
-        goodScore ? "হুররে! 🎉" : "কোনো ব্যাপার না, আবার চেষ্টা করো!", `
+    shell(titles[kind], stage(award.earned === 3 ? "celebrate" : award.earned ? "happy" : "sad",
+        award.earned === 3 ? "হুররে! ৩ star! 🎉" : award.earned === 1 ? "আবার খেলো, আরও star আসবে! 💪" : goodScore ? "হুররে! 🎉" : "কোনো ব্যাপার না, আবার চেষ্টা করো!", `
       <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
       <p class="game-question">${goodScore ? "Lesson complete! 🎉" : "আরেকটু practice করলেই হবে! 💪"}</p>
+      ${resultStarsHtml(award, score, questions.length)}
       <div class="result-tiles">
         <div class="result-tile"><span class="tile-icon">⭐</span><strong>${bn(score * 10)} XP</strong><small>XP পেয়েছো</small></div>
         <div class="result-tile"><span class="tile-icon">🎯</span><strong>${bn(questions.length ? Math.round((score / questions.length) * 100) : 0)}%</strong><small>ঠিক উত্তর (${bn(score)}/${bn(questions.length)})</small></div>
@@ -2967,12 +3106,17 @@ function startQuiz(kind, opts = {}) {
       ${right.length ? `<h3 class="result-head ok">✓ যেগুলো ঠিক হয়েছে (${bn(right.length)}টা)</h3><ul class="result-list">${right.map(row).join("")}</ul>` : ""}
       <div class="combined-actions">
         ${opts.onReturn ? `<button class="btn btn-ghost btn-large" id="game-return" type="button">${esc(opts.returnLabel || "← Path-এ ফিরো")}</button>` : ""}
-        <button class="btn ${completionAction ? "btn-secondary" : "btn-primary"} btn-large" id="game-again" type="button">${opts.onComplete ? "আবার চেষ্টা করো" : "আবার খেলো"}</button>
+        <button class="btn ${completionAction ? "btn-secondary" : "btn-primary"} btn-large" id="game-again" type="button">আবার খেলো</button>
         ${completionAction ? `<button class="btn btn-primary btn-large" id="game-next-step" type="button">${esc(completionAction.label)}</button>` : ""}
+        ${opts.myStep ? myNextStepButton(opts.myStep) : ""}
+        ${!opts.myStep && !opts.onComplete && !opts.pool ? practiceNextStepButton(kind) : ""}
       </div>`));
-    if (goodScore) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
-    else sfx.wrong();
-    q("game-again").addEventListener("click", () => startQuiz(kind, opts));
+    if (award.earned === 3 || goodScore) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
+    else if (!award.earned) sfx.wrong();
+    q("game-again").addEventListener("click",
+      () => startQuiz(kind, { ...opts, direction }));
+    if (opts.myStep) wireMyNextStep(container, opts.myStep);
+    else if (!opts.onComplete && !opts.pool) wirePracticeNextStep(container, kind);
     if (opts.onReturn) q("game-return").addEventListener("click", opts.onReturn);
     if (completionAction) q("game-next-step").addEventListener("click", completionAction.action);
   }
@@ -3104,47 +3248,84 @@ function startQuiz(kind, opts = {}) {
     q("combined-next").addEventListener("click", () => { i += 1; next(); });
   }
 
-  // Single-question card (meaning game + weak non-nouns), as before.
+  // Single-question card (meaning game + weak non-nouns).
+  // অর্থ game hides the article (AL): DE->BN shows the German word with
+  // no der/die/das; BN->DE options are article-free German words. The
+  // article is revealed in feedback and in the result review.
   function meaningCard(w) {
+    const bnDe = kind === "meaning" && direction === "bn-de";
     setContext(w, kind, false, "meaning");
-    const wrong = shuffle(WORDS.filter((x) => x.id !== w.id && x.meaning !== w.meaning)).slice(0, 3);
+    const wrong = shuffle(WORDS.filter((x) => x.id !== w.id &&
+      x.meaning !== w.meaning && x.word !== w.word)).slice(0, 3);
     const options = shuffle([w, ...wrong]);
     shell(titles[kind], stage("idle",
       i === 0 ? "শুরু করো, তুমি পারবে!" : "", `
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
-      <span class="question-label">Translate the word</span>
-      <div class="game-question">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
-      <div class="game-hint">এর বাংলা অর্থ কোনটা?</div>
+      <span class="question-label">${bnDe ? "বাংলা → German" : "German → বাংলা"}</span>
+      <div class="game-question">${bnDe ? esc(w.meaning) : `${esc(w.word)}${typePill(w)}`}</div>
+      <div class="game-hint">${bnDe ? "এর German শব্দ কোনটা?" : "এর বাংলা অর্থ কোনটা?"}</div>
       <div class="answer-list">${options.map((o, idx) =>
-        `<button class="answer-btn answer-option" data-answer="${esc(o.meaning)}"><span class="option-num">${bn(idx + 1)}</span><span>${esc(o.meaning)}</span></button>`).join("")}</div>
+        `<button class="answer-btn answer-option" data-answer-id="${o.id}"><span class="option-num">${bn(idx + 1)}</span><span>${bnDe ? esc(o.word) : esc(o.meaning)}</span></button>`).join("")}</div>
       <div class="game-feedback" id="game-feedback"></div>`));
 
     container.querySelectorAll(".answer-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        const correct = btn.dataset.answer === w.meaning;
+        const chosen = options.find((o) => o.id === btn.dataset.answerId);
+        const correct = chosen && chosen.id === w.id;
         setContext(w, kind, true, "meaning");
         container.querySelectorAll(".answer-btn").forEach((b) => {
           b.disabled = true;
-          if (b.dataset.answer === w.meaning) b.classList.add("correct");
+          if (b.dataset.answerId === w.id) b.classList.add("correct");
         });
         if (!correct) btn.classList.add("wrong");
         if (correct) score += 1;
         results.push({
           w, correct,
-          given: btn.dataset.answer,
-          rightAnswer: w.meaning,
+          given: bnDe ? (chosen ? chosen.word : "") : (chosen ? chosen.meaning : ""),
+          rightAnswer: bnDe
+            ? `${w.article ? w.article + " " : ""}${w.word}`
+            : w.meaning,
         });
-        q("game-feedback").textContent = correct
-          ? "✓ Correct! +১০ XP"
-          : `✗ ভুল। ঠিক উত্তর: ${w.meaning}`;
+        q("game-feedback").innerHTML = correct
+          ? `✓ Correct! +১০ XP${w.article ? ` · ${articleChip(w)}${esc(w.word)}` : ""}`
+          : `✗ ভুল। ঠিক উত্তর: ${bnDe
+              ? `${articleChip(w)}${esc(w.word)} — ${esc(w.meaning)}`
+              : `${esc(w.meaning)}${w.article ? ` (${articleChip(w)}${esc(w.word)})` : ""}`}`;
         if (correct) { sfx.correct(); setMascot(mascotId, "happy", pick(MASCOT_PRAISE)); }
         else { sfx.wrong(); setMascot(mascotId, "sad", pick(MASCOT_COMFORT)); }
         await recordAnswer(w, correct);
         i += 1;
-        setTimeout(next, correct ? 700 : 1600);
+        setTimeout(next, correct ? 900 : 1700);
       });
     });
+  }
+
+  // অর্থ game start: choose direction first (Practice + My Words).
+  function directionChooser() {
+    shell(titles[kind], stage("curious", "কোন দিক থেকে খেলবে? 🦜", `
+      <p class="game-question">অর্থ game</p>
+      <p class="muted">একটা direction বেছে নাও — দুই দিকেই star, weak আর শেখা একইভাবে হিসাব হবে।</p>
+      <div class="direction-choices">
+        <button class="direction-card" data-direction="de-bn" type="button">
+          <strong>German → বাংলা</strong>
+          <span>German শব্দ দেখে বাংলা অর্থ বেছে নাও</span>
+          <small>যেমন: Hund → ?</small>
+        </button>
+        <button class="direction-card" data-direction="bn-de" type="button">
+          <strong>বাংলা → German</strong>
+          <span>বাংলা অর্থ দেখে German শব্দ বেছে নাও</span>
+          <small>যেমন: কুকুর → ?</small>
+        </button>
+      </div>
+      ${opts.onReturn ? `<div class="combined-actions"><button class="btn btn-ghost btn-large" id="direction-return" type="button">${esc(opts.returnLabel || "← ফিরো")}</button></div>` : ""}`));
+    container.querySelectorAll("[data-direction]").forEach((b) =>
+      b.addEventListener("click", () => {
+        direction = b.dataset.direction;
+        sfx.select();
+        next();
+      }));
+    if (opts.onReturn) q("direction-return").addEventListener("click", opts.onReturn);
   }
 
   function next() {
@@ -3153,7 +3334,8 @@ function startQuiz(kind, opts = {}) {
     if (kind === "article" || ((kind === "weak" || kind === "checkpoint") && w.type === "noun")) combinedCard(w);
     else meaningCard(w);
   }
-  next();
+  if (kind === "meaning" && !opts.direction) directionChooser();
+  else next();
 }
 
 
@@ -3173,20 +3355,29 @@ function startFlashcards(opts = {}) {
   }
   lastGameProgress = 0;
   const cards = shuffle(pool);
-  let i = 0;
+  let i = 0, score = 0;
 
-  function next() {
+  async function next() {
     if (i >= cards.length) {
       setContext(null, "flashcard", true);
-      shell(title, stage("celebrate", "হুররে! 🎉", `
+      const starKey = opts.starKey || (opts.pool ? "mywords-flashcard" : "flashcard");
+      const award = await awardStars(starKey, score, cards.length,
+        { daily: !opts.pool });
+      shell(title, stage(award.earned === 3 ? "celebrate" : award.earned ? "happy" : "sad",
+        award.earned === 3 ? "হুররে! ৩ star! 🎉" : award.earned === 1 ? "আবার খেলো, আরও star আসবে! 💪" : "শেষ! 🎉", `
         <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
-        <p class="game-question">শেষ! 🎉</p>
+        <p class="game-question">Flashcard শেষ! 🎉</p>
+        ${resultStarsHtml(award, score, cards.length)}
         <p class="muted">“জানি না” বলা শব্দগুলো weak list-এ গেছে, পরে আবার revision হবে।</p>
         <div class="combined-actions">
           ${opts.onReturn ? `<button class="btn btn-ghost btn-large" id="flash-return" type="button">${esc(opts.returnLabel || "← ফিরো")}</button>` : ""}
-          <button class="btn btn-primary btn-large" id="game-again" type="button">আবার শুরু করো</button>
+          <button class="btn btn-primary btn-large" id="game-again" type="button">আবার খেলো</button>
+          ${opts.myStep ? myNextStepButton(opts.myStep) : ""}
+          ${!opts.myStep && !opts.pool ? practiceNextStepButton("flashcard") : ""}
         </div>`));
-      sfx.fanfare(); setTimeout(() => sfx.hurray(), 650);
+      if (opts.myStep) wireMyNextStep(container, opts.myStep);
+      else if (!opts.pool) wirePracticeNextStep(container, "flashcard");
+      if (award.earned === 3) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
       container.querySelector("#game-again").addEventListener("click",
         () => startFlashcards(opts));
       if (opts.onReturn) container.querySelector("#flash-return")
@@ -3197,7 +3388,7 @@ function startFlashcards(opts = {}) {
     setContext(w, "flashcard", false, "flashcard");
     shell(title, stage("idle",
       i === 0 ? "কার্ডটা উল্টে দেখো!" : "", `
-      <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(cards.length)}</div>
+      <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(cards.length)} · জানি ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / cards.length) * 100)}" style="width:${Math.round((i / cards.length) * 100)}%"></div></div>
       <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="কার্ড উল্টে অর্থ দেখো">
         <div class="flash-inner">
@@ -3242,6 +3433,7 @@ function startFlashcards(opts = {}) {
     container.querySelector("#flash-know").addEventListener("click", async () => {
       setContext(w, "flashcard", true, "flashcard");
       sfx.correct(); setMascot(mascotId, "happy", pick(MASCOT_PRAISE));
+      score += 1;
       await recordAnswer(w, true); i += 1; setTimeout(next, 650);
     });
     container.querySelector("#flash-dont").addEventListener("click", async () => {

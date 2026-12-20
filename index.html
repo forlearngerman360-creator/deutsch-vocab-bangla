@@ -348,10 +348,10 @@
         <button class="link-btn" id="quick-see-all" type="button">সব দেখো →</button>
       </div>
       <div class="quick-tiles">
-        <button class="quick-tile" data-quick-game="article" type="button"><span class="quick-icon qi-article">der?</span><strong>Article</strong><small>der · die · das</small></button>
-        <button class="quick-tile" data-quick-game="meaning" type="button"><span class="quick-icon qi-meaning">অ</span><strong>অর্থ</strong><small>বাংলা অর্থ বেছে নাও</small></button>
-        <button class="quick-tile" data-quick-game="flashcard" type="button"><span class="quick-icon qi-flash">▭</span><strong>Flashcard</strong><small>কার্ড উল্টে দেখো</small></button>
-        <button class="quick-tile" data-quick-game="weak" type="button"><span class="quick-icon qi-weak">↻</span><strong>Weak</strong><small>ভুলগুলো আবার</small></button>
+        <button class="quick-tile" data-quick-game="article" type="button"><span class="quick-icon qi-article">der?</span><strong>Article</strong><small>der · die · das</small><span class="quick-stars" data-game-stars="article"></span></button>
+        <button class="quick-tile" data-quick-game="meaning" type="button"><span class="quick-icon qi-meaning">অ</span><strong>অর্থ</strong><small>বাংলা অর্থ বেছে নাও</small><span class="quick-stars" data-game-stars="meaning"></span></button>
+        <button class="quick-tile" data-quick-game="flashcard" type="button"><span class="quick-icon qi-flash">▭</span><strong>Flashcard</strong><small>কার্ড উল্টে দেখো</small><span class="quick-stars" data-game-stars="flashcard"></span></button>
+        <button class="quick-tile" data-quick-game="weak" type="button"><span class="quick-icon qi-weak">↻</span><strong>Weak</strong><small>ভুলগুলো আবার</small><span class="quick-stars" data-game-stars="weak"></span></button>
       </div>
 
       <div class="section-head">
@@ -373,36 +373,40 @@
     <div id="tab-practice" class="tab-page hidden">
       <div class="section-head" id="practice-head">
         <h2>Practice</h2>
-        <p class="muted">একটা game বেছে নাও। ভুল হলে শব্দটা weak list-এ যাবে, পরে আবার revision হবে।</p>
+        <p class="muted">ধাপে ধাপে খেলো: ১ অর্থ → ২ Flashcard → ৩ Article → ৪ Weak। ৩ star জেতার চেষ্টা করো! ভুল হলে শব্দটা weak list-এ যাবে, পরে আবার revision হবে।</p>
       </div>
       <!-- Thin bar shown while a game is running (big cards collapse) -->
       <div id="practice-bar" class="practice-bar hidden" role="navigation" aria-label="Game বেছে নাও">
         <button id="game-back" class="game-back" type="button" aria-label="সব game-এ ফিরে যাও">← Back</button>
-        <button class="game-chip" data-game-chip="article" type="button">Article</button>
-        <button class="game-chip" data-game-chip="meaning" type="button">অর্থ</button>
-        <button class="game-chip" data-game-chip="flashcard" type="button">Flashcard</button>
-        <button class="game-chip" data-game-chip="weak" type="button">Weak</button>
+        <button class="game-chip" data-game-chip="meaning" type="button">১ অর্থ</button>
+        <button class="game-chip" data-game-chip="flashcard" type="button">২ Flashcard</button>
+        <button class="game-chip" data-game-chip="article" type="button">৩ Article</button>
+        <button class="game-chip" data-game-chip="weak" type="button">৪ Weak</button>
       </div>
       <div class="practice-menu" id="practice-menu">
-        <button class="practice-card" data-game="article">
-          <span class="practice-icon icon-article" aria-hidden="true">der?</span>
-          <strong>Article game</strong>
-          <span>der, die নাকি das? শব্দ দেখে article বেছে নাও।</span>
-        </button>
         <button class="practice-card" data-game="meaning">
           <span class="practice-icon" aria-hidden="true">অ</span>
-          <strong>অর্থ game</strong>
+          <strong>১. অর্থ game</strong>
           <span>German শব্দের ঠিক বাংলা অর্থ বেছে নাও।</span>
+          <span class="practice-stars" data-game-stars="meaning"></span>
         </button>
         <button class="practice-card" data-game="flashcard">
           <span class="practice-icon" aria-hidden="true">▭</span>
-          <strong>Flashcard</strong>
+          <strong>২. Flashcard</strong>
           <span>কার্ড উল্টে অর্থ দেখো, নিজেকে test করো।</span>
+          <span class="practice-stars" data-game-stars="flashcard"></span>
+        </button>
+        <button class="practice-card" data-game="article">
+          <span class="practice-icon icon-article" aria-hidden="true">der?</span>
+          <strong>৩. Article game</strong>
+          <span>der, die নাকি das? শব্দ দেখে article বেছে নাও।</span>
+          <span class="practice-stars" data-game-stars="article"></span>
         </button>
         <button class="practice-card" data-game="weak">
           <span class="practice-icon" aria-hidden="true">↻</span>
-          <strong>Weak শব্দ revision</strong>
+          <strong>৪. Weak শব্দ revision</strong>
           <span>যেগুলো ভুল করেছিলে, সেগুলো আবার practice করো।</span>
+          <span class="practice-stars" data-game-stars="weak"></span>
         </button>
       </div>
       <div id="game-area"></div>
@@ -422,11 +426,12 @@
             <p class="muted">যা যা শিখেছো সব এখানে তোমার নামে জমা আছে। এগুলো দিয়েই আবার practice করো — ভুল হলে weak list-এ যাবে।</p>
           </div>
         </div>
-        <div class="my-words-actions" role="group" aria-label="আমার শব্দ দিয়ে practice">
-          <button class="btn btn-secondary" type="button" data-my-practice="flashcard">🃏 Flashcard</button>
-          <button class="btn btn-secondary" type="button" data-my-practice="article">der/die/das</button>
-          <button class="btn btn-secondary" type="button" data-my-practice="meaning">অর্থ game</button>
-          <button class="btn btn-secondary" type="button" data-my-practice="sentence">✍️ Sentence বানাও</button>
+        <p class="muted my-words-sequence-note">ধাপে ধাপে practice করো: ১ অর্থ → ২ der/die/das → ৩ Flashcard → ৪ Sentence</p>
+        <div class="my-words-actions" role="group" aria-label="আমার শব্দ দিয়ে practice, ধাপ অনুযায়ী">
+          <button class="btn btn-secondary" type="button" data-my-practice="meaning">১. অর্থ game <span data-my-stars="mywords-meaning"></span></button>
+          <button class="btn btn-secondary" type="button" data-my-practice="article">২. der/die/das <span data-my-stars="mywords-article"></span></button>
+          <button class="btn btn-secondary" type="button" data-my-practice="flashcard">৩. 🃏 Flashcard <span data-my-stars="mywords-flashcard"></span></button>
+          <button class="btn btn-secondary" type="button" data-my-practice="sentence">৪. ✍️ Sentence বানাও <span data-my-stars="mywords-sentence"></span></button>
         </div>
         <div id="my-words-game"></div>
         <div class="vocab-search my-words-search" role="search">
@@ -441,7 +446,7 @@
       <div class="card progress-card">
         <h3>Weak শব্দ <span class="muted">(আরও practice দরকার)</span></h3>
         <div id="weak-list" class="chip-list"></div>
-        <button class="btn btn-secondary weak-practice-btn" id="weak-practice-btn" type="button">↻ Weak শব্দ practice করো</button>
+        <button class="btn btn-secondary weak-practice-btn" id="weak-practice-btn" type="button">↻ Weak শব্দ practice করো <span id="weak-stars"></span></button>
         <p class="muted weak-note">Weak practice-এ ঠিক উত্তর দিলে শব্দটা আস্তে আস্তে weak list থেকে বের হয়ে যাবে।</p>
       </div>
     </div>
