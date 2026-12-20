@@ -778,6 +778,29 @@ html[data-theme="dark"] .practice-card:nth-child(4) .practice-icon { background:
   display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap;
 }
 .article-legend { display: inline-flex; gap: 6px; align-items: center; }
+.fb-follow {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px 8px 9px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 8px 20px -10px var(--accent-shadow);
+  backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
+  -webkit-backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
+  color: var(--ink); font-weight: 700; font-size: .92rem; text-decoration: none;
+  transition: transform .18s ease, background .18s ease;
+}
+.fb-follow:hover { transform: translateY(-1px); background: var(--glass-strong); }
+.fb-follow:active { transform: translateY(0); }
+.fb-follow:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 3px; }
+.fb-follow-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: #1877f2; color: #fff; flex: none;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 4px 10px -4px rgba(24,119,242,.7);
+}
+@media (max-width: 560px) {
+  .footer { padding-bottom: 110px; }
+  .fb-follow { font-size: .88rem; padding: 7px 14px 7px 8px; }
+}
 
 /* ---------- Mascot Tia: AL's static 3D poses + CSS movement ---------- */
 .mascot-row { display: flex; justify-content: center; margin-top: 50px; }
