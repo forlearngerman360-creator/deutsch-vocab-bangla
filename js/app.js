@@ -1175,6 +1175,7 @@ const TYPE_SETS = {
 };
 function wordType(w) {
   if (!w) return "";
+  if (w.label) return w.label;
   if (w.type === "noun" || w.type === "verb") return w.type;
   for (const [label, set] of Object.entries(TYPE_SETS)) if (set.has(w.word)) return label;
   return "adverb";
@@ -1359,6 +1360,27 @@ function renderAll() {
 // ---------- Library ----------
 let libraryLevel = null; // null = level list, otherwise a level id like "A1"
 let libraryQuery = "";
+let libraryType = "all"; // word-type filter inside a level / search results
+const LIBRARY_TYPE_ORDER = ["noun", "verb", "adjective", "adverb", "preposition",
+  "pronoun", "question word", "number", "conjunction"];
+function libraryTypeChips(words) {
+  const counts = {};
+  words.forEach((w) => { const t = wordType(w); counts[t] = (counts[t] || 0) + 1; });
+  const types = LIBRARY_TYPE_ORDER.filter((t) => counts[t]);
+  if (!types.length) return "";
+  const chip = (value, label, count) =>
+    `<button class="lib-type-chip${libraryType === value ? " active" : ""}" data-library-type="${value}" type="button" aria-pressed="${libraryType === value}">${label} <span class="lib-type-count">${bn(count)}</span></button>`;
+  return `<div class="lib-type-filter" role="group" aria-label="Word type filter">${
+    chip("all", "All", words.length)}${types.map((t) =>
+      chip(t, t.charAt(0).toUpperCase() + t.slice(1), counts[t])).join("")}</div>`;
+}
+function wireLibraryTypeChips(box) {
+  box.querySelectorAll("[data-library-type]").forEach((b) =>
+    b.addEventListener("click", () => { libraryType = b.dataset.libraryType; renderLibrary(); }));
+}
+function filterByLibraryType(words) {
+  return libraryType === "all" ? words : words.filter((w) => wordType(w) === libraryType);
+}
 
 function normalizeSearch(value) {
   return String(value || "")
@@ -1422,7 +1444,8 @@ function renderLibrary() {
   const box = $("library-content");
   if (!box) return;
   if (libraryQuery.trim()) {
-    const results = searchWords(libraryQuery);
+    const allResults = searchWords(libraryQuery);
+    const results = filterByLibraryType(allResults);
     const shown = results.slice(0, 80);
     box.innerHTML = `
       <div class="section-head search-head">
@@ -1431,6 +1454,7 @@ function renderLibrary() {
           ? `${bn(results.length)}টা শব্দ পাওয়া গেছে${results.length > shown.length ? ` · প্রথম ${bn(shown.length)}টা দেখাচ্ছি, আরও নির্দিষ্ট করে লিখো` : ""}`
           : "পাওয়া যায়নি"}</p>
       </div>
+      ${libraryTypeChips(allResults)}
       ${results.length
         ? `<div class="word-list">${shown.map(libraryWordCard).join("")}</div>`
         : `<div class="search-empty">
@@ -1438,6 +1462,7 @@ function renderLibrary() {
              <h3>পাওয়া যায়নি</h3>
              <p class="muted">বানানটা একটু বদলে দেখো — umlaut ছাড়াও চলবে (universitat), অথবা বাংলা অর্থ লিখে খুঁজো।</p>
            </div>`}`;
+    wireLibraryTypeChips(box);
     return;
   }
   if (!libraryLevel) {
@@ -1451,26 +1476,29 @@ function renderLibrary() {
       </button>`;
     }).join("")}</div>`;
     box.querySelectorAll("[data-library-level]").forEach((b) =>
-      b.addEventListener("click", () => { libraryLevel = b.dataset.libraryLevel; renderLibrary(); }));
+      b.addEventListener("click", () => { libraryLevel = b.dataset.libraryLevel; libraryType = "all"; renderLibrary(); }));
     animateIn(box, "content-swap");
     return;
   }
 
   const words = WORDS.filter((w) => w.level === libraryLevel);
-  const topics = [...new Set(words.map((w) => w.topic))];
+  const shownWords = filterByLibraryType(words);
+  const topics = [...new Set(shownWords.map((w) => w.topic))];
   box.innerHTML = `
     <button class="btn btn-ghost library-back" id="library-back">← সব level</button>
     <div class="section-head">
       <h2>${esc(libraryLevel)} — মোট ${bn(words.length)}টা শব্দ</h2>
     </div>
+    ${libraryTypeChips(words)}
     ${words.length === 0
       ? `<p class="muted">এই level-এর শব্দ শীঘ্রই আসছে।</p>`
       : topics.map((t) => {
-          const inTopic = words.filter((w) => w.topic === t);
+          const inTopic = shownWords.filter((w) => w.topic === t);
           return `<h3 class="library-topic">${esc(t)} <span class="muted">(${bn(inTopic.length)}টা)</span></h3>
                   <div class="word-list">${inTopic.map(libraryWordCard).join("")}</div>`;
         }).join("")}`;
-  $("library-back").addEventListener("click", () => { libraryLevel = null; renderLibrary(); });
+  $("library-back").addEventListener("click", () => { libraryLevel = null; libraryType = "all"; renderLibrary(); });
+  wireLibraryTypeChips(box);
   animateIn(box, "content-swap");
 }
 

@@ -5,6 +5,13 @@
 (der/die/das) practice game সহ। প্রত্যেক user-এর progress তার নিজের
 account-এ save থাকে।
 
+## শব্দের source
+
+A1 শব্দভাণ্ডার এসেছে **Goethe-Institut-এর পরীক্ষার Wortliste** থেকে
+(Goethe-Zertifikat A1 Start Deutsch 1 Wortliste, Deutsch/English/বাংলা) —
+বাংলা অর্থ ওই তালিকা থেকেই, উদাহরণ sentence গুলো নিজেদের বানানো।
+পরের level (A2/B1)-এর শব্দও Goethe Wortliste থেকেই আসবে।
+
 ## Features
 
 - Email + password account, Google login, password reset email (phone/SMS নেই)
