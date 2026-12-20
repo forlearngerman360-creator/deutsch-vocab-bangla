@@ -1,7 +1,7 @@
 /* Deutsch Wortschatz — premium GREEN + WHITE glass theme (Tia's colors).
    Frosted glass cards over a soft white/mint backdrop with blurred green
    orbs, green-gradient pill buttons with gloss, mascot hero, streak/XP
-   cards, floating glass navigation. Original assets/branding: Tia the
+   cards, floating glass navigation. Original branding: Tia the
    green parrot + Bengali UI. Article colors kept: der blue, die red,
    das green. */
 
@@ -1593,4 +1593,22 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
 @media (prefers-reduced-motion: reduce) {
   .path-node.current { animation: none; }
   .path-start-bubble { animation: none; }
+}
+
+/* ---------- Tia image mascot (AL's 3D artwork) ---------- */
+.mascot-img { width: 100%; height: auto; display: block; user-select: none; -webkit-user-drag: none;
+  filter: drop-shadow(0 14px 18px rgba(7, 90, 45, .30)); transform-origin: 50% 92%; }
+html[data-theme="dark"] .mascot-img {
+  filter: drop-shadow(0 0 16px rgba(87, 227, 137, .40)) drop-shadow(0 14px 18px rgba(0, 0, 0, .45)); }
+.logo-img, .ask-avatar { border-radius: 26%; object-fit: cover; }
+.mascot.mood-idle .mascot-img { animation: mascot-bob 2.6s ease-in-out infinite; }
+.mascot-home.mood-idle .mascot-img { animation: tia-waddle .55s ease-in-out infinite alternate; }
+@keyframes tia-waddle { from { transform: rotate(-3.5deg) translateY(0); } to { transform: rotate(3.5deg) translateY(-4px); } }
+.mascot.mood-curious .mascot-img { animation: tia-curious-tilt 1.6s ease-in-out infinite; }
+@keyframes tia-curious-tilt { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(3deg) translateY(-2px); } }
+.mascot.mood-happy .mascot-img { animation: mascot-jump .62s cubic-bezier(.2,.9,.3,1.3) 2; }
+.mascot.mood-sad .mascot-img { animation: mascot-droop .7s ease forwards; }
+.mascot.mood-celebrate .mascot-img { animation: mascot-dance .55s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .mascot-img, .mascot-stage { animation: none !important; }
 }
