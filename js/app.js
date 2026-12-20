@@ -2492,14 +2492,37 @@ function friendlyError(err) {
   const map = {
     "auth/email-already-in-use": "এই email দিয়ে আগেই account আছে। Login করো।",
     "auth/invalid-email": "Email টা ঠিকমতো লেখো।",
+    "auth/missing-email": "আগে তোমার email টা লেখো।",
+    "auth/missing-password": "Password টা লেখো।",
     "auth/weak-password": "Password কমপক্ষে ৬ অক্ষরের হতে হবে।",
     "auth/user-not-found": "এই email-এ কোনো account নেই। আগে account খোলো।",
     "auth/wrong-password": "Password ভুল। আবার চেষ্টা করো, বা reset করো।",
     "auth/invalid-credential": "Email বা password ভুল। আবার চেষ্টা করো।",
+    "auth/invalid-login-credentials": "Email বা password ভুল। আবার চেষ্টা করো।",
+    "auth/user-disabled": "এই account টা বন্ধ করা আছে।",
     "auth/too-many-requests": "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করো।",
+    "auth/popup-blocked": "Browser Google login-এর window আটকে দিয়েছে। আবার চেষ্টা করো, এবার সরাসরি Google-এ নিয়ে যাবে।",
     "auth/popup-closed-by-user": "Google login-এর window বন্ধ হয়ে গেছে। আবার চেষ্টা করো।",
+    "auth/cancelled-popup-request": "Google login বাতিল হয়ে গেছে। আবার চেষ্টা করো।",
+    "auth/network-request-failed": "Internet connection-এ সমস্যা হচ্ছে। Connection দেখে আবার চেষ্টা করো।",
+    "auth/operation-not-allowed": "এই login পদ্ধতি এখন চালু নেই। Email দিয়ে login করো।",
+    "auth/unauthorized-domain": "এই website থেকে Google login এখনো অনুমতি পায়নি। Email দিয়ে login করো।",
+    "auth/account-exists-with-different-credential": "এই email দিয়ে আগেই অন্য পদ্ধতিতে account আছে। ওই পদ্ধতিতে login করো।",
+    "auth/credential-already-in-use": "এই account আগেই অন্য কারো সাথে যুক্ত আছে।",
+    "auth/expired-action-code": "Link টার মেয়াদ শেষ হয়ে গেছে। আবার নতুন link পাঠাও।",
+    "auth/invalid-action-code": "Link টা ঠিক নেই বা আগেই ব্যবহার হয়ে গেছে। আবার নতুন link পাঠাও।",
+    "auth/requires-recent-login": "নিরাপত্তার জন্য আবার login করে চেষ্টা করো।",
+    "auth/quota-exceeded": "আজকের limit শেষ। কাল আবার চেষ্টা করো।",
+    "auth/web-storage-unsupported": "Browser-এর storage বন্ধ আছে। চালু করে আবার চেষ্টা করো।",
+    "auth/internal-error": "কিছু একটা ভুল হয়েছে। একটু পরে আবার চেষ্টা করো।",
   };
-  return map[code] || (err && err.message) || "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করো।";
+  if (map[code]) return map[code];
+  // Never show raw Firebase/English error text. Only our own Bengali
+  // messages (demo mode etc.) pass through; anything else gets a
+  // friendly generic Bengali message.
+  const msg = err && err.message ? String(err.message) : "";
+  if (!code && /[\u0980-\u09FF]/.test(msg)) return msg;
+  return "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করো।";
 }
 
 function wireAuth() {
@@ -2705,4 +2728,7 @@ initAuth(async (u) => {
     show("app-view");
     renderAll();
   }
+}, (err) => {
+  // Redirect Google sign-in failed — show why, in Bengali.
+  authMsg(friendlyError(err));
 });

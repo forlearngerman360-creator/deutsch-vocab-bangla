@@ -44,9 +44,19 @@ async function hashPassword(salt, password) {
 // ---------- Public API ----------
 // onUser(user|null) is called whenever login state changes.
 // user = { uid, email, displayName }
-export async function initAuth(onUser) {
+// onError(err) (optional) receives redirect sign-in errors so the UI can
+// show a friendly message instead of failing silently.
+export async function initAuth(onUser, onError) {
   if (FIREBASE_MODE) {
     const { auth, authMod } = await loadFirebase();
+    // Complete a Google sign-in that fell back to redirect (popup blocked).
+    // onAuthStateChanged below then fires with the signed-in user, which
+    // loads their progress as usual.
+    try {
+      await authMod.getRedirectResult(auth);
+    } catch (err) {
+      if (onError) onError(err);
+    }
     authMod.onAuthStateChanged(auth, (u) => {
       onUser(u ? { uid: u.uid, email: u.email, displayName: u.displayName || "" } : null);
     });
@@ -92,7 +102,25 @@ export async function signIn(email, password) {
 export async function signInGoogle() {
   if (FIREBASE_MODE) {
     const { auth, authMod } = await loadFirebase();
-    await authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider());
+    const provider = new authMod.GoogleAuthProvider();
+    const startedAt = Date.now();
+    try {
+      await authMod.signInWithPopup(auth, provider);
+    } catch (err) {
+      const code = err && err.code ? err.code : "";
+      // Some browsers block the popup outright; others close it instantly,
+      // which surfaces as popup-closed-by-user. Either way, fall back to a
+      // full-page redirect — initAuth() completes it via getRedirectResult.
+      // A popup the user deliberately closed after a moment is not retried.
+      const blocked = code === "auth/popup-blocked";
+      const closedInstantly =
+        code === "auth/popup-closed-by-user" && Date.now() - startedAt < 1500;
+      if (blocked || closedInstantly) {
+        await authMod.signInWithRedirect(auth, provider);
+        return;
+      }
+      throw err;
+    }
     return;
   }
   throw new Error("Demo mode-এ Google login নেই। Firebase connect করলে চালু হবে। আপাতত email দিয়ে account খোলো।");
