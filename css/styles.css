@@ -852,46 +852,12 @@ html[data-theme="dark"] .practice-card:nth-child(4) .practice-icon { background:
 .support-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
 .support-btn:active { transform: translateY(0); }
 .support-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.leaderboard-card {
-  flex: 1 1 100%; max-width: 560px; margin: 0 auto 6px; width: 100%;
-  padding: 18px 20px; border-radius: 20px; position: relative; overflow: hidden;
-  background: var(--glass); border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-highlight), 0 14px 34px -18px var(--accent-shadow);
-  backdrop-filter: saturate(1.6) blur(6px);
-  -webkit-backdrop-filter: saturate(1.6) blur(6px);
-  text-align: center;
-}
-.leaderboard-card::before {
-  content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
-  background: linear-gradient(90deg, #111 0 33%, #dd0000 33% 66%, var(--gold) 66% 100%);
-  opacity: .85;
-}
-.leaderboard-card h2 { margin: 0 0 5px; font-size: 1.02rem; font-weight: 800; color: var(--ink); }
-.leaderboard-card > p { margin: 0 0 12px; font-size: .9rem; line-height: 1.6; color: var(--muted); }
-.leaderboard-frame {
-  max-width: 560px; margin: 0 auto;
-  border-radius: 18px; overflow: hidden;
-  border: 0; padding: 14px 12px;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(46, 204, 113, .22), transparent 60%),
-    linear-gradient(160deg, #0b2e1d 0%, #071a11 55%, #040d08 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 18px 36px -20px rgba(4, 40, 24, .65);
-  color-scheme: dark;
-}
-.leaderboard-frame iframe {
-  display: block; width: 100%; height: 360px; border: 0;
-  background: transparent; color-scheme: dark;
-}
-.leaderboard-fallback { margin: 10px 0 0 !important; font-size: .82rem !important; }
 @media (max-width: 560px) {
   .footer { padding-bottom: 110px; }
   .fb-follow { font-size: .88rem; padding: 7px 14px 7px 8px; }
   .support-card { flex-direction: column; text-align: center; padding: 18px 16px; }
   .support-tia { width: 64px; height: 64px; }
   .support-btn { width: 100%; justify-content: center; }
-  .leaderboard-card { padding: 16px 12px; }
-  .leaderboard-frame { padding: 10px 6px; border-radius: 14px; }
-  .leaderboard-frame iframe { height: 340px; }
 }
 
 /* ---------- Mascot Tia: AL's static 3D poses + CSS movement ---------- */
