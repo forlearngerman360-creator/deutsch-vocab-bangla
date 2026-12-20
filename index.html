@@ -206,11 +206,19 @@
     </div>
 
     <div id="tab-practice" class="tab-page hidden">
-      <div class="section-head">
+      <div class="section-head" id="practice-head">
         <h2>Practice</h2>
         <p class="muted">একটা game বেছে নাও। ভুল হলে শব্দটা weak list-এ যাবে, পরে আবার revision হবে।</p>
       </div>
-      <div class="practice-menu">
+      <!-- Thin bar shown while a game is running (big cards collapse) -->
+      <div id="practice-bar" class="practice-bar hidden" role="navigation" aria-label="Game বেছে নাও">
+        <button id="game-back" class="game-back" type="button" aria-label="সব game-এ ফিরে যাও">← Back</button>
+        <button class="game-chip" data-game-chip="article" type="button">Article</button>
+        <button class="game-chip" data-game-chip="meaning" type="button">অর্থ</button>
+        <button class="game-chip" data-game-chip="flashcard" type="button">Flashcard</button>
+        <button class="game-chip" data-game-chip="weak" type="button">Weak</button>
+      </div>
+      <div class="practice-menu" id="practice-menu">
         <button class="practice-card" data-game="article">
           <span class="practice-icon icon-article" aria-hidden="true">der?</span>
           <strong>Article game</strong>

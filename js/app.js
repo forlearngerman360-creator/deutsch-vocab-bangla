@@ -958,6 +958,8 @@ function switchTab(name) {
   document.querySelectorAll(".tab-page").forEach((p) =>
     p.classList.toggle("hidden", p.id !== "tab-" + name));
   positionIndicators(true);
+  // Compact game chrome (hidden demo banner) only on the Practice tab.
+  document.body.classList.toggle("game-active", name === "practice" && Boolean(activeGame));
   if (changed) animateIn($("tab-" + name), dir === "right" ? "page-enter-right" : "page-enter-left");
 }
 
@@ -1243,6 +1245,49 @@ function gameMascotRow(mood = "idle", bubble = "") {
   </div>`;
 }
 
+// One-screen stage: main column (progress, card, options, actions) with
+// Tia in a side column beside the card (small corner column on mobile).
+function gameStage(mood, bubble, mainHtml) {
+  return `<div class="game-stage">
+    <div class="game-main">${mainHtml}</div>
+    <aside class="game-side">${gameMascotRow(mood, bubble)}</aside>
+  </div>`;
+}
+
+// While a game runs, the big selection cards collapse into a thin chip
+// bar (current game highlighted) with a Back button; the demo banner
+// hides too so the whole game fits one screen without scrolling.
+let activeGame = null;
+function setGameMode(kind) {
+  activeGame = kind;
+  const inGame = Boolean(kind);
+  document.body.classList.toggle("game-active", inGame);
+  const tab = $("tab-practice");
+  if (tab) tab.classList.toggle("game-active", inGame);
+  const bar = $("practice-bar"), menu = $("practice-menu"), head = $("practice-head");
+  if (bar) bar.classList.toggle("hidden", !inGame);
+  if (menu) menu.classList.toggle("hidden", inGame);
+  if (head) head.classList.toggle("hidden", inGame);
+  document.querySelectorAll("[data-game-chip]").forEach((chip) => {
+    const on = chip.dataset.gameChip === kind;
+    chip.classList.toggle("active", on);
+    chip.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  if (inGame) window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+}
+
+function startGame(kind) {
+  setGameMode(kind);
+  if (kind === "flashcard") startFlashcards();
+  else startQuiz(kind);
+}
+
+function exitGame() {
+  setGameMode(null);
+  $("game-area").innerHTML = "";
+  setContext(null, "practice", true);
+}
+
 function startQuiz(kind) {
   let pool;
   if (kind === "article") pool = practicePool().filter((w) => w.type === "noun");
@@ -1279,9 +1324,8 @@ function startQuiz(kind) {
           : `তুমি দিয়েছিলে: ${esc(r.given)} · ঠিক উত্তর: ${esc(r.rightAnswer)}`}</span>
       </li>`;
     const goodScore = questions.length > 0 && score / questions.length >= 0.6;
-    gameShell(titles[kind], `
-      ${gameMascotRow(goodScore ? "celebrate" : "sad",
-        goodScore ? "হুররে! 🎉" : "কোনো ব্যাপার না, আবার চেষ্টা করো!")}
+    gameShell(titles[kind], gameStage(goodScore ? "celebrate" : "sad",
+        goodScore ? "হুররে! 🎉" : "কোনো ব্যাপার না, আবার চেষ্টা করো!", `
       <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
       <p class="game-question">Lesson complete! 🎉</p>
       <div class="result-tiles">
@@ -1292,7 +1336,7 @@ function startQuiz(kind) {
       <p class="muted">${score === questions.length ? "সব ঠিক! অসাধারণ 🎉" : "ভুলগুলো weak list-এ গেছে, পরে আবার revision হবে।"}</p>
       ${wrong.length ? `<h3 class="result-head bad">✗ যেগুলো ভুল হয়েছে (${bn(wrong.length)}টা)</h3><ul class="result-list">${wrong.map(row).join("")}</ul>` : ""}
       ${right.length ? `<h3 class="result-head ok">✓ যেগুলো ঠিক হয়েছে (${bn(right.length)}টা)</h3><ul class="result-list">${right.map(row).join("")}</ul>` : ""}
-      <button class="btn btn-primary" id="game-again">আবার খেলো</button>`);
+      <button class="btn btn-primary" id="game-again">আবার খেলো</button>`));
     if (goodScore) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
     else sfx.wrong();
     $("game-again").addEventListener("click", () => startQuiz(kind));
@@ -1309,8 +1353,8 @@ function startQuiz(kind) {
     const meaningOptions = shuffle([w, ...wrongMeanings]);
     let selArticle = null, selMeaning = null, answered = false;
 
-    gameShell(titles[kind], `
-      ${gameMascotRow("idle", i === 0 ? "article আর অর্থ — দুইটাই বেছে নাও!" : "")}
+    gameShell(titles[kind], gameStage("idle",
+      i === 0 ? "article আর অর্থ — দুইটাই বেছে নাও!" : "", `
       <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
       <div class="flashcard combined-card" id="combined-card" role="button" tabindex="0"
@@ -1347,7 +1391,7 @@ function startQuiz(kind) {
       <div class="combined-actions">
         <button class="btn btn-primary btn-large" id="combined-check" disabled>Check করো ✓</button>
         <button class="btn btn-primary btn-large hidden" id="combined-next">পরের কার্ড →</button>
-      </div>`);
+      </div>`));
 
     const syncCheck = () => {
       $("combined-check").disabled = !(selArticle && selMeaning);
@@ -1430,8 +1474,8 @@ function startQuiz(kind) {
     setContext(w, kind, false, "meaning");
     const wrong = shuffle(WORDS.filter((x) => x.id !== w.id && x.meaning !== w.meaning)).slice(0, 3);
     const options = shuffle([w, ...wrong]);
-    gameShell(titles[kind], `
-      ${gameMascotRow("idle", i === 0 ? "শুরু করো, তুমি পারবে!" : "")}
+    gameShell(titles[kind], gameStage("idle",
+      i === 0 ? "শুরু করো, তুমি পারবে!" : "", `
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
       <span class="question-label">Translate the word</span>
@@ -1439,7 +1483,7 @@ function startQuiz(kind) {
       <div class="game-hint">এর বাংলা অর্থ কোনটা?</div>
       <div class="answer-list">${options.map((o, idx) =>
         `<button class="answer-btn answer-option" data-answer="${esc(o.meaning)}"><span class="option-num">${bn(idx + 1)}</span><span>${esc(o.meaning)}</span></button>`).join("")}</div>
-      <div class="game-feedback" id="game-feedback"></div>`);
+      <div class="game-feedback" id="game-feedback"></div>`));
 
     document.querySelectorAll(".answer-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -1491,19 +1535,18 @@ function startFlashcards() {
   function next() {
     if (i >= cards.length) {
       setContext(null, "flashcard", true);
-      gameShell("Flashcard", `
-        ${gameMascotRow("celebrate", "হুররে! 🎉")}
+      gameShell("Flashcard", gameStage("celebrate", "হুররে! 🎉", `
         <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
         <p class="game-question">শেষ! 🎉</p>
-        <button class="btn btn-primary" id="game-again">আবার শুরু করো</button>`);
+        <button class="btn btn-primary" id="game-again">আবার শুরু করো</button>`));
       sfx.fanfare(); setTimeout(() => sfx.hurray(), 650);
       $("game-again").addEventListener("click", startFlashcards);
       return;
     }
     const w = cards[i];
     setContext(w, "flashcard", false, "flashcard");
-    gameShell("Flashcard", `
-      ${gameMascotRow("idle", i === 0 ? "কার্ডটা উল্টে দেখো!" : "")}
+    gameShell("Flashcard", gameStage("idle",
+      i === 0 ? "কার্ডটা উল্টে দেখো!" : "", `
       <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(cards.length)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / cards.length) * 100)}" style="width:${Math.round((i / cards.length) * 100)}%"></div></div>
       <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="কার্ড উল্টে অর্থ দেখো">
@@ -1527,7 +1570,7 @@ function startFlashcards() {
       <div class="answer-row hidden" id="flash-actions">
         <button class="answer-btn correct" id="flash-know">জানি ✓</button>
         <button class="answer-btn wrong" id="flash-dont">জানি না ✗</button>
-      </div>`);
+      </div>`));
     const flip = () => {
       sfx.flip();
       const card = $("flashcard");
@@ -1654,14 +1697,18 @@ function wireApp() {
   const featured = $("featured-lesson");
   if (featured) featured.addEventListener("click", () => {
     document.querySelector('[data-tab="practice"]').click();
-    startQuiz("article");
+    startGame("article");
   });
   document.querySelectorAll(".practice-card").forEach((card) => {
-    card.addEventListener("click", () => {
-      if (card.dataset.game === "flashcard") startFlashcards();
-      else startQuiz(card.dataset.game);
+    card.addEventListener("click", () => startGame(card.dataset.game));
+  });
+  document.querySelectorAll("[data-game-chip]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      if (chip.dataset.gameChip !== activeGame) startGame(chip.dataset.gameChip);
     });
   });
+  const gameBack = $("game-back");
+  if (gameBack) gameBack.addEventListener("click", exitGame);
   document.querySelectorAll("#settings-targets .option").forEach((b) => {
     b.addEventListener("click", async () => {
       progress.dailyTarget = Number(b.dataset.target);
