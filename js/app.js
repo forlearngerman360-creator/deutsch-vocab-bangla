@@ -532,19 +532,106 @@ const HOME_LINES = [
   "একটা শব্দ আজ ভালো করে শিখলেই জিত!",
 ];
 
-// Tia artwork: AL's Gemini-generated 3D character (5 poses, transparent WebP).
-// Artwork is embedded as base64 data URIs in js/assets.js (TIA_ASSETS),
-// loaded before this module; source files are kept locally.
-const MASCOT_IMAGES = {
-  idle: TIA_ASSETS.idle,
-  walk: TIA_ASSETS.walk,
-  happy: TIA_ASSETS.happy,
-  sad: TIA_ASSETS.sad,
-  curious: TIA_ASSETS.curious,
-  celebrate: TIA_ASSETS.happy,
-};
-// Preload poses so mood changes never flash.
-Object.values(MASCOT_IMAGES).forEach((src) => { const i = new Image(); i.src = src; });
+// Tia is hand-coded animated SVG matching AL's 2D reference sheet
+// (chubby round green parrot, huge glossy eyes, cream face patch + belly,
+// layered feather wings, leaf + golden feather sprout). Every part is a
+// separate group so moods can move wings/feet/head/eyes independently.
+// The 3D app-icon logo (TIA_ASSETS.logo) is unchanged.
+let mascotUid = 0;
+function mascotSvg() {
+  const u = `tia${++mascotUid}`;
+  const feather = "M0 0 C-13 12 -16 32 -9 50 C-4 61 8 61 12 49 C16 33 10 12 0 0 Z";
+  const wing = (side) => {
+    const sx = 110 + side * 66;
+    const parts = [[-38, .8], [-14, .92], [12, .95], [38, .84]].map(([ang, ln]) => {
+      const rot = -side * 18 + (side < 0 ? ang : -ang);
+      return `<path d="${feather}" transform="translate(${sx} 134) rotate(${rot}) scale(1.18 ${ln * 1.22})"/>`;
+    }).join("");
+    return `<g fill="url(#${u}-wing) #35a102" stroke="#14532d" stroke-width="3.2" stroke-linejoin="round">${parts}</g>`;
+  };
+  const eye = (cx, dir) => `
+    <g class="eye">
+      <ellipse cx="${cx}" cy="101" rx="21" ry="24" fill="#ffffff" stroke="#14532d" stroke-width="3"/>
+      <g class="pupil">
+        <ellipse cx="${cx + dir * 2}" cy="104" rx="16" ry="20" fill="#141414"/>
+        <circle cx="${cx - 5}" cy="94" r="6" fill="#ffffff"/>
+        <circle cx="${cx + 9}" cy="112" r="3" fill="#ffffff" opacity=".9"/>
+      </g>
+    </g>`;
+  return `<svg class="mascot-svg" viewBox="-24 -6 268 252" role="img" aria-label="Tia" focusable="false">
+  <defs>
+    <radialGradient id="${u}-body" cx="42%" cy="30%" r="85%">
+      <stop offset="0%" stop-color="#8bf04a"/><stop offset="55%" stop-color="#58cc02"/><stop offset="100%" stop-color="#3da302"/>
+    </radialGradient>
+    <radialGradient id="${u}-cream" cx="50%" cy="35%" r="80%">
+      <stop offset="0%" stop-color="#fffbe8"/><stop offset="100%" stop-color="#fdf0c0"/>
+    </radialGradient>
+    <linearGradient id="${u}-wing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6fdc2e"/><stop offset="100%" stop-color="#35a102"/>
+    </linearGradient>
+    <linearGradient id="${u}-leaf" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2fae3f"/><stop offset="100%" stop-color="#7ee83e"/>
+    </linearGradient>
+    <linearGradient id="${u}-gold" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ffd34d"/>
+    </linearGradient>
+    <linearGradient id="${u}-beak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffb020"/><stop offset="100%" stop-color="#f5820b"/>
+    </linearGradient>
+  </defs>
+  <g class="mascot-whole">
+    <g class="tail" fill="url(#${u}-wing) #35a102" stroke="#14532d" stroke-width="3" stroke-linejoin="round">
+      <path d="M62 186 C46 182 34 188 28 200 C40 204 54 200 62 194 Z"/>
+      <path d="M64 198 C52 200 44 208 44 217 C54 214 62 208 64 202 Z"/>
+    </g>
+    <g class="leg leg-left"><path d="M66 216 C60 210 70 204 76 208 C78 202 88 202 90 208 C97 204 104 210 99 216 C94 221 71 221 66 216 Z" fill="#f59e0b" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/></g>
+    <g class="leg leg-right"><path d="M121 216 C116 210 126 204 132 208 C134 202 144 202 146 208 C153 204 160 210 155 216 C150 221 126 221 121 216 Z" fill="#f59e0b" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/></g>
+    <g class="wing wing-left">${wing(-1)}</g>
+    <g class="wing wing-right">${wing(1)}</g>
+    <path d="M110 34 C150 34 182 62 184 102 C185 126 178 142 170 156 C162 186 142 208 110 208 C78 208 58 186 50 156 C42 142 35 126 36 102 C38 62 70 34 110 34 Z" fill="url(#${u}-body) #58cc02" stroke="#14532d" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M170 156 C162 186 142 208 110 208 C136 202 152 184 158 156 C166 140 172 120 171 96 C180 122 178 146 170 156 Z" fill="#2f8f02" opacity=".32"/>
+    <ellipse cx="70" cy="58" rx="20" ry="11" fill="#ffffff" opacity=".14" transform="rotate(-24 70 58)"/>
+    <ellipse cx="110" cy="172" rx="38" ry="34" fill="url(#${u}-cream) #fdf0c0" stroke="#d9c98a" stroke-width="2"/>
+    <g class="mascot-head">
+      <path d="M110 72 C126 58 158 60 171 82 C183 102 176 128 152 139 C132 148 88 148 68 139 C44 128 37 102 49 82 C62 60 94 58 110 72 Z" fill="url(#${u}-cream) #fdf0c0"/>
+      <ellipse class="cheek" cx="62" cy="126" rx="12" ry="8.5" fill="#fda4af" opacity=".8"/>
+      <ellipse class="cheek" cx="158" cy="126" rx="12" ry="8.5" fill="#fda4af" opacity=".8"/>
+      <g class="brows" fill="none" stroke="#2f8f02" stroke-width="3.5" stroke-linecap="round">
+        <path d="M58 72 C66 66 78 65 86 70"/><path d="M134 70 C142 65 154 66 162 72"/>
+      </g>
+      <g class="brows-sad" fill="none" stroke="#2f8f02" stroke-width="3.5" stroke-linecap="round">
+        <path d="M54 84 C68 76 84 71 96 70"/><path d="M124 70 C136 71 152 76 166 84"/>
+      </g>
+      <g class="eyes-open">${eye(77, 1)}${eye(143, -1)}</g>
+      <g class="eyes-happy" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round">
+        <path d="M58 104 C66 91 88 91 96 104"/><path d="M124 104 C132 91 154 91 162 104"/>
+      </g>
+      <g class="beak-open">
+        <path d="M98 115 C103 108 117 108 122 115 C120 126 115 133 110 133 C105 133 100 126 98 115 Z" fill="#7c2d12" stroke="#9a3412" stroke-width="2.5" stroke-linejoin="round"/>
+        <ellipse cx="110" cy="127" rx="6" ry="4.5" fill="#fb7185"/>
+        <path d="M95 113 C100 104 120 104 125 113 C119 119 101 119 95 113 Z" fill="url(#${u}-beak) #f5820b" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/>
+      </g>
+      <g class="beak-closed">
+        <path d="M97 112 C103 105 117 105 123 112 C118 122 114 128 110 128 C106 128 102 122 97 112 Z" fill="url(#${u}-beak) #f5820b" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round"/>
+      </g>
+      <g class="crest" stroke="#14532d" stroke-width="3" stroke-linejoin="round">
+        <path d="M110 38 C108 28 104 20 96 14" fill="none" stroke-linecap="round"/>
+        <path d="M102 22 C88 6 68 4 56 12 C64 28 84 34 102 22 Z" fill="url(#${u}-leaf) #2fae3f"/>
+        <path d="M112 34 C112 16 122 4 138 0 C142 18 132 34 112 34 Z" fill="url(#${u}-gold) #f59e0b"/>
+        <path d="M114 32 C120 22 128 12 136 4" fill="none" stroke="#d97706" stroke-width="2"/>
+        <path d="M98 20 C86 15 72 13 60 13" fill="none" stroke="#1e7a2e" stroke-width="2"/>
+      </g>
+    </g>
+    <g class="sparkles" fill="#fbbf24">
+      <rect x="8" y="52" width="9" height="26" rx="4.5" transform="rotate(-24 12 65)"/>
+      <rect x="24" y="34" width="9" height="26" rx="4.5" transform="rotate(-8 28 47)"/>
+      <rect x="203" y="52" width="9" height="26" rx="4.5" transform="rotate(24 207 65)"/>
+      <rect x="187" y="34" width="9" height="26" rx="4.5" transform="rotate(8 191 47)"/>
+    </g>
+  </g>
+</svg>`;
+}
+
 // Brand logo, Ask-Tia avatar and favicon all use the embedded logo.
 document.querySelectorAll(".logo-img").forEach((img) => { img.src = TIA_ASSETS.logo; });
 const askAvatar = $("ask-avatar");
@@ -554,16 +641,10 @@ favicon.rel = "icon";
 favicon.type = "image/webp";
 favicon.href = TIA_ASSETS.logo;
 document.head.appendChild(favicon);
-function mascotImg(mood = "idle", sizeClass = "") {
-  // Home idle Tia strolls around, so she uses the walking pose there.
-  const pose = mood === "idle" && sizeClass.includes("mascot-home") ? "walk" : (MASCOT_IMAGES[mood] ? mood : "idle");
-  return `<img class="mascot-img" src="${MASCOT_IMAGES[pose]}" alt="Tia" draggable="false">`;
-}
-
 function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
   return `<div class="mascot mood-${mood} ${sizeClass}" role="button" tabindex="0" title="Tia-কে জিজ্ঞেস করো (Ask me)" aria-label="Tia-কে জিজ্ঞেস করো">
     ${bubble ? `<div class="mascot-bubble">${esc(bubble)}</div>` : ""}
-    <div class="mascot-stage">${mascotImg(mood, sizeClass)}</div>
+    <div class="mascot-stage">${mascotSvg()}</div>
   </div>`;
 }
 
