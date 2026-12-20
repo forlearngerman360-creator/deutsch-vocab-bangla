@@ -1157,6 +1157,11 @@ function switchTab(name) {
   // Compact game chrome (hidden demo banner) only on the Practice tab.
   document.body.classList.toggle("game-active", name === "practice" && Boolean(activeGame));
   if (name === "path") renderPath();
+  // Instant scroll reset on tab change: without it, switching to a
+  // shorter page clamps the scroll position, mobile browser chrome
+  // resizes the visual viewport, and the fixed bottom nav visibly
+  // drops for ~1s (AL report, forward navigation only).
+  if (changed) window.scrollTo(0, 0);
   if (changed) animateIn($("tab-" + name), dir === "right" ? "page-enter-right" : "page-enter-left");
 }
 

@@ -130,7 +130,18 @@ html[data-theme="dark"] {
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* scrollbar-gutter: stable reserves the scrollbar space permanently, so
+   the header/tab bar never shifts left/right when a page gains or loses
+   its vertical scrollbar (AL desktop report). overflow-x: clip stops
+   page-enter slide transforms from widening the layout viewport on
+   mobile (which made the fixed bottom nav jump); clip (not hidden)
+   keeps position: sticky working. */
+html {
+  -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+  overflow-x: clip;
+}
+body { overflow-x: clip; }
 body {
   margin: 0;
   font-family: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -190,7 +201,7 @@ button { font-family: inherit; }
   border: 1px solid var(--banner-line); color: var(--banner-ink);
   padding: 10px 18px; font-size: .93rem; text-align: center; border-radius: 18px;
 }
-.container { max-width: 1020px; margin: 0 auto; padding: 30px 20px 84px; }
+.container { max-width: 1020px; margin: 0 auto; padding: 30px 20px 84px; overflow-x: clip; }
 
 /* ---------- Cards & pill buttons ---------- */
 .card {
@@ -370,7 +381,9 @@ input:focus {
 /* Once JS has placed the sliding pill, it carries the gradient instead. */
 .has-indicator .tab.active { background: transparent; box-shadow: none; }
 .tab-icon { font-size: 1rem; line-height: 1; }
-.bottom-nav { display: none; }
+/* Bottom nav must never move: no transform/transition/animation on it,
+   ever — page transitions animate the page only, not the chrome. */
+.bottom-nav { display: none; transform: none; transition: none; animation: none; }
 
 /* ---------- Smooth view / tab-page transitions ---------- */
 @keyframes page-in-right {
@@ -381,9 +394,12 @@ input:focus {
   from { opacity: 0; transform: translateX(-30px) scale(.992); }
   to { opacity: 1; transform: translateX(0) scale(1); }
 }
+/* Opacity only: .view-enter runs on #app-view, an ancestor of the fixed
+   .bottom-nav — any transform there would become the nav's containing
+   block and drag it along for the animation's duration. */
 @keyframes view-in {
-  from { opacity: 0; transform: translateY(16px) scale(.995); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes content-swap {
   from { opacity: 0; transform: translateY(12px); }
@@ -1208,7 +1224,9 @@ h1, h2 { color: var(--headline); }
   .tabs { display: none; }
   .bottom-nav {
     display: flex; position: fixed; left: 12px; right: 12px;
-    bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 50;
+    transform: none; transition: none; animation: none;
+    isolation: isolate; contain: layout;
     background: var(--tabs-bg);
     backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
     -webkit-backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
