@@ -562,7 +562,10 @@ function reducedMotion() {
 })();
 
 
-// Mascot: AL's static 3D pose image per mood, moved by CSS animation.
+// Mascot markup: AL's static pose image renders instantly and stays as
+// the fallback; the Gemini-generated 3D model (js/tia-model.js) draws on
+// the canvas over it once Three.js + WebGL are ready (.tia-3d class).
+// Logo/favicon/avatar are untouched: still AL's app icon (initBrandLogo).
 function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
   const pose = mood === "idle" && sizeClass.includes("mascot-home")
     ? "walk"
@@ -571,6 +574,7 @@ function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
     ${bubble ? `<div class="mascot-bubble">${esc(bubble)}</div>` : ""}
     <div class="mascot-stage">
       <img class="mascot-img" src="${MASCOT_IMAGES[pose]}" alt="" draggable="false">
+      <canvas class="mascot-canvas" aria-hidden="true"></canvas>
     </div>
   </div>`;
 }
@@ -578,8 +582,204 @@ function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
 function setMascot(containerId, mood, bubble, sizeClass = "") {
   const box = $(containerId);
   if (!box) return;
-  box.innerHTML = mascotHtml(mood, bubble, sizeClass);
+  const existing = box.querySelector(".mascot");
+  if (!existing) {
+    box.innerHTML = mascotHtml(mood, bubble, sizeClass);
+    scanMascots(box);
+    return;
+  }
+  // Update in place so the 3D model/canvas (and mood transition) survive.
+  const keep = [...existing.classList].filter((c) =>
+    c !== "mascot" && c !== "tia-3d" && !c.startsWith("mood-"));
+  existing.className = ["mascot", `mood-${mood}`,
+    ...(sizeClass ? sizeClass.split(/\s+/).filter(Boolean) : keep),
+    ...(existing.classList.contains("tia-3d") ? ["tia-3d"] : [])].join(" ");
+  existing.dataset.mood = mood;
+  if (sizeClass) existing.dataset.home = sizeClass.includes("mascot-home") ? "1" : "0";
+  const pose = mood === "idle" && existing.dataset.home === "1"
+    ? "walk" : (MASCOT_IMAGES[mood] ? mood : "idle");
+  const img = existing.querySelector(".mascot-img");
+  if (img) img.src = MASCOT_IMAGES[pose];
+  let bubbleEl = existing.querySelector(".mascot-bubble");
+  if (bubble) {
+    if (!bubbleEl) {
+      bubbleEl = document.createElement("div");
+      bubbleEl.className = "mascot-bubble";
+      existing.prepend(bubbleEl);
+    }
+    bubbleEl.textContent = bubble;
+  } else if (bubbleEl) {
+    bubbleEl.remove();
+  }
+  syncTiaInstance(existing);
 }
+
+// Tia "talks" (beak animation) while delivering an Ask-Tia answer.
+function tiaTalk() {
+  ["game-mascot", "path-mascot"].forEach((id) => {
+    if ($(id)) setMascot(id, "talk", "এই নাও! 🦜", "mascot-game");
+  });
+  setTimeout(() => {
+    ["game-mascot", "path-mascot"].forEach((id) => {
+      const m = $(id) && $(id).querySelector(".mascot");
+      if (m && m.dataset.mood === "talk") setMascot(id, "idle", "", "mascot-game");
+    });
+  }, 5000);
+}
+
+// ---------- 3D Tia renderer (Gemini model, static-image fallback) ----------
+const TIA3D = {
+  THREE: null, TiaModel: null, loading: null, failed: false,
+  instances: new Map(), raf: 0, last: 0, observer: null,
+};
+
+function tiaMoodFor(el) {
+  const mood = el.dataset.mood || "idle";
+  // Home Tia walks across her stage (CSS moves the stage, model walks).
+  return mood === "idle" && el.dataset.home === "1" ? "walk" : mood;
+}
+
+function loadTia3D() {
+  if (TIA3D.TiaModel) return Promise.resolve(true);
+  if (TIA3D.failed) return Promise.resolve(false);
+  if (!TIA3D.loading) {
+    TIA3D.loading = (async () => {
+      try {
+        const probe = document.createElement("canvas");
+        if (!probe.getContext("webgl2") && !probe.getContext("webgl")) {
+          throw new Error("no webgl");
+        }
+        // Same CDN URL tia-model.js imports, so both share one THREE.
+        const THREE = await import(
+          "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
+        const mod = await import("./tia-model.js");
+        TIA3D.THREE = THREE;
+        TIA3D.TiaModel = mod.TiaModel;
+        return true;
+      } catch (e) {
+        TIA3D.failed = true; // static pose images remain, never blank
+        return false;
+      }
+    })();
+  }
+  return TIA3D.loading;
+}
+
+async function initTiaInstance(el) {
+  if (reducedMotion() || TIA3D.instances.has(el) || el.dataset.tiaInit) return;
+  el.dataset.tiaInit = "1";
+  if (!(await loadTia3D()) || !el.isConnected) return;
+  try {
+    const THREE = TIA3D.THREE;
+    const canvas = el.querySelector(".mascot-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(35, 0.92, 0.1, 50);
+    camera.position.set(0, 0.25, 4.9);
+    camera.lookAt(0, 0.12, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x9fd8ae, 1.15));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(3, 4, 5);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x7be495, 0.9);
+    rim.position.set(-3, 2, -3);
+    scene.add(rim);
+    const model = new TIA3D.TiaModel();
+    model.setMood(tiaMoodFor(el));
+    scene.add(model.group);
+    const inst = { el, renderer, scene, camera, model, visible: true, w: 0, h: 0 };
+    TIA3D.instances.set(el, inst);
+    if (!TIA3D.observer && "IntersectionObserver" in window) {
+      TIA3D.observer = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          const i = TIA3D.instances.get(en.target);
+          if (i) i.visible = en.isIntersecting;
+        });
+      }, { threshold: 0.05 });
+    }
+    if (TIA3D.observer) TIA3D.observer.observe(el);
+    resizeTiaInstance(inst);
+    model.update(0.016);
+    renderer.render(scene, camera); // first frame before revealing canvas
+    el.classList.add("tia-3d");
+    startTiaLoop();
+  } catch (e) {
+    el.classList.remove("tia-3d"); // keep static pose image
+  }
+}
+
+function resizeTiaInstance(inst) {
+  const stage = inst.el.querySelector(".mascot-stage");
+  const w = stage ? stage.clientWidth : 0;
+  const h = stage ? stage.clientHeight : 0;
+  if (w > 0 && h > 0 && (w !== inst.w || h !== inst.h)) {
+    inst.w = w; inst.h = h;
+    inst.renderer.setSize(w, h, false);
+    inst.camera.aspect = w / h;
+    inst.camera.updateProjectionMatrix();
+  }
+}
+
+function disposeTiaInstance(inst) {
+  if (TIA3D.observer) TIA3D.observer.unobserve(inst.el);
+  inst.model.dispose();
+  inst.renderer.dispose();
+  if (inst.renderer.forceContextLoss) inst.renderer.forceContextLoss();
+  TIA3D.instances.delete(inst.el);
+}
+
+function syncTiaInstance(el) {
+  const inst = TIA3D.instances.get(el);
+  if (inst) inst.model.setMood(tiaMoodFor(el));
+  else initTiaInstance(el);
+}
+
+function scanMascots(root) {
+  (root || document).querySelectorAll(".mascot").forEach((el) => initTiaInstance(el));
+}
+
+function startTiaLoop() {
+  if (!TIA3D.raf) {
+    TIA3D.last = 0;
+    TIA3D.raf = requestAnimationFrame(tiaLoop);
+  }
+}
+
+function tiaLoop(ts) {
+  TIA3D.raf = requestAnimationFrame(tiaLoop);
+  if (!TIA3D.instances.size) {
+    cancelAnimationFrame(TIA3D.raf);
+    TIA3D.raf = 0;
+    return;
+  }
+  if (document.hidden) { TIA3D.last = ts; return; }
+  if (!TIA3D.last) TIA3D.last = ts;
+  const elapsed = ts - TIA3D.last;
+  if (elapsed < 33) return; // ~30fps cap, plenty for a mascot
+  TIA3D.last = ts;
+  const dt = Math.min(elapsed / 1000, 0.05);
+  [...TIA3D.instances.values()].forEach((inst) => {
+    if (!inst.el.isConnected) { disposeTiaInstance(inst); return; }
+    if (!inst.visible) return; // pause offscreen mascots
+    resizeTiaInstance(inst);
+    inst.model.update(dt);
+    inst.renderer.render(inst.scene, inst.camera);
+  });
+}
+
+// Mascots also arrive via template HTML (path/game screens): watch for them.
+if ("MutationObserver" in window && document.body) {
+  new MutationObserver((mutations) => {
+    mutations.forEach((m) => m.addedNodes.forEach((node) => {
+      if (node.nodeType !== 1) return;
+      if (node.classList && node.classList.contains("mascot")) initTiaInstance(node);
+      else if (node.querySelectorAll) scanMascots(node);
+    }));
+  }).observe(document.body, { childList: true, subtree: true });
+}
+scanMascots();
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -719,6 +919,7 @@ async function askAi(action, message, displayText) {
       askBubble("model", cache[idx]);
       askHistory.push({ role: "user", text: displayText }, { role: "model", text: cache[idx] });
       sfx.correct();
+      tiaTalk();
       return;
     }
   }
@@ -758,7 +959,7 @@ async function askAi(action, message, displayText) {
         exampleCycle[w.id] = cachedExamples(w.id).length; // next click: fresh one
       }
       sfx.correct();
-      ["game-mascot", "path-mascot"].forEach((id) => { if ($(id)) setMascot(id, "happy", "এই নাও! 🦜", "mascot-game"); });
+      tiaTalk();
     } else if (data.error === "ai_not_configured") {
       askBubble("model", "আমার AI এখনো চালু হয়নি 🦜 একটু পরেই আসছি — ততক্ষণ game খেলতে থাকো!");
     } else if (data.error === "quota" || data.error === "rate_limited") {
