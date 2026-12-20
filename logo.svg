@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Deutsch Wortschatz logo: Tia the parrot">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f9b8a3"/><stop offset="1" stop-color="#ef5d4f"/>
+      <stop offset="0" stop-color="#7be495"/><stop offset=".55" stop-color="#12a150"/><stop offset="1" stop-color="#077a3e"/>
     </linearGradient>
     <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#2fbf71"/><stop offset="1" stop-color="#159a52"/>
@@ -11,6 +11,8 @@
     </linearGradient>
   </defs>
   <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#bg)"/>
+  <ellipse cx="32" cy="14" rx="26" ry="13" fill="#ffffff" opacity=".28"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="17.5" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="1.5"/>
   <path d="M25 15c-2-6 0-11 5-14 0 5 1.6 8.4 4.4 10.6z" fill="#ef5d4f"/>
   <path d="M33 12.5c.6-6.2 4.4-10.4 10-11-2.2 4.4-2.8 8.4-1.8 11.8z" fill="#ffc53d"/>
   <path d="M40.5 14.5c2.8-5 7.2-7.2 11.6-6.2-3.4 3.4-5 6.8-5 10.2z" fill="#2fbf71"/>
