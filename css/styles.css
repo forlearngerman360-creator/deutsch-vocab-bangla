@@ -2156,3 +2156,7 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
   .grammar-suggest { animation: none; }
   .grammar-card, .grammar-option { transition: none; }
 }
+
+/* PWA install */
+.install-btn { margin-top: 10px; }
+.install-pill { font: inherit; cursor: pointer; }
