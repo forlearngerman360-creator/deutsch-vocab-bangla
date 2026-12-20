@@ -15,10 +15,47 @@ const todayStr = () => {
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
 const wordById = (id) => WORDS.find((w) => w.id === id);
 
-// ---------- Sound effects (WebAudio synthesis, no audio files) ----------
+// ---------- Premium sound effects (synthesized, no audio files) ----------
+// A small polished-game sound engine: marimba/kalimba plucks, warm bells,
+// felt-piano notes, filtered-noise whooshes and soft pops, all through a
+// master compressor + generated convolution reverb with gentle stereo
+// width. Everything is synthesized in code (open-source safe, no files,
+// no licensing), tuned to a C-major pentatonic palette so cues always
+// sound pleasant together. Mute toggle persists in localStorage.
 let soundOn = true;
 try { soundOn = localStorage.getItem("dw-sound") !== "off"; } catch (e) {}
 let audioCtx = null;
+let audioBus = null;   // { dry, wet } input buses
+let noiseBuffer = null;
+let activeVoices = 0;
+const MAX_VOICES = 28;
+
+// C-major pentatonic palette (Hz)
+const N = {
+  C4: 261.63, D4: 293.66, E4: 329.63, G4: 392.0, A4: 440.0,
+  C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.0,
+  C6: 1046.5, D6: 1174.66, E6: 1318.51, G6: 1567.98, A6: 1760.0,
+  C7: 2093.0, E7: 2637.02, G7: 3135.96,
+  F3: 174.61, A3: 220.0, C3: 130.81, G3: 196.0,
+};
+
+function makeImpulse(ctx, seconds = 1.7, decay = 2.6) {
+  // Synthesized stereo room impulse: exponentially decaying noise,
+  // slightly different per ear for width, darkened tail.
+  const rate = ctx.sampleRate;
+  const len = Math.floor(rate * seconds);
+  const ir = ctx.createBuffer(2, len, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      lp += 0.32 * (white - lp); // one-pole lowpass: warm, not hissy
+      d[i] = lp * Math.pow(1 - i / len, decay);
+    }
+  }
+  return ir;
+}
 
 function ensureAudio() {
   if (!soundOn) return null;
@@ -27,78 +64,356 @@ function ensureAudio() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       audioCtx = new AC();
+      const ctx = audioCtx;
+
+      // Master chain: gentle glue compression so stacked cues never clip.
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -18;
+      comp.knee.value = 22;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.18;
+      const master = ctx.createGain();
+      master.gain.value = 0.9;
+      master.connect(comp).connect(ctx.destination);
+
+      const dry = ctx.createGain();
+      dry.gain.value = 1;
+      dry.connect(master);
+
+      // Generated convolution reverb (send bus).
+      const verb = ctx.createConvolver();
+      verb.buffer = makeImpulse(ctx);
+      const verbFilter = ctx.createBiquadFilter();
+      verbFilter.type = "lowpass";
+      verbFilter.frequency.value = 5200;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.32;
+      const verbIn = ctx.createGain();
+      verbIn.connect(verbFilter).connect(verb).connect(wet).connect(master);
+
+      // Cached noise for whooshes/shakers/paper.
+      noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const nd = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+      audioBus = { dry, verbIn };
     }
     if (audioCtx.state === "suspended") audioCtx.resume();
     return audioCtx;
   } catch (e) { return null; }
 }
 
-function tone(freq, { at = 0, dur = 0.18, type = "sine", vol = 0.16, slideTo = null } = {}) {
+// Route a node to dry + a little reverb, with stereo placement.
+function route(node, { pan = 0, verb = 0.25 } = {}) {
+  const ctx = audioCtx;
+  let out = node;
+  if (ctx.createStereoPanner && pan !== 0) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    node.connect(p);
+    out = p;
+  }
+  out.connect(audioBus.dry);
+  if (verb > 0) {
+    const send = ctx.createGain();
+    send.gain.value = verb;
+    out.connect(send).connect(audioBus.verbIn);
+  }
+}
+
+function voice(node, stopAt) {
+  if (activeVoices >= MAX_VOICES) return false;
+  activeVoices += 1;
+  node.onended = () => { activeVoices = Math.max(0, activeVoices - 1); };
+  node.stop(stopAt);
+  return true;
+}
+
+function envGain(t0, peak, attack, decayTo, dur) {
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + attack);
+  g.gain.exponentialRampToValueAtTime(Math.max(decayTo, 0.0001), t0 + dur);
+  return g;
+}
+
+// Soft marimba/kalimba pluck: warm fundamental + woody partials, lowpassed.
+function pluck(freq, { at = 0, vol = 0.2, pan = 0, dur = 0.55, bright = 1 } = {}) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime + at;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 2400 * bright;
+    filter.Q.value = 0.4;
+    const out = envGain(t0, vol, 0.004, 0.0001, dur);
+    filter.connect(out);
+    route(out, { pan, verb: 0.22 });
+    // partials: [ratio, level, decayScale] — marimba-ish, kalimba sparkle on top
+    [[1, 1, 1], [2, 0.32, 0.55], [3.92, 0.16, 0.3], [5.43, 0.05, 0.16]].forEach(([ratio, lvl, ds]) => {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = freq * ratio;
+      const g = envGain(t0, lvl, 0.003, 0.0001, Math.max(0.06, dur * ds));
+      osc.connect(g).connect(filter);
+      osc.start(t0);
+      voice(osc, t0 + dur + 0.05);
+    });
+  } catch (e) { /* fail silently */ }
+}
+
+// Warm bell / glockenspiel: inharmonic partials, long shimmering tail.
+function bell(freq, { at = 0, vol = 0.12, pan = 0, dur = 1.1 } = {}) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime + at;
+    const out = envGain(t0, vol, 0.002, 0.0001, dur);
+    route(out, { pan, verb: 0.55 });
+    [[1, 1, 1], [2.76, 0.42, 0.5], [5.4, 0.14, 0.24], [8.9, 0.04, 0.1]].forEach(([ratio, lvl, ds]) => {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = freq * ratio;
+      const g = envGain(t0, lvl, 0.002, 0.0001, Math.max(0.05, dur * ds));
+      osc.connect(g).connect(out);
+      osc.start(t0);
+      voice(osc, t0 + dur + 0.05);
+    });
+  } catch (e) { /* fail silently */ }
+}
+
+// Felt-piano-ish note: mellow triangle harmonics under a soft lowpass.
+function felt(freq, { at = 0, vol = 0.16, pan = 0, dur = 0.7 } = {}) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime + at;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1600, t0);
+    filter.frequency.exponentialRampToValueAtTime(700, t0 + dur);
+    const out = envGain(t0, vol, 0.008, 0.0001, dur);
+    filter.connect(out);
+    route(out, { pan, verb: 0.3 });
+    [[1, 1, "triangle"], [2, 0.38, "sine"], [3, 0.14, "sine"], [4, 0.05, "sine"]].forEach(([ratio, lvl, type], i) => {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq * ratio;
+      osc.detune.value = i === 0 ? 0 : (i % 2 ? 3 : -3); // gentle chorus width
+      const g = envGain(t0, lvl, 0.006, 0.0001, dur * (1 - i * 0.18));
+      osc.connect(g).connect(filter);
+      osc.start(t0);
+      voice(osc, t0 + dur + 0.05);
+    });
+  } catch (e) { /* fail silently */ }
+}
+
+// Soft pad chord for celebrations.
+function pad(freqs, { at = 0, vol = 0.05, dur = 1.4 } = {}) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime + at;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 1100;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t0);
+    out.gain.exponentialRampToValueAtTime(vol, t0 + 0.22);
+    out.gain.setValueAtTime(vol, t0 + Math.max(0.23, dur - 0.45));
+    out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    filter.connect(out);
+    route(out, { verb: 0.6 });
+    freqs.forEach((freq, i) => {
+      [-6, 6].forEach((det) => {
+        const osc = ctx.createOscillator();
+        osc.type = "triangle";
+        osc.frequency.value = freq;
+        osc.detune.value = det;
+        const g = ctx.createGain();
+        g.gain.value = 1 / freqs.length;
+        let node = g;
+        if (ctx.createStereoPanner) {
+          const p = ctx.createStereoPanner();
+          p.pan.value = (i / Math.max(1, freqs.length - 1) - 0.5) * 0.9;
+          g.connect(p);
+          node = p;
+        }
+        osc.connect(g);
+        node.connect(filter);
+        osc.start(t0);
+        voice(osc, t0 + dur + 0.05);
+      });
+    });
+  } catch (e) { /* fail silently */ }
+}
+
+// Deep soft pop / UI tick: pitch-dropping sine + a whisper of noise.
+function pop({ at = 0, from = 820, to = 520, vol = 0.1, dur = 0.09, pan = 0 } = {}) {
   const ctx = ensureAudio();
   if (!ctx) return;
   try {
     const t0 = ctx.currentTime + at;
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(gain).connect(ctx.destination);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(from, t0);
+    osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    const out = envGain(t0, vol, 0.003, 0.0001, dur);
+    osc.connect(out);
+    route(out, { pan, verb: 0.06 });
     osc.start(t0);
-    osc.stop(t0 + dur + 0.05);
+    voice(osc, t0 + dur + 0.03);
   } catch (e) { /* fail silently */ }
 }
 
-function noiseWhoosh() {
+// Muted thump for wrong answers: warm, low, never a harsh buzzer.
+function thump({ at = 0, vol = 0.16 } = {}) {
   const ctx = ensureAudio();
   if (!ctx) return;
   try {
-    const dur = 0.22;
-    const buffer = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let k = 0; k < data.length; k++) data[k] = (Math.random() * 2 - 1) * (1 - k / data.length);
+    const t0 = ctx.currentTime + at;
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(165, t0);
+    osc.frequency.exponentialRampToValueAtTime(82, t0 + 0.22);
+    const out = envGain(t0, vol, 0.005, 0.0001, 0.3);
+    osc.connect(out);
+    route(out, { verb: 0.1 });
+    osc.start(t0);
+    voice(osc, t0 + 0.35);
+  } catch (e) { /* fail silently */ }
+}
+
+// Filtered-noise whoosh with optional stereo sweep (flip, flame, send).
+function whoosh({ at = 0, dur = 0.28, from = 600, to = 2600, vol = 0.09, panFrom = -0.4, panTo = 0.4, q = 1.1 } = {}) {
+  const ctx = ensureAudio();
+  if (!ctx || !noiseBuffer) return;
+  try {
+    const t0 = ctx.currentTime + at;
     const src = ctx.createBufferSource();
-    src.buffer = buffer;
+    src.buffer = noiseBuffer;
+    src.loop = true;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
-    filter.Q.value = 1.2;
-    const t0 = ctx.currentTime;
-    filter.frequency.setValueAtTime(500, t0);
-    filter.frequency.exponentialRampToValueAtTime(2400, t0 + dur);
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(filter).connect(gain).connect(ctx.destination);
-    src.start(t0);
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, t0);
+    filter.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t0);
+    out.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.35);
+    out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filter).connect(out);
+    let node = out;
+    if (ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.setValueAtTime(panFrom, t0);
+      p.pan.linearRampToValueAtTime(panTo, t0 + dur);
+      out.connect(p);
+      node = p;
+    }
+    node.connect(audioBus.dry);
+    const send = ctx.createGain();
+    send.gain.value = 0.18;
+    node.connect(send).connect(audioBus.verbIn);
+    src.start(t0, Math.random() * 0.5);
+    voice(src, t0 + dur + 0.03);
+  } catch (e) { /* fail silently */ }
+}
+
+// Tiny shaker ticks for sparkle/celebration texture.
+function shaker({ at = 0, vol = 0.035, pan = 0 } = {}) {
+  const ctx = ensureAudio();
+  if (!ctx || !noiseBuffer) return;
+  try {
+    const t0 = ctx.currentTime + at;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "highpass";
+    filter.frequency.value = 6500;
+    const out = envGain(t0, vol, 0.004, 0.0001, 0.07);
+    src.connect(filter).connect(out);
+    route(out, { pan, verb: 0.15 });
+    src.start(t0, Math.random() * 0.5);
+    voice(src, t0 + 0.1);
   } catch (e) { /* fail silently */ }
 }
 
 const sfx = {
-  correct() { // pleasant two-note chime (E6 -> A6 sparkle)
-    tone(1318.5, { dur: 0.16, type: "triangle", vol: 0.18 });
-    tone(1760, { at: 0.09, dur: 0.24, type: "triangle", vol: 0.16 });
-    tone(2637, { at: 0.09, dur: 0.18, vol: 0.05 });
+  // Soft UI tick — a rounded pop, not a button-phone beep.
+  click() { pop({ from: 760, to: 540, vol: 0.055, dur: 0.07 }); },
+  // Answer option selected: gentle marimba blip.
+  select() { pop({ from: 640, to: 480, vol: 0.04, dur: 0.06 }); pluck(N.E6, { at: 0.01, vol: 0.07, dur: 0.3 }); },
+  // Mascot tap / panel open: cute boing-pop.
+  pop() { pop({ from: 340, to: 720, vol: 0.09, dur: 0.13 }); pluck(N.A5, { at: 0.05, vol: 0.06, dur: 0.35 }); },
+  // Correct: warm marimba two-note + bell sparkle + shaker kiss.
+  correct() {
+    pluck(N.G5, { vol: 0.2, pan: -0.12 });
+    pluck(N.C6, { at: 0.085, vol: 0.2, pan: 0.1 });
+    bell(N.E6, { at: 0.085, vol: 0.07, pan: 0.25, dur: 0.8 });
+    bell(N.G6, { at: 0.16, vol: 0.055, pan: -0.2, dur: 0.9 });
+    shaker({ at: 0.09, vol: 0.025, pan: 0.3 });
   },
-  wrong() { // gentle low tone, never harsh
-    tone(233.1, { dur: 0.28, type: "sine", vol: 0.14, slideTo: 174.6 });
+  // Wrong: muted thump + soft descending felt-piano, kind not punishing.
+  wrong() {
+    thump({ vol: 0.15 });
+    felt(N.A3, { vol: 0.13, dur: 0.5 });
+    felt(N.F3, { at: 0.13, vol: 0.11, dur: 0.6 });
   },
-  flip() { noiseWhoosh(); tone(660, { dur: 0.1, type: "triangle", vol: 0.05, slideTo: 990 }); },
-  click() { tone(880, { dur: 0.045, type: "triangle", vol: 0.045 }); },
-  fanfare() { // game complete: C E G C
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) =>
-      tone(f, { at: idx * 0.13, dur: 0.34, type: "triangle", vol: 0.17 }));
-    tone(1318.5, { at: 0.52, dur: 0.45, type: "triangle", vol: 0.13 });
+  // Flashcard flip: paper whoosh sweeping across + quiet pluck landing.
+  flip() {
+    whoosh({ dur: 0.3, from: 900, to: 3400, vol: 0.075, panFrom: -0.5, panTo: 0.5 });
+    pluck(N.A5, { at: 0.16, vol: 0.05, dur: 0.35, pan: 0.2 });
   },
-  hurray() { // happy fast arpeggio + sparkle
-    [659.25, 783.99, 987.77, 1318.5, 1567.98].forEach((f, idx) =>
-      tone(f, { at: idx * 0.09, dur: 0.3, type: "triangle", vol: 0.16 }));
-    tone(2093, { at: 0.45, dur: 0.4, vol: 0.07 });
-    tone(2637, { at: 0.55, dur: 0.45, vol: 0.06 });
+  // Streak flame: warm rising whoosh into a bell chime + pluck chord.
+  streak() {
+    whoosh({ dur: 0.55, from: 380, to: 2400, vol: 0.1, panFrom: -0.3, panTo: 0.3, q: 0.8 });
+    pluck(N.C5, { at: 0.18, vol: 0.14, pan: -0.15 });
+    pluck(N.E5, { at: 0.26, vol: 0.14, pan: 0.05 });
+    pluck(N.G5, { at: 0.34, vol: 0.15, pan: 0.2 });
+    bell(N.C6, { at: 0.42, vol: 0.09, dur: 1.2 });
+    bell(N.G6, { at: 0.5, vol: 0.05, pan: -0.25, dur: 1.1 });
+    shaker({ at: 0.42, vol: 0.03 });
+    shaker({ at: 0.54, vol: 0.022, pan: -0.3 });
   },
+  // Daily goal reached: glissando bells over a warm pad.
+  goal() {
+    pad([N.C4, N.E4, N.G4, N.C5], { vol: 0.055, dur: 1.6 });
+    [N.C6, N.D6, N.E6, N.G6, N.A6, N.C7].forEach((f, i) =>
+      bell(f, { at: i * 0.07, vol: 0.075, pan: -0.4 + i * 0.16, dur: 1.0 }));
+    pluck(N.C6, { at: 0.42, vol: 0.16 });
+    pluck(N.E6, { at: 0.42, vol: 0.1, pan: 0.2 });
+    shaker({ at: 0.45, vol: 0.03 });
+  },
+  // Game complete: rich fanfare — pad, marimba arpeggio, bell crown.
+  fanfare() {
+    pad([N.C4, N.E4, N.G4, N.C5], { vol: 0.05, dur: 1.8 });
+    [N.C5, N.E5, N.G5, N.C6, N.E6].forEach((f, i) =>
+      pluck(f, { at: i * 0.11, vol: 0.19, pan: -0.3 + i * 0.15, dur: 0.7 }));
+    bell(N.G6, { at: 0.44, vol: 0.08, pan: 0.3, dur: 1.3 });
+    bell(N.C7, { at: 0.55, vol: 0.075, pan: -0.15, dur: 1.4 });
+    [0.11, 0.33, 0.55].forEach((at, i) => shaker({ at, vol: 0.028, pan: i % 2 ? 0.35 : -0.35 }));
+    thump({ at: 0.44, vol: 0.07 });
+  },
+  // Hurray: joyful ascending pentatonic run with sparkle trail.
+  hurray() {
+    [N.E5, N.G5, N.A5, N.C6, N.D6, N.E6, N.G6].forEach((f, i) => {
+      pluck(f, { at: i * 0.075, vol: 0.17, pan: -0.45 + i * 0.15, dur: 0.6, bright: 1.15 });
+      if (i % 2 === 0) shaker({ at: i * 0.075, vol: 0.022, pan: 0.4 - i * 0.12 });
+    });
+    bell(N.C7, { at: 0.53, vol: 0.08, dur: 1.3 });
+    bell(N.E7, { at: 0.62, vol: 0.055, pan: 0.3, dur: 1.2 });
+    bell(N.G7, { at: 0.72, vol: 0.04, pan: -0.3, dur: 1.1 });
+    pop({ at: 0.5, from: 420, to: 900, vol: 0.06, dur: 0.14 });
+  },
+  // Speaking mic cues: soft two-blip up / one-blip down.
+  micStart() { pluck(N.E6, { vol: 0.08, dur: 0.25 }); pluck(N.A6, { at: 0.09, vol: 0.08, dur: 0.35 }); },
+  micStop() { pluck(N.A6, { vol: 0.07, dur: 0.25 }); pluck(N.E6, { at: 0.09, vol: 0.06, dur: 0.3 }); },
+  // Message send: tiny whoosh + pluck.
+  send() { whoosh({ dur: 0.16, from: 1200, to: 3200, vol: 0.04, panFrom: -0.2, panTo: 0.35 }); pluck(N.D6, { at: 0.05, vol: 0.06, dur: 0.3 }); },
 };
 
 function wireSound() {
@@ -302,7 +617,7 @@ function openAskTia() {
       ? `হ্যালো! আমি Tia 🦜 "${c.word.word}" নিয়ে কিছু জানতে চাইলে জিজ্ঞেস করো।`
       : "হ্যালো! আমি Tia 🦜 জার্মান শেখা নিয়ে যেকোনো প্রশ্ন করো।");
   }
-  sfx.click();
+  sfx.pop();
   setTimeout(() => $("ask-input").focus(), 60);
 }
 
@@ -476,11 +791,12 @@ async function persist() {
 
 function touchStreak() {
   const today = todayStr();
-  if (progress.lastActive === today) return;
+  if (progress.lastActive === today) return false;
   const yesterday = new Date(Date.now() - 86400000);
   const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
   progress.streak = progress.lastActive === yStr ? progress.streak + 1 : 1;
   progress.lastActive = today;
+  return true; // streak just advanced (new day)
 }
 
 // ---------- Today's set ----------
@@ -570,11 +886,12 @@ function renderHome() {
     btn.addEventListener("click", async () => {
       const id = btn.dataset.learn;
       let justLearned = false;
+      let streakAdvanced = false;
       if (progress.learned.includes(id)) {
         progress.learned = progress.learned.filter((x) => x !== id);
       } else {
         progress.learned.push(id);
-        touchStreak();
+        streakAdvanced = touchStreak();
         progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
         justLearned = true;
       }
@@ -582,7 +899,15 @@ function renderHome() {
       renderHome();
       renderProgress();
       if (justLearned) {
-        sfx.correct();
+        const todayIds = progress.today ? progress.today.ids : [];
+        const goalDone = todayIds.length > 0 &&
+          todayIds.every((x) => progress.learned.includes(x));
+        if (goalDone) sfx.goal();
+        else {
+          sfx.correct();
+          if (streakAdvanced && progress.streak > 1)
+            setTimeout(() => sfx.streak(), 380);
+        }
         setMascot("home-mascot", "happy", pick(MASCOT_PRAISE), "mascot-home");
       }
     });
@@ -864,7 +1189,7 @@ function startQuiz(kind) {
         selArticle = btn.dataset.article;
         document.querySelectorAll("[data-article]").forEach((b) =>
           b.classList.toggle("selected", b === btn));
-        sfx.click(); syncCheck();
+        sfx.select(); syncCheck();
       }));
     document.querySelectorAll("[data-meaning]").forEach((btn) =>
       btn.addEventListener("click", () => {
@@ -872,7 +1197,7 @@ function startQuiz(kind) {
         selMeaning = btn.dataset.meaning;
         document.querySelectorAll("[data-meaning]").forEach((b) =>
           b.classList.toggle("selected", b === btn));
-        sfx.click(); syncCheck();
+        sfx.select(); syncCheck();
       }));
 
     const flipCard = () => {
@@ -1432,7 +1757,7 @@ async function speakEnd() {
 function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { refreshVoiceUi(); return; }
-  if (listening && recognition) { recognition.stop(); return; }
+  if (listening && recognition) { sfx.micStop(); recognition.stop(); return; }
   recognition = new SR();
   recognition.lang = speakLang;
   recognition.interimResults = true;
@@ -1460,6 +1785,7 @@ function toggleMic() {
   };
   try {
     recognition.start();
+    sfx.micStart();
     listening = true;
     $("speak-mic").classList.add("listening");
     $("speak-mic").textContent = "⏹️";
