@@ -1188,6 +1188,12 @@ function articleChip(w) {
   return w.article ? `<span class="art ${w.article}">${w.article}</span> ` : "";
 }
 
+// Small "Ask Tia" pill, top-right corner of word/learn cards (AL request:
+// replaces the big "Tia-কে জিজ্ঞেস করো" button, mobile + desktop).
+function askTiaPill(w, source) {
+  return `<button class="ask-tia-pill" data-ask-word="${w.id}" data-ask-source="${source}" type="button" title="Tia-কে জিজ্ঞেস করো" aria-label="Ask Tia about ${esc(w.word)}"><img src="${TIA_ASSETS.logo}" alt="" aria-hidden="true">Ask Tia</button>`;
+}
+
 // Word-type label (AL: every word shows noun/verb/adjective/... beside it).
 // data.js only has noun/verb/other, so "other" is mapped to the specific
 // grammar term by word lists; grammar terms stay in English as AL prefers.
@@ -1287,6 +1293,7 @@ function renderHome() {
     const done = progress.learned.includes(id);
     return `
     <article class="word-card">
+      ${askTiaPill(w, "home")}
       <div class="word-main">
         <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
@@ -1296,7 +1303,6 @@ function renderHome() {
           <span class="bn">${esc(w.exampleBn)}</span>
         </div>
       </div>
-      <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="home" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
       <button class="learned-btn ${done ? "done" : ""}" data-learn="${w.id}">
         ${done ? "✓ শিখেছি" : "শিখেছি"}
       </button>
@@ -1456,6 +1462,7 @@ function searchWords(query) {
 function libraryWordCard(w) {
   return `
     <article class="word-card">
+      ${askTiaPill(w, "library")}
       <div class="word-main">
         <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="word-meta">${esc(w.level)} · ${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}${
@@ -1465,7 +1472,6 @@ function libraryWordCard(w) {
           <span class="de">${esc(w.example)}</span><br>
           <span class="bn">${esc(w.exampleBn)}</span>
         </div>
-        <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="library" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
       </div>
     </article>`;
 }
@@ -1933,13 +1939,13 @@ function startLesson(unit, node) {
         ${dots()}
         <div class="game-progress">শব্দ ${bn(wordIndex + 1)}/${bn(words.length)}</div>
         <article class="learn-card">
+          ${askTiaPill(w, "library")}
           <span class="question-label">📖 নতুন শব্দ</span>
           <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
           <div class="learn-meaning">${esc(w.meaning)}</div>
           ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
           <div class="learn-example"><span class="de">${esc(w.example)}</span><br>
           <span class="bn">${esc(w.exampleBn)}</span></div>
-          <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="library" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
         </article>
         <div class="learn-actions">
           <button class="btn btn-ghost" id="lesson-prev" type="button">← আগেরটা</button>
@@ -2076,6 +2082,7 @@ function startLearnNode(unit, node) {
       <div class="game-progress">শব্দ ${bn(i + 1)}/${bn(words.length)}</div>
       <div class="progress-track"><div class="progress-fill" style="width:${Math.round((i / words.length) * 100)}%"></div></div>
       <article class="learn-card">
+        ${askTiaPill(w, "library")}
         <span class="question-label">📖 শেখো · ${esc(unit.title)}</span>
         <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="learn-meaning">${esc(w.meaning)}</div>
@@ -2084,7 +2091,6 @@ function startLearnNode(unit, node) {
           <span class="de">${esc(w.example)}</span><br>
           <span class="bn">${esc(w.exampleBn)}</span>
         </div>
-        <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="library" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
       </article>
       <div class="learn-actions">
         <button class="btn btn-ghost" id="learn-prev" type="button" ${i === 0 ? "disabled" : ""}>← আগেরটা</button>
