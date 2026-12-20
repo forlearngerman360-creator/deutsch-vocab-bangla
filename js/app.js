@@ -15,6 +15,171 @@ const todayStr = () => {
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
 const wordById = (id) => WORDS.find((w) => w.id === id);
 
+// ---------- Sound effects (WebAudio synthesis, no audio files) ----------
+let soundOn = true;
+try { soundOn = localStorage.getItem("dw-sound") !== "off"; } catch (e) {}
+let audioCtx = null;
+
+function ensureAudio() {
+  if (!soundOn) return null;
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  } catch (e) { return null; }
+}
+
+function tone(freq, { at = 0, dur = 0.18, type = "sine", vol = 0.16, slideTo = null } = {}) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime + at;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.05);
+  } catch (e) { /* fail silently */ }
+}
+
+function noiseWhoosh() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const dur = 0.22;
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let k = 0; k < data.length; k++) data[k] = (Math.random() * 2 - 1) * (1 - k / data.length);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = 1.2;
+    const t0 = ctx.currentTime;
+    filter.frequency.setValueAtTime(500, t0);
+    filter.frequency.exponentialRampToValueAtTime(2400, t0 + dur);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.start(t0);
+  } catch (e) { /* fail silently */ }
+}
+
+const sfx = {
+  correct() { // pleasant two-note chime (E6 -> A6 sparkle)
+    tone(1318.5, { dur: 0.16, type: "triangle", vol: 0.18 });
+    tone(1760, { at: 0.09, dur: 0.24, type: "triangle", vol: 0.16 });
+    tone(2637, { at: 0.09, dur: 0.18, vol: 0.05 });
+  },
+  wrong() { // gentle low tone, never harsh
+    tone(233.1, { dur: 0.28, type: "sine", vol: 0.14, slideTo: 174.6 });
+  },
+  flip() { noiseWhoosh(); tone(660, { dur: 0.1, type: "triangle", vol: 0.05, slideTo: 990 }); },
+  click() { tone(880, { dur: 0.045, type: "triangle", vol: 0.045 }); },
+  fanfare() { // game complete: C E G C
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) =>
+      tone(f, { at: idx * 0.13, dur: 0.34, type: "triangle", vol: 0.17 }));
+    tone(1318.5, { at: 0.52, dur: 0.45, type: "triangle", vol: 0.13 });
+  },
+  hurray() { // happy fast arpeggio + sparkle
+    [659.25, 783.99, 987.77, 1318.5, 1567.98].forEach((f, idx) =>
+      tone(f, { at: idx * 0.09, dur: 0.3, type: "triangle", vol: 0.16 }));
+    tone(2093, { at: 0.45, dur: 0.4, vol: 0.07 });
+    tone(2637, { at: 0.55, dur: 0.45, vol: 0.06 });
+  },
+};
+
+function wireSound() {
+  const sync = () => {
+    $("sound-icon").textContent = soundOn ? "🔊" : "🔇";
+    $("sound-toggle").setAttribute("aria-label", soundOn ? "Sound বন্ধ করো" : "Sound চালু করো");
+  };
+  sync();
+  $("sound-toggle").addEventListener("click", () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem("dw-sound", soundOn ? "on" : "off"); } catch (e) {}
+    sync();
+    if (soundOn) sfx.correct(); // little confirmation chirp
+  });
+  // Very subtle click on navigation-ish buttons (answers have their own sounds)
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest(".tab, .practice-card, .option, #library-btn, #brand-home, .library-level-card");
+    if (el) sfx.click();
+  });
+}
+
+// ---------- Mascot: "Tia" the green parrot (original character) ----------
+const MASCOT_PRAISE = ["দারুণ! 🎉", "বাহ, ঠিক হয়েছে!", "খুব ভালো!", "এই তো হচ্ছে!", "সাবাশ!"];
+const MASCOT_COMFORT = ["কোনো ব্যাপার না, আবার হবে!", "ভুল থেকেই শেখা হয়!", "পরেরটা ঠিক হবে!", "চেষ্টা চালিয়ে যাও!"];
+const HOME_LINES = [
+  "আজকের শব্দগুলো পড়ে ফেলো, তারপর practice!",
+  "der, die, das — রঙ দেখে মনে রাখো!",
+  "প্রতিদিন একটু একটু, তাহলেই হবে!",
+  "ভুল হলে ভয় নেই, আমি আছি!",
+  "Streak টা ধরে রাখো, হুররে!",
+  "একটা শব্দ আজ ভালো করে শিখলেই জিত!",
+];
+
+function mascotSvg() {
+  return `
+  <svg class="mascot-svg" viewBox="0 0 120 120" aria-hidden="true">
+    <g class="mascot-tail">
+      <path d="M38 92l-10 20 12-3 4-14z" fill="#0e7a4a"/>
+      <path d="M50 97l-4 21 11-6 1-14z" fill="#dd0000"/>
+    </g>
+    <g class="mascot-body">
+      <path class="crest crest-red" d="M50 24c-2-10 2-18 10-21-2 8 0 14 4 18z" fill="#dd0000"/>
+      <path class="crest crest-gold" d="M64 20c2-10 9-16 17-16-4 7-5 13-3 18z" fill="#ffcc00"/>
+      <ellipse cx="62" cy="66" rx="34" ry="38" fill="#1e9e57"/>
+      <ellipse cx="62" cy="78" rx="21" ry="24" fill="#ffffff"/>
+      <path class="wing wing-left" d="M31 62c-9 4-13 16-9 27 8-2 14-10 15-20z" fill="#0e7a4a"/>
+      <path class="wing wing-right" d="M93 62c9 4 13 16 9 27-8-2-14-10-15-20z" fill="#0e7a4a"/>
+      <g class="eyes">
+        <circle cx="49" cy="54" r="9" fill="#ffffff"/>
+        <circle cx="75" cy="54" r="9" fill="#ffffff"/>
+        <circle class="pupil" cx="49" cy="55.5" r="4.4" fill="#17211b"/>
+        <circle class="pupil" cx="75" cy="55.5" r="4.4" fill="#17211b"/>
+        <circle cx="50.8" cy="53.6" r="1.6" fill="#ffffff"/>
+        <circle cx="76.8" cy="53.6" r="1.6" fill="#ffffff"/>
+        <path class="lid lid-left" d="M40 54a9 9 0 0 1 18 0z" fill="#1e9e57"/>
+        <path class="lid lid-right" d="M66 54a9 9 0 0 1 18 0z" fill="#1e9e57"/>
+      </g>
+      <path class="beak" d="M53 66c3-3.4 15-3.4 18 0-1.8 6.4-5.4 10-9 10s-7.2-3.6-9-10z" fill="#f59e0b"/>
+      <path class="beak-low" d="M57 76.5c3.2 2 6.8 2 10 0-1.2 3.6-3 5.4-5 5.4s-3.8-1.8-5-5.4z" fill="#d97706"/>
+      <circle class="cheek" cx="38" cy="68" r="5.4" fill="#f6b8c1" opacity=".85"/>
+      <circle class="cheek" cx="86" cy="68" r="5.4" fill="#f6b8c1" opacity=".85"/>
+      <path class="foot" d="M50 104h12M66 104h12" stroke="#d97706" stroke-width="3.4" stroke-linecap="round"/>
+    </g>
+  </svg>`;
+}
+
+function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
+  return `<div class="mascot mood-${mood} ${sizeClass}" role="img" aria-label="Tia, তোমার শেখার বন্ধু">
+    ${bubble ? `<div class="mascot-bubble">${esc(bubble)}</div>` : ""}
+    ${mascotSvg()}
+  </div>`;
+}
+
+function setMascot(containerId, mood, bubble) {
+  const box = $(containerId);
+  if (!box) return;
+  box.innerHTML = mascotHtml(mood, bubble);
+}
+
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
 let user = null;
 let progress = null;
 let setupChoice = { level: "A1", dailyTarget: 10 };
@@ -62,6 +227,8 @@ function articleChip(w) {
 
 function renderHome() {
   ensureTodaySet();
+  const dayIndex = Math.floor(Date.now() / 86400000);
+  setMascot("home-mascot", "idle", HOME_LINES[dayIndex % HOME_LINES.length]);
   $("stat-streak").textContent = bn(progress.streak);
   $("stat-learned").textContent = bn(progress.learned.length);
   $("stat-weak").textContent = bn(Object.keys(progress.weak).length);
@@ -96,16 +263,22 @@ function renderHome() {
   document.querySelectorAll("[data-learn]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = btn.dataset.learn;
+      let justLearned = false;
       if (progress.learned.includes(id)) {
         progress.learned = progress.learned.filter((x) => x !== id);
       } else {
         progress.learned.push(id);
         touchStreak();
         progress.history[todayStr()] = (progress.history[todayStr()] || 0) + 1;
+        justLearned = true;
       }
       await persist();
       renderHome();
       renderProgress();
+      if (justLearned) {
+        sfx.correct();
+        setMascot("home-mascot", "happy", pick(MASCOT_PRAISE));
+      }
     });
   });
 }
@@ -243,8 +416,25 @@ async function recordAnswer(word, correct) {
   renderProgress();
 }
 
+let lastGameProgress = 0;
+
 function gameShell(title, bodyHtml) {
   $("game-area").innerHTML = `<div class="game-box"><h3>${title}</h3>${bodyHtml}</div>`;
+  // Animate the progress bar from where the last question left it,
+  // instead of snapping (the element is re-created each question).
+  const fill = $("game-area").querySelector(".progress-fill[data-progress]");
+  if (fill) {
+    const target = Number(fill.dataset.progress) || 0;
+    fill.style.width = `${lastGameProgress}%`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      fill.style.width = `${target}%`;
+    }));
+    lastGameProgress = target;
+  }
+}
+
+function gameMascotRow(mood = "idle", bubble = "") {
+  return `<div class="mascot-row" id="game-mascot">${mascotHtml(mood, bubble, "mascot-game")}</div>`;
 }
 
 function startQuiz(kind) {
@@ -260,6 +450,7 @@ function startQuiz(kind) {
     return;
   }
 
+  lastGameProgress = 0;
   const questions = shuffle(pool).slice(0, 20);
   let i = 0, score = 0;
   const results = [];
@@ -277,12 +468,18 @@ function startQuiz(kind) {
             ? `ঠিক উত্তর: ${esc(r.rightAnswer)}`
             : `তুমি দিয়েছিলে: ${esc(r.given)} · ঠিক উত্তর: ${esc(r.rightAnswer)}`}</span>
         </li>`;
+      const goodScore = questions.length > 0 && score / questions.length >= 0.6;
       gameShell(titles[kind], `
+        ${gameMascotRow(goodScore ? "celebrate" : "sad",
+          goodScore ? "হুররে! 🎉" : "কোনো ব্যাপার না, আবার চেষ্টা করো!")}
+        <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
         <p class="game-question">${bn(score)}/${bn(questions.length)} ঠিক!</p>
         <p class="muted">${score === questions.length ? "সব ঠিক! অসাধারণ 🎉" : "ভুলগুলো weak list-এ গেছে, পরে আবার revision হবে।"}</p>
         ${wrong.length ? `<h3 class="result-head bad">✗ যেগুলো ভুল হয়েছে (${bn(wrong.length)}টা)</h3><ul class="result-list">${wrong.map(row).join("")}</ul>` : ""}
         ${right.length ? `<h3 class="result-head ok">✓ যেগুলো ঠিক হয়েছে (${bn(right.length)}টা)</h3><ul class="result-list">${right.map(row).join("")}</ul>` : ""}
         <button class="btn btn-primary" id="game-again">আবার খেলো</button>`);
+      if (goodScore) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
+      else sfx.wrong();
       $("game-again").addEventListener("click", () => startQuiz(kind));
       return;
     }
@@ -303,8 +500,9 @@ function startQuiz(kind) {
     }
 
     gameShell(titles[kind], `
+      ${gameMascotRow("idle", i === 0 ? "শুরু করো, তুমি পারবে!" : "")}
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
-      <div class="progress-track"><div class="progress-fill" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
+      <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
       <div class="game-question">${isArticle ? `___ ${esc(w.word)}` : `${articleChip(w)}${esc(w.word)}`}</div>
       <div class="game-hint">${isArticle ? `অর্থ: ${esc(w.meaning)}` : "এর বাংলা অর্থ কোনটা?"}</div>
       <div class="answer-row">${optionsHtml}</div>
@@ -327,6 +525,8 @@ function startQuiz(kind) {
         $("game-feedback").textContent = correct
           ? "✓ ঠিক!"
           : `✗ ভুল। ঠিক উত্তর: ${isArticle ? `${w.article} ${w.word}` : w.meaning}`;
+        if (correct) { sfx.correct(); setMascot("game-mascot", "happy", pick(MASCOT_PRAISE)); }
+        else { sfx.wrong(); setMascot("game-mascot", "sad", pick(MASCOT_COMFORT)); }
         await recordAnswer(w, correct);
         i += 1;
         setTimeout(next, correct ? 700 : 1600);
@@ -342,21 +542,26 @@ function startFlashcards() {
     gameShell("Flashcard", `<p class="muted">আগে আজকের শব্দগুলো পড়ো, তারপর flashcard খেলো।</p>`);
     return;
   }
+  lastGameProgress = 0;
   const cards = shuffle(pool);
   let i = 0;
 
   function next() {
     if (i >= cards.length) {
       gameShell("Flashcard", `
+        ${gameMascotRow("celebrate", "হুররে! 🎉")}
+        <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
         <p class="game-question">শেষ! 🎉</p>
         <button class="btn btn-primary" id="game-again">আবার শুরু করো</button>`);
+      sfx.fanfare(); setTimeout(() => sfx.hurray(), 650);
       $("game-again").addEventListener("click", startFlashcards);
       return;
     }
     const w = cards[i];
     gameShell("Flashcard", `
+      ${gameMascotRow("idle", i === 0 ? "কার্ডটা উল্টে দেখো!" : "")}
       <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(cards.length)}</div>
-      <div class="progress-track"><div class="progress-fill" style="width:${Math.round((i / cards.length) * 100)}%"></div></div>
+      <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / cards.length) * 100)}" style="width:${Math.round((i / cards.length) * 100)}%"></div></div>
       <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="কার্ড উল্টে অর্থ দেখো">
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
@@ -379,6 +584,7 @@ function startFlashcards() {
         <button class="answer-btn wrong" id="flash-dont">জানি না ✗</button>
       </div>`);
     const flip = () => {
+      sfx.flip();
       $("flashcard").classList.toggle("flipped");
       $("flash-actions").classList.remove("hidden");
     };
@@ -386,8 +592,14 @@ function startFlashcards() {
     $("flashcard").addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); }
     });
-    $("flash-know").addEventListener("click", async () => { await recordAnswer(w, true); i += 1; next(); });
-    $("flash-dont").addEventListener("click", async () => { await recordAnswer(w, false); i += 1; next(); });
+    $("flash-know").addEventListener("click", async () => {
+      sfx.correct(); setMascot("game-mascot", "happy", pick(MASCOT_PRAISE));
+      await recordAnswer(w, true); i += 1; setTimeout(next, 650);
+    });
+    $("flash-dont").addEventListener("click", async () => {
+      sfx.wrong(); setMascot("game-mascot", "sad", pick(MASCOT_COMFORT));
+      await recordAnswer(w, false); i += 1; setTimeout(next, 900);
+    });
   }
   next();
 }
@@ -548,6 +760,7 @@ $("brand-home").addEventListener("click", () => {
 // ---------- Boot ----------
 $("demo-banner").classList.toggle("hidden", FIREBASE_MODE);
 wireTheme();
+wireSound();
 wireAuth();
 wireSetup();
 wireApp();
