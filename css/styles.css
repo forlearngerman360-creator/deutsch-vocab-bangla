@@ -716,6 +716,9 @@ html[data-theme="dark"] .practice-card:nth-child(4) .practice-icon { background:
 .mascot-stage { will-change: transform; }
 .mascot-svg { width: 100%; height: auto; display: block; overflow: visible;
   filter: drop-shadow(0 14px 18px rgba(7, 90, 45, .28)); }
+/* Dark mode: soft green glow so Tia's body never blends into the dark bg */
+html[data-theme="dark"] .mascot-svg {
+  filter: drop-shadow(0 0 14px rgba(87, 227, 137, .45)) drop-shadow(0 14px 18px rgba(0, 0, 0, .45)); }
 .mascot-bubble {
   position: absolute; left: 50%; bottom: calc(100% - 4px); transform: translateX(-50%);
   background: var(--surface); color: var(--ink);

@@ -532,7 +532,12 @@ const HOME_LINES = [
   "একটা শব্দ আজ ভালো করে শিখলেই জিত!",
 ];
 
+let mascotSvgSeq = 0;
 function mascotSvg() {
+  // Unique gradient IDs per instance: duplicate IDs resolve to the first
+  // mascot in the DOM (often the hidden auth one), which made later
+  // mascots render with no body fill ("logo pura faka" bug).
+  const uid = `tia${++mascotSvgSeq}-`;
   // Tia v3 — original chubby-cute character: one merged round head/body,
   // huge glossy eyes, tiny beak, cream face/belly patch, pink cheeks,
   // leaf sprout, stubby wing-arms and tiny feet. Soft radial gradients
@@ -540,20 +545,20 @@ function mascotSvg() {
   return `
   <svg class="mascot-svg" viewBox="0 0 160 162" aria-hidden="true">
     <defs>
-      <radialGradient id="tia-body" cx=".38" cy=".3" r=".95">
-        <stop offset="0" stop-color="#7fe8a8"/><stop offset=".45" stop-color="#2fbf71"/>
-        <stop offset="1" stop-color="#0e8a4c"/>
+      <radialGradient id="${uid}body" cx=".38" cy=".3" r=".95">
+        <stop offset="0" stop-color="#b8f7cd"/><stop offset=".45" stop-color="#43d97b"/>
+        <stop offset="1" stop-color="#159a52"/>
       </radialGradient>
-      <radialGradient id="tia-cream" cx=".5" cy=".32" r=".9">
+      <radialGradient id="${uid}cream" cx=".5" cy=".32" r=".9">
         <stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#ffeecb"/>
       </radialGradient>
-      <linearGradient id="tia-wing" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#35c978"/><stop offset="1" stop-color="#0b7a44"/>
+      <linearGradient id="${uid}wing" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#5fe393"/><stop offset="1" stop-color="#128a4b"/>
       </linearGradient>
-      <linearGradient id="tia-beak" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id="${uid}beak" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#ffc95e"/><stop offset="1" stop-color="#f58a1f"/>
       </linearGradient>
-      <linearGradient id="tia-leaf" x1="0" y1="1" x2="0" y2="0">
+      <linearGradient id="${uid}leaf" x1="0" y1="1" x2="0" y2="0">
         <stop offset="0" stop-color="#12a150"/><stop offset="1" stop-color="#57e389"/>
       </linearGradient>
     </defs>
@@ -574,26 +579,26 @@ function mascotSvg() {
         <path d="M92 147h14" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/>
       </g>
       <g class="wing wing-left">
-        <path d="M36 88c-14 3-23 17-22 34 1 8 8 12 15 9 10-5 16-20 16-36z" fill="url(#tia-wing)"/>
+        <path d="M36 88c-14 3-23 17-22 34 1 8 8 12 15 9 10-5 16-20 16-36z" fill="url(#${uid}wing) #2fbf71"/>
         <path d="M24 112c5 3 10 4 15 2" stroke="#075f36" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".5"/>
       </g>
       <g class="wing wing-right">
-        <path d="M124 88c14 3 23 17 22 34-1 8-8 12-15 9-10-5-16-20-16-36z" fill="url(#tia-wing)"/>
+        <path d="M124 88c14 3 23 17 22 34-1 8-8 12-15 9-10-5-16-20-16-36z" fill="url(#${uid}wing) #2fbf71"/>
         <path d="M136 112c-5 3-10 4-15 2" stroke="#075f36" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".5"/>
       </g>
       <g class="mascot-torso">
-        <ellipse cx="80" cy="90" rx="54" ry="57" fill="url(#tia-body)"/>
-        <ellipse cx="80" cy="112" rx="33" ry="31" fill="url(#tia-cream)"/>
+        <ellipse cx="80" cy="90" rx="54" ry="57" fill="url(#${uid}body) #35d07f" stroke="#d9ffe6" stroke-opacity=".55" stroke-width="2.5"/>
+        <ellipse cx="80" cy="112" rx="33" ry="31" fill="url(#${uid}cream) #fff3d6"/>
         <ellipse cx="57" cy="52" rx="17" ry="10" fill="#ffffff" opacity=".35" transform="rotate(-18 57 52)"/>
       </g>
       <g class="mascot-head">
         <g class="crest">
-          <path d="M80 36c-1-9 2-16 9-21 2 8 0 15-5 20z" fill="url(#tia-leaf)"/>
+          <path d="M80 36c-1-9 2-16 9-21 2 8 0 15-5 20z" fill="url(#${uid}leaf) #57e389"/>
           <path d="M79 37c-5-7-13-10-21-8 3 7 10 11 18 11z" fill="#2fbf71"/>
           <path d="M82 36c4-8 11-12 19-12-2 8-8 13-16 14z" fill="#ffc53d"/>
           <circle cx="80" cy="38" r="4.5" fill="#0e8a4c"/>
         </g>
-        <ellipse cx="80" cy="76" rx="40" ry="37" fill="url(#tia-cream)"/>
+        <ellipse cx="80" cy="76" rx="40" ry="37" fill="url(#${uid}cream) #fff3d6" stroke="#ffffff" stroke-opacity=".7" stroke-width="1.5"/>
         <g class="eyes">
           <ellipse cx="63" cy="70" rx="12.5" ry="14.5" fill="#ffffff"/>
           <ellipse cx="97" cy="70" rx="12.5" ry="14.5" fill="#ffffff"/>
@@ -606,7 +611,7 @@ function mascotSvg() {
           <path class="lid lid-left" d="M50.5 70a12.5 14.5 0 0 1 25 0z" fill="#2fbf71"/>
           <path class="lid lid-right" d="M84.5 70a12.5 14.5 0 0 1 25 0z" fill="#2fbf71"/>
         </g>
-        <path class="beak" d="M72.5 84c2.2-3.4 12.8-3.4 15 0-1.2 5.4-4 8.4-7.5 8.4s-6.3-3-7.5-8.4z" fill="url(#tia-beak)"/>
+        <path class="beak" d="M72.5 84c2.2-3.4 12.8-3.4 15 0-1.2 5.4-4 8.4-7.5 8.4s-6.3-3-7.5-8.4z" fill="url(#${uid}beak) #f5a623"/>
         <path class="beak-low" d="M76 93.2c2.6 1.5 5.4 1.5 8 0-.9 2.9-2.3 4.3-4 4.3s-3.1-1.4-4-4.3z" fill="#e8830c"/>
         <ellipse class="cheek" cx="47" cy="88" rx="8" ry="5.6" fill="#ff9d9d" opacity=".85"/>
         <ellipse class="cheek" cx="113" cy="88" rx="8" ry="5.6" fill="#ff9d9d" opacity=".85"/>
