@@ -156,7 +156,10 @@
         </div>
       </div>
 
-      <div id="home-mascot" class="home-mascot"></div>
+      <div class="home-mascot-wrap">
+        <div id="home-mascot" class="home-mascot"></div>
+        <button id="ask-tia-home" class="ask-badge" type="button">Ask me 💬</button>
+      </div>
 
       <div class="section-head">
         <h2 id="today-title">আজকের শব্দ</h2>
@@ -248,6 +251,33 @@
   </section>
 
 </main>
+
+
+<!-- ===== Ask Tia (AI inside the mascot) ===== -->
+<div id="ask-overlay" class="ask-overlay hidden">
+  <div class="ask-sheet" role="dialog" aria-modal="true" aria-label="Tia-কে জিজ্ঞেস করো">
+    <div class="ask-head">
+      <img id="ask-avatar" class="ask-avatar" src="logo.svg" alt="" width="44" height="44">
+      <div class="ask-head-text">
+        <strong>Tia-কে জিজ্ঞেস করো</strong>
+        <span id="ask-context-chip" class="ask-chip">সাধারণ প্রশ্ন</span>
+      </div>
+      <button id="ask-close" class="ask-close" type="button" aria-label="বন্ধ করো">✕</button>
+    </div>
+    <p id="ask-hint" class="ask-hint hidden">🤫 উত্তর দেওয়ার আগে Tia শুধু hint দেবে, উত্তর বলে দেবে না।</p>
+    <div id="ask-messages" class="ask-messages"></div>
+    <div class="ask-quick">
+      <button class="ask-quick-btn" id="ask-example" type="button">✨ নতুন example দাও</button>
+      <button class="ask-quick-btn" id="ask-explain" type="button">📖 এই শব্দটা বুঝিয়ে দাও</button>
+      <button class="ask-quick-btn" id="ask-check" type="button">✍️ আমার sentence check করো</button>
+    </div>
+    <form id="ask-form" class="ask-form">
+      <input id="ask-input" type="text" maxlength="500" autocomplete="off"
+             placeholder="Tia-কে কিছু জিজ্ঞেস করো…">
+      <button id="ask-send" class="btn btn-primary" type="submit">পাঠাও</button>
+    </form>
+  </div>
+</div>
 
 <footer class="footer">
   <span>Open source — বাঙালি জার্মান শিক্ষার্থীদের জন্য বানানো।</span>

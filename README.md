@@ -11,7 +11,11 @@ account-এ save থাকে।
 - Level select (A1 এখন, A2/B1 পরে) আর daily target (৫/১০/২০)
 - আজকের শব্দ: article color (der = নীল, die = লাল, das = সবুজ), plural,
   বাংলা অর্থ, German উদাহরণ + বাংলা অনুবাদ
-- Practice: article game, অর্থ game, flashcard, weak শব্দ revision
+- Practice: combined article card (article + অর্থ দুইটাই বেছে check, তারপর
+  card flip করে details), অর্থ game, flashcard, weak শব্দ revision
+- Mascot Tia-র ভিতরে AI ("Ask me 💬"): শব্দের নতুন example, ব্যাখ্যা,
+  নিজের sentence check, আর যেকোনো প্রশ্ন — game-এর মাঝখানে জিজ্ঞেস করলে
+  Tia কোন শব্দ নিয়ে প্রশ্ন তা জানে, কিন্তু উত্তর দেওয়ার আগে শুধু hint দেয়
 - Streak, শেখা শব্দ আর weak শব্দের হিসাব — সব account অনুযায়ী আলাদা
 
 ## এখনই try করো (demo mode)
@@ -47,6 +51,26 @@ Demo mode-এ account আর progress শুধু তোমার browser-এ �
    নাহলে Google login কাজ করবে না।
 
 ব্যস। Vercel Hobby + Firebase Spark — দুটোই free দিয়ে শুরু।
+
+### 3. Tia-র AI চালু করো (free, optional)
+
+AI ছাড়াও website পুরোপুরি চলবে; Tia তখন বলবে "AI এখনো চালু হয়নি"।
+চালু করতে:
+
+1. [aistudio.google.com](https://aistudio.google.com)-এ Google account দিয়ে
+   login করে **Get API key → Create API key** দিয়ে free Gemini API key বানাও
+   (card লাগবে না; Flash-Lite model-এ দিনে প্রায় ৫০০টা request free)।
+2. Vercel-এ তোমার project খুলে **Settings → Environment Variables**-এ যোগ করো:
+   - Name: `GEMINI_API_KEY`
+   - Value: তোমার key টা
+   - (Optional) Name: `GEMINI_MODEL`, Value: অন্য model চাইলে তার নাম
+     (default: `gemini-2.5-flash-lite`)
+3. **Deployments** থেকে latest deployment টা **Redeploy** করো, যাতে নতুন
+   environment variable টা চালু হয়।
+
+⚠️ Key টা কখনো code-এ বা GitHub-এ বসাবে না — repo open source, key সবাই
+দেখে ফেলবে। Key শুধু Vercel-এর Environment Variables-এই থাকবে, আর
+`api/ai.js` serverless function সেটা ব্যবহার করে AI call করে।
 User অনেক বেড়ে গেলে পরে paid plan ভাবা যাবে।
 
 ## নতুন শব্দ যোগ করো
@@ -69,7 +93,9 @@ index.html          page structure
 css/styles.css      design
 js/data.js          vocabulary list
 js/auth.js          account + progress (Firebase / demo)
-js/app.js           app logic, games
+js/app.js           app logic, games, Ask-Tia panel
+api/ai.js           Ask-Tia AI endpoint (Vercel serverless, Gemini)
+logo.svg            Tia logo (header + favicon)
 firebase-config.js  তোমার Firebase config
 firestore.rules     database security rules
 vercel.json         Vercel settings

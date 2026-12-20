@@ -187,7 +187,7 @@ function mascotSvg() {
 }
 
 function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
-  return `<div class="mascot mood-${mood} ${sizeClass}" role="img" aria-label="Tia, তোমার শেখার বন্ধু">
+  return `<div class="mascot mood-${mood} ${sizeClass}" role="button" tabindex="0" title="Tia-কে জিজ্ঞেস করো (Ask me)" aria-label="Tia-কে জিজ্ঞেস করো">
     ${bubble ? `<div class="mascot-bubble">${esc(bubble)}</div>` : ""}
     <div class="mascot-stage">${mascotSvg()}</div>
   </div>`;
@@ -200,6 +200,246 @@ function setMascot(containerId, mood, bubble, sizeClass = "") {
 }
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+
+// ---------- Ask Tia: AI inside the mascot ----------
+// Clicking Tia (any mascot) or an "Ask me 💬" badge opens a chat panel.
+// currentContext tracks what the user is looking at right now, so Tia
+// knows which word a question is about. During an unanswered quiz/card
+// question the secret part (article and/or meaning) is never sent to the
+// server, and the server prompt also forbids revealing it: hints only.
+let currentContext = { source: "home", answered: true, word: null };
+
+function setContext(word, source, answered = true, questionType = "") {
+  currentContext = { word: word || null, source, answered, questionType };
+  updateAskChip();
+}
+
+function contextPayload() {
+  const c = currentContext;
+  const w = c.word;
+  const payload = {
+    source: c.source,
+    answered: c.answered,
+    questionType: c.questionType || "",
+    level: (progress && progress.level) || (w && w.level) || "A1",
+  };
+  if (w) {
+    payload.wordId = w.id;
+    payload.word = w.word;
+    payload.topic = w.topic;
+    payload.type = w.type;
+    payload.level = w.level || payload.level;
+    // Strip the secret part while a question is unanswered.
+    const hideArticle = !c.answered && (c.questionType === "article" || c.questionType === "combined");
+    const hideMeaning = !c.answered && (c.questionType === "meaning" || c.questionType === "combined" || c.questionType === "flashcard");
+    if (!hideArticle && w.article) payload.article = w.article;
+    if (!hideArticle && w.plural) payload.plural = w.plural;
+    if (!hideMeaning) payload.meaning = w.meaning;
+  }
+  return payload;
+}
+
+function contextChipText() {
+  const c = currentContext;
+  if (!c.word) return "সাধারণ প্রশ্ন";
+  const w = c.word;
+  const showArticle = c.answered || c.questionType === "meaning";
+  const showMeaning = c.answered || c.questionType === "article";
+  return "এখন: " + (showArticle && w.article ? `${w.article} ` : "") + w.word +
+    (showMeaning ? ` — ${w.meaning}` : "");
+}
+
+function updateAskChip() {
+  const chip = $("ask-context-chip");
+  if (!chip) return;
+  chip.textContent = contextChipText();
+  $("ask-hint").classList.toggle("hidden", !(currentContext.word && !currentContext.answered));
+  const hasWord = !!currentContext.word;
+  $("ask-example").disabled = !hasWord;
+  $("ask-explain").disabled = !hasWord;
+}
+
+const askHistory = []; // {role: "user"|"model", text} for this panel session
+let askPendingAction = "chat";
+let askBusy = false;
+const exampleCycle = {}; // wordId -> next cached example index to serve
+
+function askBubble(role, text) {
+  const box = $("ask-messages");
+  const div = document.createElement("div");
+  div.className = "ask-msg " + (role === "user" ? "ask-user" : "ask-tia");
+  div.innerHTML = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>");
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+function openAskTia() {
+  $("ask-overlay").classList.remove("hidden");
+  document.body.classList.add("ask-open");
+  updateAskChip();
+  if (askHistory.length === 0) {
+    const c = currentContext;
+    askBubble("model", c.word
+      ? `হ্যালো! আমি Tia 🦜 "${c.word.word}" নিয়ে কিছু জানতে চাইলে জিজ্ঞেস করো।`
+      : "হ্যালো! আমি Tia 🦜 জার্মান শেখা নিয়ে যেকোনো প্রশ্ন করো।");
+  }
+  sfx.click();
+  setTimeout(() => $("ask-input").focus(), 60);
+}
+
+function closeAskTia() {
+  $("ask-overlay").classList.add("hidden");
+  document.body.classList.remove("ask-open");
+}
+
+const AI_DAILY_LIMIT = 30;
+function aiCountToday() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("dw-ai-count") || "null");
+    return saved && saved.date === todayStr() ? saved.count : 0;
+  } catch (e) { return 0; }
+}
+function bumpAiCount() {
+  try {
+    localStorage.setItem("dw-ai-count",
+      JSON.stringify({ date: todayStr(), count: aiCountToday() + 1 }));
+  } catch (e) {}
+}
+
+function cachedExamples(wordId) {
+  try {
+    const all = JSON.parse(localStorage.getItem("dw-ai-examples") || "{}");
+    return Array.isArray(all[wordId]) ? all[wordId] : [];
+  } catch (e) { return []; }
+}
+function cacheExample(wordId, text) {
+  try {
+    const all = JSON.parse(localStorage.getItem("dw-ai-examples") || "{}");
+    all[wordId] = [...(all[wordId] || []), text].slice(-10);
+    localStorage.setItem("dw-ai-examples", JSON.stringify(all));
+  } catch (e) {}
+}
+
+async function askAi(action, message, displayText) {
+  if (askBusy) return;
+  const w = currentContext.word;
+
+  // Serve cached examples first (cycles through them) to save free quota;
+  // only call the API once the cache is exhausted for this round.
+  if (action === "example" && w && currentContext.answered) {
+    const cache = cachedExamples(w.id);
+    const idx = exampleCycle[w.id] || 0;
+    if (idx < cache.length) {
+      exampleCycle[w.id] = idx + 1;
+      askBubble("user", displayText);
+      askBubble("model", cache[idx]);
+      askHistory.push({ role: "user", text: displayText }, { role: "model", text: cache[idx] });
+      sfx.correct();
+      return;
+    }
+  }
+
+  if (aiCountToday() >= AI_DAILY_LIMIT) {
+    askBubble("user", displayText);
+    askBubble("model", `আজকের মতো আমার AI প্রশ্নের limit শেষ (${bn(AI_DAILY_LIMIT)}টা)। কাল আবার জিজ্ঞেস করো, কেমন? 🦜`);
+    return;
+  }
+
+  askBusy = true;
+  askBubble("user", displayText);
+  const typing = askBubble("model", "Tia ভাবছে");
+  typing.classList.add("ask-typing");
+  $("ask-avatar").classList.add("thinking");
+  if ($("game-mascot")) setMascot("game-mascot", "curious", "ভাবছি… 🤔");
+  $("ask-send").disabled = true;
+
+  try {
+    const res = await fetch("/api/ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action, message,
+        context: contextPayload(),
+        history: askHistory.slice(-6),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    typing.remove();
+    if (res.ok && data.reply) {
+      bumpAiCount();
+      askBubble("model", data.reply);
+      askHistory.push({ role: "user", text: displayText }, { role: "model", text: data.reply });
+      if (action === "example" && w && currentContext.answered) {
+        cacheExample(w.id, data.reply);
+        exampleCycle[w.id] = cachedExamples(w.id).length; // next click: fresh one
+      }
+      sfx.correct();
+      if ($("game-mascot")) setMascot("game-mascot", "happy", "এই নাও! 🦜");
+    } else if (data.error === "ai_not_configured") {
+      askBubble("model", "আমার AI এখনো চালু হয়নি 🦜 একটু পরেই আসছি — ততক্ষণ game খেলতে থাকো!");
+    } else if (data.error === "quota" || data.error === "rate_limited") {
+      askBubble("model", "আজ অনেক প্রশ্ন হয়ে গেছে, আমার একটু বিশ্রাম দরকার 😴 একটু পরে আবার জিজ্ঞেস করো।");
+    } else {
+      askBubble("model", "উফ, কিছু একটা গণ্ডগোল হলো। আবার চেষ্টা করো তো!");
+    }
+  } catch (e) {
+    typing.remove();
+    askBubble("model", "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!");
+  } finally {
+    askBusy = false;
+    $("ask-avatar").classList.remove("thinking");
+    $("ask-send").disabled = false;
+  }
+}
+
+function wireAskTia() {
+  // Clicking any mascot opens Ask-Tia; badges too (event delegation,
+  // mascots are re-rendered often).
+  document.addEventListener("click", (e) => {
+    if (e.target.closest(".mascot") || e.target.closest(".ask-badge")) openAskTia();
+    const askWord = e.target.closest("[data-ask-word]");
+    if (askWord) {
+      const w = wordById(askWord.dataset.askWord);
+      if (w) {
+        setContext(w, askWord.dataset.askSource || "library", true);
+        openAskTia();
+      }
+    }
+  });
+  $("ask-close").addEventListener("click", closeAskTia);
+  $("ask-overlay").addEventListener("click", (e) => {
+    if (e.target === $("ask-overlay")) closeAskTia();
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.classList &&
+        e.target.classList.contains("mascot")) { e.preventDefault(); openAskTia(); }
+    if (e.key === "Escape" && !$("ask-overlay").classList.contains("hidden")) closeAskTia();
+  });
+  $("ask-example").addEventListener("click", () =>
+    askAi("example", "", "নতুন example দাও ✨"));
+  $("ask-explain").addEventListener("click", () =>
+    askAi("explain", "", "এই শব্দটা বুঝিয়ে দাও 📖"));
+  $("ask-check").addEventListener("click", () => {
+    askPendingAction = "check";
+    $("ask-input").placeholder = currentContext.word
+      ? `"${currentContext.word.word}" দিয়ে তোমার German sentence টা লেখো…`
+      : "তোমার German sentence টা লেখো…";
+    $("ask-input").focus();
+  });
+  $("ask-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("ask-input").value.trim();
+    if (!text) return;
+    $("ask-input").value = "";
+    const action = askPendingAction;
+    askPendingAction = "chat";
+    $("ask-input").placeholder = "Tia-কে কিছু জিজ্ঞেস করো…";
+    askAi(action, text, text);
+  });
+}
+
 
 let user = null;
 let progress = null;
@@ -248,6 +488,7 @@ function articleChip(w) {
 
 function renderHome() {
   ensureTodaySet();
+  if (!$("tab-home").classList.contains("hidden")) setContext(null, "home", true);
   const dayIndex = Math.floor(Date.now() / 86400000);
   setMascot("home-mascot", "idle", HOME_LINES[dayIndex % HOME_LINES.length], "mascot-home");
   $("stat-streak").textContent = bn(progress.streak);
@@ -275,6 +516,7 @@ function renderHome() {
           <span class="bn">${esc(w.exampleBn)}</span>
         </div>
       </div>
+      <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="home" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
       <button class="learned-btn ${done ? "done" : ""}" data-learn="${w.id}">
         ${done ? "✓ শিখেছি" : "শিখেছি"}
       </button>
@@ -389,6 +631,7 @@ function renderLibrary() {
           <span class="de">${esc(w.example)}</span><br>
           <span class="bn">${esc(w.exampleBn)}</span>
         </div>
+        <button class="word-ask-btn" data-ask-word="${w.id}" data-ask-source="library" type="button">🦜 Tia-কে জিজ্ঞেস করো</button>
       </div>
     </article>`;
   box.innerHTML = `
@@ -408,6 +651,7 @@ function renderLibrary() {
 
 function openLibrary() {
   if (!user || !progress) return;
+  setContext(null, "library", true);
   show("app-view");
   document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
   document.querySelectorAll(".tab-page").forEach((pg) =>
@@ -455,7 +699,10 @@ function gameShell(title, bodyHtml) {
 }
 
 function gameMascotRow(mood = "idle", bubble = "") {
-  return `<div class="mascot-row" id="game-mascot">${mascotHtml(mood, bubble, "mascot-game")}</div>`;
+  return `<div class="mascot-row-wrap">
+    <div class="mascot-row" id="game-mascot">${mascotHtml(mood, bubble, "mascot-game")}</div>
+    <button class="ask-badge" type="button">Ask me 💬</button>
+  </div>`;
 }
 
 function startQuiz(kind) {
@@ -475,77 +722,198 @@ function startQuiz(kind) {
   const questions = shuffle(pool).slice(0, 20);
   let i = 0, score = 0;
   const results = [];
-  const titles = { article: "Article game — der, die নাকি das?", meaning: "অর্থ game", weak: "Weak শব্দ revision" };
+  const titles = {
+    article: "Article card — article আর অর্থ বেছে নাও",
+    meaning: "অর্থ game",
+    weak: "Weak শব্দ revision",
+  };
 
-  function next() {
-    if (i >= questions.length) {
-      const wrong = results.filter((r) => !r.correct);
-      const right = results.filter((r) => r.correct);
-      const row = (r) => `
-        <li class="result-row ${r.correct ? "ok" : "bad"}">
-          <span class="result-mark">${r.correct ? "✓" : "✗"}</span>
-          <span class="result-word">${articleChip(r.w)}${esc(r.w.word)} <small>(${esc(r.w.meaning)})</small></span>
-          <span class="result-detail">${r.correct
-            ? `ঠিক উত্তর: ${esc(r.rightAnswer)}`
-            : `তুমি দিয়েছিলে: ${esc(r.given)} · ঠিক উত্তর: ${esc(r.rightAnswer)}`}</span>
-        </li>`;
-      const goodScore = questions.length > 0 && score / questions.length >= 0.6;
-      gameShell(titles[kind], `
-        ${gameMascotRow(goodScore ? "celebrate" : "sad",
-          goodScore ? "হুররে! 🎉" : "কোনো ব্যাপার না, আবার চেষ্টা করো!")}
-        <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
-        <p class="game-question">${bn(score)}/${bn(questions.length)} ঠিক!</p>
-        <p class="muted">${score === questions.length ? "সব ঠিক! অসাধারণ 🎉" : "ভুলগুলো weak list-এ গেছে, পরে আবার revision হবে।"}</p>
-        ${wrong.length ? `<h3 class="result-head bad">✗ যেগুলো ভুল হয়েছে (${bn(wrong.length)}টা)</h3><ul class="result-list">${wrong.map(row).join("")}</ul>` : ""}
-        ${right.length ? `<h3 class="result-head ok">✓ যেগুলো ঠিক হয়েছে (${bn(right.length)}টা)</h3><ul class="result-list">${right.map(row).join("")}</ul>` : ""}
-        <button class="btn btn-primary" id="game-again">আবার খেলো</button>`);
-      if (goodScore) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
-      else sfx.wrong();
-      $("game-again").addEventListener("click", () => startQuiz(kind));
-      return;
-    }
-    const w = questions[i];
-    const isArticle = kind === "article" || (kind === "weak" && w.type === "noun" && Math.random() < 0.5);
-    let optionsHtml, check;
+  function resultScreen() {
+    setContext(null, kind, true);
+    const wrong = results.filter((r) => !r.correct);
+    const right = results.filter((r) => r.correct);
+    const row = (r) => `
+      <li class="result-row ${r.correct ? "ok" : "bad"}">
+        <span class="result-mark">${r.correct ? "✓" : "✗"}</span>
+        <span class="result-word">${articleChip(r.w)}${esc(r.w.word)} <small>(${esc(r.w.meaning)})</small></span>
+        <span class="result-detail">${r.correct
+          ? `ঠিক উত্তর: ${esc(r.rightAnswer)}`
+          : `তুমি দিয়েছিলে: ${esc(r.given)} · ঠিক উত্তর: ${esc(r.rightAnswer)}`}</span>
+      </li>`;
+    const goodScore = questions.length > 0 && score / questions.length >= 0.6;
+    gameShell(titles[kind], `
+      ${gameMascotRow(goodScore ? "celebrate" : "sad",
+        goodScore ? "হুররে! 🎉" : "কোনো ব্যাপার না, আবার চেষ্টা করো!")}
+      <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
+      <p class="game-question">${bn(score)}/${bn(questions.length)} ঠিক!</p>
+      <p class="muted">${score === questions.length ? "সব ঠিক! অসাধারণ 🎉" : "ভুলগুলো weak list-এ গেছে, পরে আবার revision হবে।"}</p>
+      ${wrong.length ? `<h3 class="result-head bad">✗ যেগুলো ভুল হয়েছে (${bn(wrong.length)}টা)</h3><ul class="result-list">${wrong.map(row).join("")}</ul>` : ""}
+      ${right.length ? `<h3 class="result-head ok">✓ যেগুলো ঠিক হয়েছে (${bn(right.length)}টা)</h3><ul class="result-list">${right.map(row).join("")}</ul>` : ""}
+      <button class="btn btn-primary" id="game-again">আবার খেলো</button>`);
+    if (goodScore) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
+    else sfx.wrong();
+    $("game-again").addEventListener("click", () => startQuiz(kind));
+  }
 
-    if (isArticle) {
-      optionsHtml = ["der", "die", "das"].map((a) =>
-        `<button class="answer-btn ${a}" data-answer="${a}">${a}</button>`).join("");
-      check = (a) => a === w.article;
-    } else {
-      const wrong = shuffle(WORDS.filter((x) => x.id !== w.id)).slice(0, 3);
-      const options = shuffle([w, ...wrong]);
-      optionsHtml = options.map((o) =>
-        `<button class="answer-btn" data-answer="${esc(o.meaning)}">${esc(o.meaning)}</button>`).join("");
-      check = (a) => a === w.meaning;
-    }
+  // Combined card (article game + weak nouns): word only on the card,
+  // pick article AND meaning below, check, then flip the card for details.
+  function combinedCard(w) {
+    setContext(w, kind, false, "combined");
+    const wrongMeanings = shuffle(
+      [...new Map(WORDS.filter((x) => x.id !== w.id && x.meaning !== w.meaning)
+        .map((x) => [x.meaning, x])).values()]
+    ).slice(0, 3);
+    const meaningOptions = shuffle([w, ...wrongMeanings]);
+    let selArticle = null, selMeaning = null, answered = false;
 
+    gameShell(titles[kind], `
+      ${gameMascotRow("idle", i === 0 ? "article আর অর্থ — দুইটাই বেছে নাও!" : "")}
+      <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
+      <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
+      <div class="flashcard combined-card" id="combined-card" role="button" tabindex="0"
+           aria-label="উত্তর দেওয়ার পর কার্ড উল্টে details দেখো">
+        <div class="flash-inner">
+          <div class="flash-face flash-front-face">
+            <div class="flash-word">${esc(w.word)}</div>
+            <div class="flash-hint" id="combined-hint">নিচে article আর অর্থ বেছে নাও</div>
+          </div>
+          <div class="flash-face flash-back-face">
+            <div class="flash-word">${articleChip(w)}${esc(w.word)}</div>
+            <div class="flash-meaning">${esc(w.meaning)}</div>
+            ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
+            <div class="flash-example">
+              <span class="de">${esc(w.example)}</span><br>
+              <span class="bn">${esc(w.exampleBn)}</span>
+            </div>
+            <div class="flash-hint">আবার click করলে কার্ড উল্টে যাবে ↻</div>
+          </div>
+        </div>
+      </div>
+      <div class="pick-label">১. Article কোনটা?</div>
+      <div class="answer-row" id="article-row">
+        ${["der", "die", "das"].map((a) =>
+          `<button class="answer-btn pick-btn ${a}" data-article="${a}">${a}</button>`).join("")}
+      </div>
+      <div class="pick-label">২. বাংলা অর্থ কোনটা?</div>
+      <div class="answer-row" id="meaning-row">
+        ${meaningOptions.map((o) =>
+          `<button class="answer-btn pick-btn" data-meaning="${esc(o.meaning)}">${esc(o.meaning)}</button>`).join("")}
+      </div>
+      <div class="game-feedback" id="game-feedback"></div>
+      <div class="combined-actions">
+        <button class="btn btn-primary btn-large" id="combined-check" disabled>Check করো ✓</button>
+        <button class="btn btn-primary btn-large hidden" id="combined-next">পরের কার্ড →</button>
+      </div>`);
+
+    const syncCheck = () => {
+      $("combined-check").disabled = !(selArticle && selMeaning);
+    };
+    document.querySelectorAll("[data-article]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        if (answered) return;
+        selArticle = btn.dataset.article;
+        document.querySelectorAll("[data-article]").forEach((b) =>
+          b.classList.toggle("selected", b === btn));
+        sfx.click(); syncCheck();
+      }));
+    document.querySelectorAll("[data-meaning]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        if (answered) return;
+        selMeaning = btn.dataset.meaning;
+        document.querySelectorAll("[data-meaning]").forEach((b) =>
+          b.classList.toggle("selected", b === btn));
+        sfx.click(); syncCheck();
+      }));
+
+    const flipCard = () => {
+      if (!answered) {
+        setMascot("game-mascot", "curious", "আগে উত্তর দাও, তারপর কার্ড উল্টাবে! 🦜");
+        return;
+      }
+      sfx.flip();
+      $("combined-card").classList.toggle("flipped");
+    };
+    $("combined-card").addEventListener("click", flipCard);
+    $("combined-card").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flipCard(); }
+    });
+
+    $("combined-check").addEventListener("click", async () => {
+      if (answered || !selArticle || !selMeaning) return;
+      answered = true;
+      setContext(w, kind, true, "combined");
+      const articleOk = selArticle === w.article;
+      const meaningOk = selMeaning === w.meaning;
+      const correct = articleOk && meaningOk;
+      if (correct) score += 1;
+      results.push({
+        w, correct,
+        given: `${selArticle} ${w.word} · ${selMeaning}`,
+        rightAnswer: `${w.article} ${w.word} · ${w.meaning}`,
+      });
+      document.querySelectorAll("[data-article]").forEach((b) => {
+        b.disabled = true;
+        b.classList.remove("selected");
+        if (b.dataset.article === w.article) b.classList.add("correct");
+        else if (b.dataset.article === selArticle) b.classList.add("wrong");
+      });
+      document.querySelectorAll("[data-meaning]").forEach((b) => {
+        b.disabled = true;
+        b.classList.remove("selected");
+        if (b.dataset.meaning === w.meaning) b.classList.add("correct");
+        else if (b.dataset.meaning === selMeaning) b.classList.add("wrong");
+      });
+      $("game-feedback").innerHTML = correct
+        ? "✓ দুইটাই ঠিক! কার্ডে click করে details দেখো ↻"
+        : `✗ ${!articleOk && !meaningOk ? "article আর অর্থ দুইটাই ভুল।"
+            : !articleOk ? "article টা ভুল হয়েছে।" : "অর্থটা ভুল হয়েছে।"}
+           ঠিক উত্তর: ${articleChip(w)}${esc(w.word)} — ${esc(w.meaning)}।
+           কার্ডে click করে details দেখো ↻`;
+      $("combined-hint").textContent = "কার্ডে click করে details দেখো ↻";
+      if (correct) { sfx.correct(); setMascot("game-mascot", "happy", pick(MASCOT_PRAISE)); }
+      else { sfx.wrong(); setMascot("game-mascot", "sad", pick(MASCOT_COMFORT)); }
+      await recordAnswer(w, correct);
+      $("combined-check").classList.add("hidden");
+      $("combined-next").classList.remove("hidden");
+      $("combined-next").focus();
+    });
+
+    $("combined-next").addEventListener("click", () => { i += 1; next(); });
+  }
+
+  // Single-question card (meaning game + weak non-nouns), as before.
+  function meaningCard(w) {
+    setContext(w, kind, false, "meaning");
+    const wrong = shuffle(WORDS.filter((x) => x.id !== w.id && x.meaning !== w.meaning)).slice(0, 3);
+    const options = shuffle([w, ...wrong]);
     gameShell(titles[kind], `
       ${gameMascotRow("idle", i === 0 ? "শুরু করো, তুমি পারবে!" : "")}
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
-      <div class="game-question">${isArticle ? `___ ${esc(w.word)}` : `${articleChip(w)}${esc(w.word)}`}</div>
-      <div class="game-hint">${isArticle ? `অর্থ: ${esc(w.meaning)}` : "এর বাংলা অর্থ কোনটা?"}</div>
-      <div class="answer-row">${optionsHtml}</div>
+      <div class="game-question">${articleChip(w)}${esc(w.word)}</div>
+      <div class="game-hint">এর বাংলা অর্থ কোনটা?</div>
+      <div class="answer-row">${options.map((o) =>
+        `<button class="answer-btn" data-answer="${esc(o.meaning)}">${esc(o.meaning)}</button>`).join("")}</div>
       <div class="game-feedback" id="game-feedback"></div>`);
 
     document.querySelectorAll(".answer-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        const correct = check(btn.dataset.answer);
+        const correct = btn.dataset.answer === w.meaning;
+        setContext(w, kind, true, "meaning");
         document.querySelectorAll(".answer-btn").forEach((b) => {
           b.disabled = true;
-          if (check(b.dataset.answer)) b.classList.add("correct");
+          if (b.dataset.answer === w.meaning) b.classList.add("correct");
         });
         if (!correct) btn.classList.add("wrong");
         if (correct) score += 1;
         results.push({
           w, correct,
-          given: isArticle ? `${btn.dataset.answer} ${w.word}` : btn.dataset.answer,
-          rightAnswer: isArticle ? `${w.article} ${w.word}` : w.meaning,
+          given: btn.dataset.answer,
+          rightAnswer: w.meaning,
         });
         $("game-feedback").textContent = correct
           ? "✓ ঠিক!"
-          : `✗ ভুল। ঠিক উত্তর: ${isArticle ? `${w.article} ${w.word}` : w.meaning}`;
+          : `✗ ভুল। ঠিক উত্তর: ${w.meaning}`;
         if (correct) { sfx.correct(); setMascot("game-mascot", "happy", pick(MASCOT_PRAISE)); }
         else { sfx.wrong(); setMascot("game-mascot", "sad", pick(MASCOT_COMFORT)); }
         await recordAnswer(w, correct);
@@ -554,8 +922,16 @@ function startQuiz(kind) {
       });
     });
   }
+
+  function next() {
+    if (i >= questions.length) { resultScreen(); return; }
+    const w = questions[i];
+    if (kind === "article" || (kind === "weak" && w.type === "noun")) combinedCard(w);
+    else meaningCard(w);
+  }
   next();
 }
+
 
 function startFlashcards() {
   const pool = practicePool();
@@ -569,6 +945,7 @@ function startFlashcards() {
 
   function next() {
     if (i >= cards.length) {
+      setContext(null, "flashcard", true);
       gameShell("Flashcard", `
         ${gameMascotRow("celebrate", "হুররে! 🎉")}
         <div class="progress-track"><div class="progress-fill" data-progress="100" style="width:100%"></div></div>
@@ -579,6 +956,7 @@ function startFlashcards() {
       return;
     }
     const w = cards[i];
+    setContext(w, "flashcard", false, "flashcard");
     gameShell("Flashcard", `
       ${gameMascotRow("idle", i === 0 ? "কার্ডটা উল্টে দেখো!" : "")}
       <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(cards.length)}</div>
@@ -610,8 +988,10 @@ function startFlashcards() {
       card.classList.toggle("flipped");
       $("flash-actions").classList.remove("hidden");
       if (card.classList.contains("flipped")) {
+        setContext(w, "flashcard", true, "flashcard");
         setMascot("game-mascot", "curious", "বাহ! অর্থটা দেখো 👀");
       } else {
+        setContext(w, "flashcard", false, "flashcard");
         setMascot("game-mascot", "idle", "");
       }
     };
@@ -620,10 +1000,12 @@ function startFlashcards() {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); }
     });
     $("flash-know").addEventListener("click", async () => {
+      setContext(w, "flashcard", true, "flashcard");
       sfx.correct(); setMascot("game-mascot", "happy", pick(MASCOT_PRAISE));
       await recordAnswer(w, true); i += 1; setTimeout(next, 650);
     });
     $("flash-dont").addEventListener("click", async () => {
+      setContext(w, "flashcard", true, "flashcard");
       sfx.wrong(); setMascot("game-mascot", "sad", pick(MASCOT_COMFORT));
       await recordAnswer(w, false); i += 1; setTimeout(next, 900);
     });
@@ -718,6 +1100,7 @@ function wireApp() {
       document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
       document.querySelectorAll(".tab-page").forEach((p) =>
         p.classList.toggle("hidden", p.id !== "tab-" + tab.dataset.tab));
+      setContext(null, tab.dataset.tab === "home" ? "home" : "practice", true);
     });
   });
   $("go-practice").addEventListener("click", () => {
@@ -791,6 +1174,7 @@ wireSound();
 wireAuth();
 wireSetup();
 wireApp();
+wireAskTia();
 
 initAuth(async (u) => {
   user = u;
