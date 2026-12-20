@@ -2647,15 +2647,20 @@ function pathUnits(level = progress.level) {
   const levelWords = WORDS.filter((w) => w.level === level);
   const assigned = new Set();
   const defs = (CURRICULA[level] || COURSE).map((def) => {
-    const words = levelWords.filter((w) => {
+    // maxWords caps a Kapitel's word load; remaining words of the same
+    // topic flow into later Kapitel that also list the topic, so the
+    // 12-Kapitel Netzwerk sequence can revisit themes (e.g. Studium
+    // und Beruf in A1 Kap. 2, 7 and 10) without one unit swallowing all.
+    let words = levelWords.filter((w) => {
       if (assigned.has(w.id) || !def.topics.includes(w.topic)) return false;
       if (def.basicsOnly && !PATH_BASICS.has(w.word)) return false;
       if (def.restOnly && PATH_BASICS.has(w.word)) return false;
       return true;
     });
+    if (def.maxWords) words = words.slice(0, def.maxWords);
     words.forEach((w) => assigned.add(w.id));
     return { ...def, words };
-  }).filter((u) => u.words.length > 0);
+  }).filter((u) => u.words.length > 0 || (u.lessons || []).length > 0);
   const leftover = levelWords.filter((w) => !assigned.has(w.id));
   if (leftover.length) {
     defs.push({ id: "mehr", icon: "📚", title: "আরও শব্দ", topics: [], words: leftover });
@@ -2702,14 +2707,19 @@ function pathUnits(level = progress.level) {
       nodes, unlocked: false, complete: false, nodeRatio: 0 };
   });
 
-  // Migration (2026-12-21): A2/B1 previously reused the A1 course, so old
-  // done ids (e.g. "A2:hallo:lesson:gruss") don't match the new level
-  // courses. Count those legacy completions and credit the same number
-  // of earliest nodes in the new course — progress never re-locks.
-  if (level !== "A1") {
+  // Migration (2026-12-21): courses were realigned to the 12-Kapitel
+  // Netzwerk neu sequence, so old done ids (e.g. "A1:hallo:lesson:gruss",
+  // legacy unprefixed "hallo:lesson:gruss", "A2:hallo:...") don't match
+  // new node ids. Count those legacy completions and credit the same
+  // number of earliest nodes in the new course — progress never re-locks.
+  {
     const currentIds = new Set(units.flatMap((u) => u.nodes.map((n) => n.id)));
+    const isLegacyForLevel = (id) => level === "A1"
+      ? (id.startsWith("A1:") || !/^(A1|A2|B1):/.test(id))
+      : id.startsWith(`${level}:`);
     let legacyLeft = Object.keys(progress.path.done)
-      .filter((id) => id.startsWith(`${level}:`) && !currentIds.has(id)).length;
+      .filter((id) => isLegacyForLevel(id) && !currentIds.has(id) &&
+        !currentIds.has(`${level}:${id}`)).length;
     for (const unit of units) {
       for (const node of unit.nodes) {
         if (legacyLeft <= 0) break;
