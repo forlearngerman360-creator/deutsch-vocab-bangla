@@ -1036,7 +1036,7 @@ let setupChoice = { level: "A1", dailyTarget: 10 };
 
 function defaultProgress() {
   return {
-    setupDone: false, level: "A1", dailyTarget: 10,
+    setupDone: false, level: "A1", dailyTarget: 10, name: "",
     learned: [], weak: {}, today: null,
     streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
   };
@@ -1066,11 +1066,44 @@ function sanitizeProgress(raw) {
   if (!p.path.done || typeof p.path.done !== "object") p.path.done = {};
   if (!p.path.scores || typeof p.path.scores !== "object") p.path.scores = {};
   p.streak = Number.isFinite(p.streak) ? p.streak : 0;
+  p.name = typeof p.name === "string" ? p.name.trim().slice(0, 40) : "";
   return p;
 }
 
 async function persist() {
   if (user && progress) await saveProgress(user.uid, progress);
+}
+
+// ---------- Display name + time-of-day greeting ----------
+// progress.name is saved in the Firestore progress doc (demo: localStorage).
+function cleanName(value) {
+  return String(value || "").trim().replace(/\s+/g, " ").slice(0, 40);
+}
+function fallbackName(u) {
+  const google = cleanName(u && u.displayName);
+  if (google) return google;
+  const prefix = String((u && u.email) || "").split("@")[0]
+    .replace(/[._-]+/g, " ").replace(/\d+$/g, "").trim();
+  return prefix
+    ? prefix.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+    : "";
+}
+function displayName() {
+  return cleanName(progress && progress.name) || fallbackName(user);
+}
+function firstName() {
+  return displayName().split(" ")[0] || "";
+}
+function greetingWord(hour = new Date().getHours()) {
+  if (hour >= 5 && hour < 11) return "Guten Morgen";
+  if (hour >= 11 && hour < 18) return "Guten Tag";
+  if (hour >= 18 && hour < 23) return "Guten Abend";
+  return "Hallo";
+}
+function greetingEmoji(hour = new Date().getHours()) {
+  if (hour >= 5 && hour < 11) return "☀️";
+  if (hour >= 11 && hour < 18) return "👋";
+  return "🌙";
 }
 
 function touchStreak() {
@@ -1259,14 +1292,21 @@ function renderHome() {
   ensureTodaySet();
   if (!$("tab-home").classList.contains("hidden")) setContext(null, "home", true);
   const dayIndex = Math.floor(Date.now() / 86400000);
-  setMascot("home-mascot", "idle", HOME_LINES[dayIndex % HOME_LINES.length], "mascot-home");
+  const hour = new Date().getHours();
+  const name = firstName();
+  // Tia greets by name some days, study tips on the others.
+  const bubble = name && dayIndex % 3 === 0
+    ? `${greetingWord(hour)}, ${name}! আজও শিখি চলো! 🦜`
+    : HOME_LINES[dayIndex % HOME_LINES.length];
+  setMascot("home-mascot", "idle", bubble, "mascot-home");
   $("stat-streak").textContent = bn(progress.streak);
   $("stat-learned").textContent = bn(progress.learned.length);
   $("stat-weak").textContent = bn(Object.keys(progress.weak).length);
 
   // Premium home: greeting, streak pill, week circles, XP bars, featured.
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? "Guten Morgen! ☀️" : hour < 18 ? "Hallo! 👋" : "Guten Abend! 🌙";
+  const greet = name
+    ? `${greetingWord(hour)}, ${name}! ${greetingEmoji(hour)}`
+    : `${greetingWord(hour)}! ${greetingEmoji(hour)}`;
   if ($("home-greeting")) $("home-greeting").textContent = greet;
   if ($("hero-streak")) $("hero-streak").textContent = bn(progress.streak);
   const dayNames = ["রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র", "শনি"];
@@ -1393,6 +1433,10 @@ function validCustomTarget(value) {
 }
 
 function renderSettings() {
+  const nameInput = $("settings-name");
+  if (nameInput && document.activeElement !== nameInput) {
+    nameInput.value = displayName();
+  }
   $("settings-levels").innerHTML = LEVELS.map((l) => `
     <button class="option ${progress.level === l.id ? "selected" : ""}" data-level="${l.id}" ${l.available ? "" : "disabled"}>
       ${l.label}${l.available ? "" : " (শীঘ্রই আসছে)"}
@@ -2639,6 +2683,56 @@ function wireAuth() {
   $("logout-btn").addEventListener("click", () => signOutUser());
 }
 
+// After sign-in (any method), ask the display name once if none is saved.
+// Prefilled with the Google name; skipping saves the Google name or the
+// email prefix so Tia can still greet by name. onDone runs afterwards
+// (used to chain the set-password offer without stacking modals).
+function maybeAskName(u, onDone) {
+  const done = () => { if (onDone) onDone(); };
+  if (!u || !progress || cleanName(progress.name)) { done(); return; }
+  if (document.querySelector(".name-overlay")) { done(); return; }
+
+  const overlay = document.createElement("div");
+  overlay.className = "ask-overlay pw-overlay name-overlay";
+  overlay.innerHTML = `
+    <div class="ask-sheet pw-sheet" role="dialog" aria-modal="true" aria-label="তোমার নাম কী?">
+      <h2 class="pw-title">তোমার নাম কী? 🦜</h2>
+      <p class="pw-text">Tia তোমাকে এই নামে ডাকবে — যেমন “${greetingWord()}, Alamin!”</p>
+      <label class="pw-label" for="name-input">তোমার নাম</label>
+      <input class="pw-input name-input" id="name-input" type="text" maxlength="40"
+        autocomplete="name" placeholder="যেমন Alamin" value="${esc(cleanName(u.displayName))}">
+      <p class="msg pw-msg name-msg" role="status"></p>
+      <button class="btn btn-primary btn-wide name-save" type="button">এই নামটাই রাখো</button>
+      <button class="btn btn-ghost btn-wide pw-skip name-skip" type="button">পরে দেবো</button>
+    </div>`;
+  document.body.appendChild(overlay);
+
+  const input = overlay.querySelector(".name-input");
+  const msg = overlay.querySelector(".name-msg");
+  const finish = async (name) => {
+    progress.name = cleanName(name) || fallbackName(u);
+    await persist();
+    overlay.remove();
+    if (progress.setupDone) { renderHome(); renderSettings(); }
+    done();
+  };
+  overlay.querySelector(".name-save").addEventListener("click", () => {
+    if (!cleanName(input.value)) {
+      msg.className = "msg pw-msg name-msg error";
+      msg.textContent = "নামটা লেখো তো! অথবা “পরে দেবো” চাপ দাও।";
+      input.focus();
+      return;
+    }
+    finish(input.value);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") overlay.querySelector(".name-save").click();
+  });
+  overlay.querySelector(".name-skip").addEventListener("click", () => finish(""));
+  input.focus();
+  input.select();
+}
+
 // After Google sign-in, offer to set a password for the same email so
 // email + password login also works (fixed username/password).
 function maybeOfferPassword(u) {
@@ -2782,6 +2876,23 @@ function wireApp() {
       renderProgress();
     });
   });
+  $("settings-name-btn").addEventListener("click", async () => {
+    const input = $("settings-name");
+    const msg = $("settings-name-msg");
+    const name = cleanName(input.value);
+    if (!name) {
+      msg.className = "msg error";
+      msg.textContent = "নামটা লেখো তো!";
+      input.focus();
+      return;
+    }
+    progress.name = name;
+    input.value = name;
+    await persist();
+    msg.className = "msg ok";
+    msg.textContent = `হয়ে গেছে! এখন থেকে Tia তোমাকে ${name.split(" ")[0]} বলে ডাকবে। 🦜`;
+    renderHome();
+  });
   $("settings-custom-target-btn").addEventListener("click", async () => {
     const n = validCustomTarget($("settings-custom-target").value);
     if (!n) { $("settings-custom-target").focus(); return; }
@@ -2872,7 +2983,6 @@ initAuth(async (u) => {
     return;
   }
   $("user-email").textContent = u.email;
-  maybeOfferPassword(u);
   progress = sanitizeProgress(await loadProgress(u.uid));
   if (!progress.setupDone) {
     show("setup-view");
@@ -2880,6 +2990,7 @@ initAuth(async (u) => {
     show("app-view");
     renderAll();
   }
+  maybeAskName(u, () => maybeOfferPassword(u));
 }, (err) => {
   // Redirect Google sign-in failed — show why, in Bengali.
   authMsg(friendlyError(err));

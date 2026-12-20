@@ -340,6 +340,7 @@ input:focus {
 .custom-target-row label { margin: 0; font-weight: 600; color: var(--muted); }
 .custom-target-row input { width: 110px; margin-top: 0; padding: 11px 14px; }
 .custom-target-row .btn { padding: 11px 18px; }
+.settings-name-row input { width: min(260px, 100%); flex: 1 1 180px; }
 
 /* ---------- Navigation: desktop pill tabs + mobile floating bottom pill ----------
    The active pill is a separate .tab-indicator element that SLIDES between
