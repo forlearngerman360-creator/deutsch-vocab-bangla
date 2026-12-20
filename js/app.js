@@ -15,6 +15,94 @@ const todayStr = () => {
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
 const wordById = (id) => WORDS.find((w) => w.id === id);
 
+// ---------- Apple Liquid Glass: real edge refraction (Chromium) ----------
+// iOS liquid glass barely blurs; instead the background bends/warps at the
+// rim like real glass. We reproduce that with an SVG feDisplacementMap in
+// the backdrop-filter chain (see styles.css html.liquid-on rules). The
+// displacement map is generated here on a canvas: neutral (128,128) in the
+// center, displacement ramping sharply (pow 5) only near the squircle rim,
+// pointing outward; a negative scale then pulls the backdrop sampling
+// inward so background objects visibly bend at the edge. The filter region
+// is padded (-20% / 140%) and the map carries a matching neutral margin so
+// the rim never samples transparent black. Safari/Firefox ignore url()
+// filters and keep the low-blur frosted fallback; we only add .liquid-on
+// on Chromium with backdrop-filter support, after the map exists.
+(function initLiquidGlass() {
+  try {
+    const ua = navigator.userAgent || "";
+    const isChromium = /Chrome|Chromium|Edg|OPR/.test(ua) && !/Firefox/.test(ua);
+    if (!isChromium || !window.CSS || !CSS.supports("backdrop-filter", "url(#liquid-lens)")) return;
+
+    const SIZE = 256;
+    const MARGIN = 1 / 7; // 20% pad on a 140% filter region => 1/7 each side
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = SIZE;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const img = ctx.createImageData(SIZE, SIZE);
+    const Q = 4.5; // superellipse exponent (squircle)
+    const AMP = 0.7; // encoded deviation; effective shift = scale * AMP / 2
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const i = (y * SIZE + x) * 4;
+        const fx = x / (SIZE - 1), fy = y / (SIZE - 1);
+        let r = 128, g = 128;
+        if (fx > MARGIN && fx < 1 - MARGIN && fy > MARGIN && fy < 1 - MARGIN) {
+          const u = (fx - 0.5) / (0.5 - MARGIN);
+          const v = (fy - 0.5) / (0.5 - MARGIN);
+          const p = Math.pow(Math.pow(Math.abs(u), Q) + Math.pow(Math.abs(v), Q), 1 / Q);
+          const t = Math.min(1, Math.max(0, (p - 0.52) / 0.48));
+          const s = Math.pow(t, 5); // neutral center, sharp rim ramp
+          if (s > 0) {
+            let gx = Math.sign(u) * Math.pow(Math.abs(u), Q - 1);
+            let gy = Math.sign(v) * Math.pow(Math.abs(v), Q - 1);
+            const len = Math.hypot(gx, gy) || 1;
+            gx /= len; gy /= len;
+            r = 128 + 127 * AMP * s * gx;
+            g = 128 + 127 * AMP * s * gy;
+          }
+        }
+        img.data[i] = r; img.data[i + 1] = g;
+        img.data[i + 2] = 128; img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const mapUrl = canvas.toDataURL("image/png");
+
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("width", "0"); svg.setAttribute("height", "0");
+    svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+    const defs = document.createElementNS(NS, "defs");
+    const makeLens = (id, scale) => {
+      const filter = document.createElementNS(NS, "filter");
+      filter.setAttribute("id", id);
+      filter.setAttribute("x", "-20%"); filter.setAttribute("y", "-20%");
+      filter.setAttribute("width", "140%"); filter.setAttribute("height", "140%");
+      filter.setAttribute("color-interpolation-filters", "sRGB");
+      const feImage = document.createElementNS(NS, "feImage");
+      feImage.setAttribute("href", mapUrl);
+      feImage.setAttribute("x", "-20%"); feImage.setAttribute("y", "-20%");
+      feImage.setAttribute("width", "140%"); feImage.setAttribute("height", "140%");
+      feImage.setAttribute("preserveAspectRatio", "none");
+      feImage.setAttribute("result", "map");
+      const feDisp = document.createElementNS(NS, "feDisplacementMap");
+      feDisp.setAttribute("in", "SourceGraphic");
+      feDisp.setAttribute("in2", "map");
+      feDisp.setAttribute("scale", String(scale));
+      feDisp.setAttribute("xChannelSelector", "R");
+      feDisp.setAttribute("yChannelSelector", "G");
+      filter.append(feImage, feDisp);
+      return filter;
+    };
+    defs.append(makeLens("liquid-lens", -150), makeLens("liquid-lens-pill", -95));
+    svg.appendChild(defs);
+    document.body.appendChild(svg);
+    document.documentElement.classList.add("liquid-on");
+  } catch (e) { /* frosted fallback stays */ }
+})();
+
 // ---------- Premium sound effects (synthesized, no audio files) ----------
 // A small polished-game sound engine: marimba/kalimba plucks, warm bells,
 // felt-piano notes, filtered-noise whooshes and soft pops, all through a

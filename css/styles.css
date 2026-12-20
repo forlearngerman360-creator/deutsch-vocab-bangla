@@ -31,14 +31,18 @@
   --correct-bg: #d9f6e7;
   --correct-ink: #067a4e;
   --amber: #d97706;
+  --gold: #f2b705; --gold-ink: #8a6200; --gold-soft: #fdf3d3;
+  --flag-black: #141414; --flag-red: #dd0000; --flag-gold: #ffce00;
+  --tricolor: linear-gradient(90deg, var(--flag-black) 0 33.4%, var(--flag-red) 33.4% 66.7%, var(--flag-gold) 66.7% 100%);
+  --headline: #101410;
   --der: #2563eb;
   --die: #dc2626;
   --das: #0e9f6e;
   --der-line: #b9cdf5;
   --die-line: #f3bcbc;
   --das-line: #8fe0bb;
-  --topbar-bg: rgba(255, 255, 255, .55);
-  --tabs-bg: rgba(255, 255, 255, .55);
+  --topbar-bg: rgba(255, 255, 255, .42);
+  --tabs-bg: rgba(255, 255, 255, .42);
   --track: #d5efdd;
   --banner-bg: #fdf6e0;
   --banner-line: #f0dfae;
@@ -51,12 +55,12 @@
   --logo-bg: #0b2b19;
   --logo-ink: #ffffff;
   --art-ink: #ffffff;
-  --glass: rgba(255, 255, 255, .56);
-  --glass-strong: rgba(255, 255, 255, .76);
-  --glass-soft: rgba(255, 255, 255, .42);
+  --glass: rgba(255, 255, 255, .44);
+  --glass-strong: rgba(255, 255, 255, .66);
+  --glass-soft: rgba(255, 255, 255, .32);
   --glass-border: rgba(255, 255, 255, .8);
   --glass-line: rgba(18, 161, 80, .16);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(7, 122, 62, .07);
+  --glass-highlight: inset 0 1px 0 rgba(255,246,220,.95), inset 1px 0 0 rgba(255,255,255,.45), inset -1px 0 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.55), inset 0 -14px 24px -18px rgba(7,122,62,.35);
   --radius: 26px;
   --shadow: 0 2px 6px rgba(7, 80, 42, .05), 0 24px 44px -22px rgba(7, 110, 56, .3);
   --shadow-sm: 0 2px 5px rgba(7, 80, 42, .05), 0 14px 28px -18px rgba(7, 110, 56, .32);
@@ -89,8 +93,12 @@ html[data-theme="dark"] {
   --accent-shadow: rgba(18, 161, 80, .5);
   --correct-bg: #123d2a;
   --correct-ink: #7fe8ae;
-  --topbar-bg: rgba(13, 36, 23, .55);
-  --tabs-bg: rgba(13, 36, 23, .58);
+  --gold: #ffce00; --gold-ink: #ffd34d; --gold-soft: #3a2f0d;
+  --flag-black: #141414; --flag-red: #ff4d4d; --flag-gold: #ffce00;
+  --tricolor: linear-gradient(90deg, #3a3a3a 0 33.4%, var(--flag-red) 33.4% 66.7%, var(--flag-gold) 66.7% 100%);
+  --headline: #ffffff;
+  --topbar-bg: rgba(13, 36, 23, .44);
+  --tabs-bg: rgba(13, 36, 23, .46);
   --track: #1c4230;
   --banner-bg: #38300f;
   --banner-line: #5c501e;
@@ -109,12 +117,12 @@ html[data-theme="dark"] {
   --der-line: #33507e;
   --die-line: #7e3535;
   --das-line: #1e7a52;
-  --glass: rgba(16, 44, 29, .55);
-  --glass-strong: rgba(20, 54, 35, .72);
-  --glass-soft: rgba(16, 44, 29, .42);
+  --glass: rgba(16, 44, 29, .44);
+  --glass-strong: rgba(20, 54, 35, .64);
+  --glass-soft: rgba(16, 44, 29, .32);
   --glass-border: rgba(150, 255, 195, .2);
   --glass-line: rgba(120, 240, 175, .16);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -1px 0 rgba(0, 0, 0, .25);
+  --glass-highlight: inset 0 1px 0 rgba(190,255,220,.35), inset 1px 0 0 rgba(190,255,220,.14), inset -1px 0 0 rgba(190,255,220,.1), inset 0 -1px 0 rgba(190,255,220,.18), inset 0 -14px 24px -18px rgba(0,0,0,.6);
   --shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 24px 44px -22px rgba(0, 0, 0, .65);
   --shadow-sm: 0 2px 5px rgba(0, 0, 0, .3), 0 14px 28px -18px rgba(0, 0, 0, .6);
   --shadow-hover: 0 4px 10px rgba(0, 0, 0, .35), 0 28px 50px -22px rgba(0, 0, 0, .75);
@@ -151,8 +159,8 @@ button { font-family: inherit; }
   max-width: 1020px; margin: 0 auto; padding: 10px 14px 10px 16px;
   display: flex; justify-content: space-between; align-items: center; gap: 14px;
   background: var(--topbar-bg);
-  backdrop-filter: saturate(1.5) blur(14px);
-  -webkit-backdrop-filter: saturate(1.5) blur(14px);
+  backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
+  -webkit-backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
   border-radius: 999px; box-shadow: var(--shadow-sm);
 }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0;
@@ -319,8 +327,8 @@ input:focus {
 .tabs {
   position: relative;
   display: flex; gap: 4px; background: var(--tabs-bg);
-  backdrop-filter: saturate(1.5) blur(14px);
-  -webkit-backdrop-filter: saturate(1.5) blur(14px);
+  backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
+  -webkit-backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
   border-radius: 999px; padding: 6px; margin-bottom: 30px;
   box-shadow: var(--shadow-sm); overflow-x: auto; scrollbar-width: none;
 }
@@ -986,31 +994,56 @@ body.ask-open { overflow: hidden; }
 .speak-quick { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 14px; }
 
 
-/* ---------- Premium glass layer (green + white) ---------- */
+/* ---------- Apple Liquid Glass layer (green + white) ----------
+   iOS-style liquid glass: LOW blur so the background stays clear in the
+   center, real edge refraction (SVG feDisplacementMap lens, Chromium —
+   injected by js/app.js, gated on html.liquid-on), a bright specular rim,
+   diagonal sheen and a faint chromatic fringe on the rim. Safari/Firefox
+   ignore the url() filter and keep the low-blur frosted fallback declared
+   just before it. */
 body { position: relative; }
 body::before {
   content: ""; position: fixed; inset: -12%; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(38rem 38rem at 12% 8%, rgba(87, 217, 119, .5), transparent 62%),
-    radial-gradient(34rem 34rem at 88% 16%, rgba(45, 212, 191, .38), transparent 62%),
-    radial-gradient(30rem 30rem at 78% 88%, rgba(163, 230, 53, .34), transparent 62%),
-    radial-gradient(26rem 26rem at 8% 92%, rgba(18, 161, 80, .32), transparent 62%);
-  filter: blur(46px) saturate(1.15);
+    radial-gradient(30rem 30rem at 84% 6%, transparent 56%, rgba(45, 212, 191, .5) 60%, transparent 66%),
+    radial-gradient(24rem 24rem at 4% 78%, transparent 54%, rgba(87, 217, 119, .45) 59%, transparent 65%),
+    radial-gradient(36rem 36rem at 10% 6%, rgba(87, 217, 119, .62), transparent 62%),
+    radial-gradient(32rem 32rem at 90% 18%, rgba(45, 212, 191, .5), transparent 62%),
+    radial-gradient(28rem 28rem at 80% 90%, rgba(163, 230, 53, .46), transparent 62%),
+    radial-gradient(24rem 24rem at 6% 94%, rgba(18, 161, 80, .42), transparent 62%),
+    radial-gradient(20rem 20rem at 62% 30%, rgba(255, 206, 0, .34), transparent 64%),
+    radial-gradient(16rem 16rem at 30% 68%, rgba(221, 0, 0, .13), transparent 64%),
+    radial-gradient(18rem 18rem at 55% 45%, rgba(110, 231, 183, .3), transparent 65%);
+  filter: blur(26px) saturate(1.25);
 }
 html[data-theme="dark"] body::before {
   background:
-    radial-gradient(38rem 38rem at 12% 8%, rgba(18, 161, 80, .42), transparent 62%),
-    radial-gradient(34rem 34rem at 88% 16%, rgba(13, 148, 136, .34), transparent 62%),
-    radial-gradient(30rem 30rem at 78% 88%, rgba(101, 163, 13, .3), transparent 62%),
-    radial-gradient(26rem 26rem at 8% 92%, rgba(7, 122, 62, .4), transparent 62%);
+    radial-gradient(30rem 30rem at 84% 6%, transparent 56%, rgba(45, 212, 191, .4) 60%, transparent 66%),
+    radial-gradient(24rem 24rem at 4% 78%, transparent 54%, rgba(47, 220, 127, .36) 59%, transparent 65%),
+    radial-gradient(36rem 36rem at 10% 6%, rgba(18, 161, 80, .55), transparent 62%),
+    radial-gradient(32rem 32rem at 90% 18%, rgba(13, 148, 136, .46), transparent 62%),
+    radial-gradient(28rem 28rem at 80% 90%, rgba(101, 163, 13, .4), transparent 62%),
+    radial-gradient(24rem 24rem at 6% 94%, rgba(7, 122, 62, .5), transparent 62%),
+    radial-gradient(20rem 20rem at 62% 30%, rgba(255, 206, 0, .26), transparent 64%),
+    radial-gradient(16rem 16rem at 30% 68%, rgba(221, 0, 0, .16), transparent 64%),
+    radial-gradient(18rem 18rem at 55% 45%, rgba(18, 161, 80, .28), transparent 65%);
 }
+
+/* Major glass surfaces: clear center, specular rim */
 .card, .mini-card, .stat, .word-card, .practice-card, .game-box,
 .library-level-card, .result-tile, .mascot-bubble, .ask-sheet {
-  background: var(--glass);
-  backdrop-filter: blur(18px) saturate(1.6);
-  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  background: linear-gradient(135deg, rgba(255,255,255,.14), transparent 42%), var(--glass);
+  backdrop-filter: blur(6px) saturate(1.7) brightness(1.05);
+  -webkit-backdrop-filter: blur(6px) saturate(1.7) brightness(1.05);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-highlight), var(--shadow);
+}
+html[data-theme="dark"] .card, html[data-theme="dark"] .mini-card,
+html[data-theme="dark"] .stat, html[data-theme="dark"] .word-card,
+html[data-theme="dark"] .practice-card, html[data-theme="dark"] .game-box,
+html[data-theme="dark"] .library-level-card, html[data-theme="dark"] .result-tile,
+html[data-theme="dark"] .mascot-bubble, html[data-theme="dark"] .ask-sheet {
+  background: linear-gradient(135deg, rgba(190,255,220,.07), transparent 42%), var(--glass);
 }
 .mini-card, .stat, .word-card, .practice-card, .library-level-card {
   box-shadow: var(--glass-highlight), var(--shadow-sm);
@@ -1020,40 +1053,61 @@ html[data-theme="dark"] body::before {
   box-shadow: var(--glass-highlight), var(--shadow-hover);
 }
 .library-level-card:first-child {
-  background: var(--hero-grad);
-  border: 1px solid rgba(255, 255, 255, .35);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 24px 44px -20px var(--accent-shadow);
+  background: linear-gradient(120deg, rgba(6,110,56,.88), rgba(13,166,83,.84) 52%, rgba(34,189,104,.86));
+  border: 1px solid rgba(255, 255, 255, .4);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -16px 30px -16px rgba(4,70,35,.5),
+    0 24px 44px -20px var(--accent-shadow);
 }
 .topbar-inner, .tabs, .bottom-nav {
-  background: var(--glass);
-  backdrop-filter: blur(20px) saturate(1.7);
-  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  background: linear-gradient(120deg, rgba(255,255,255,.16), transparent 45%), var(--glass);
+  backdrop-filter: blur(6px) saturate(1.8) brightness(1.06);
+  -webkit-backdrop-filter: blur(6px) saturate(1.8) brightness(1.06);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-highlight), var(--shadow-sm);
 }
+html[data-theme="dark"] .topbar-inner, html[data-theme="dark"] .tabs,
+html[data-theme="dark"] .bottom-nav {
+  background: linear-gradient(120deg, rgba(190,255,220,.08), transparent 45%), var(--glass);
+}
+
+/* Hero / featured: translucent green liquid glass (background bends
+   through the rim instead of sitting under an opaque panel) */
 .auth-hero, .home-hero, .featured-lesson {
-  border: 1px solid rgba(255, 255, 255, .35);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5),
-    inset 0 -18px 34px rgba(4, 70, 35, .22), 0 30px 54px -24px var(--accent-shadow);
+  background: var(--tricolor) top / 100% 3px no-repeat,
+    radial-gradient(26rem 16rem at 92% -10%, rgba(255,206,0,.4), transparent 62%),
+    linear-gradient(120deg, rgba(6,110,56,.9), rgba(13,166,83,.86) 52%, rgba(34,189,104,.88));
+  backdrop-filter: blur(5px) saturate(1.7) brightness(1.05);
+  -webkit-backdrop-filter: blur(5px) saturate(1.7) brightness(1.05);
+  border: 1px solid rgba(255, 255, 255, .42);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), inset 1px 0 0 rgba(255,255,255,.3),
+    inset -1px 0 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,255,255,.4),
+    inset 0 -22px 38px -20px rgba(4,70,35,.55), 0 30px 54px -24px var(--accent-shadow);
+}
+html[data-theme="dark"] .auth-hero, html[data-theme="dark"] .home-hero,
+html[data-theme="dark"] .featured-lesson {
+  background: var(--tricolor) top / 100% 3px no-repeat,
+    radial-gradient(26rem 16rem at 92% -10%, rgba(255,206,0,.34), transparent 62%),
+    linear-gradient(120deg, rgba(7,92,49,.9), rgba(11,138,75,.86) 52%, rgba(18,161,80,.88));
 }
 .streak-pill, .ask-badge-light {
-  background: rgba(255, 255, 255, .24);
-  border: 1px solid rgba(255, 255, 255, .45);
-  backdrop-filter: blur(10px) saturate(1.5);
-  -webkit-backdrop-filter: blur(10px) saturate(1.5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55);
+  background: rgba(255, 255, 255, .2);
+  border: 1px solid rgba(255, 255, 255, .5);
+  backdrop-filter: blur(4px) saturate(1.6) brightness(1.06);
+  -webkit-backdrop-filter: blur(4px) saturate(1.6) brightness(1.06);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), inset 0 -1px 0 rgba(255,255,255,.3);
 }
 .ask-badge-light { color: #fff; }
 .btn-primary, .mic-btn {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55),
-    inset 0 -8px 16px rgba(4, 70, 35, .18), 0 14px 28px -12px var(--accent-shadow);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -1px 0 rgba(255,255,255,.25),
+    inset 0 -10px 18px -10px rgba(4,70,35,.45), 0 14px 28px -12px var(--accent-shadow);
 }
+/* Small controls/chips: light glass, NO url() lens (performance) */
 .btn-secondary, .btn-ghost, .theme-toggle, .ask-badge, .word-ask-btn,
 .learned-btn, .option, .topic-chip, .chip, .mini-pill, .game-label,
 .question-label, .ask-chip, .lang-toggle, .ask-close, .speak-replay {
   background: var(--glass-strong);
-  backdrop-filter: blur(12px) saturate(1.5);
-  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  backdrop-filter: blur(5px) saturate(1.6) brightness(1.04);
+  -webkit-backdrop-filter: blur(5px) saturate(1.6) brightness(1.04);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-highlight), var(--shadow-sm);
 }
@@ -1061,12 +1115,12 @@ html[data-theme="dark"] body::before {
 .question-label, .ask-chip { color: var(--primary-ink); }
 .option.selected, .topic-chip.selected, .lang-toggle button.active {
   background: var(--primary-grad); color: #fff; border-color: transparent;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 12px 24px -12px var(--accent-shadow);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 12px 24px -12px var(--accent-shadow);
 }
 input, .voice-picker-row select {
   background: var(--glass-strong);
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(5px) saturate(1.5) brightness(1.04);
+  -webkit-backdrop-filter: blur(5px) saturate(1.5) brightness(1.04);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-highlight);
 }
@@ -1074,30 +1128,117 @@ input:focus { background: var(--glass-strong); }
 .word-example, .answer-option, .result-row, .flash-face,
 .ask-tia, .speak-tia, .week-circle, .stat-icon, .practice-icon {
   background: var(--glass-soft);
-  backdrop-filter: blur(12px) saturate(1.5);
-  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  backdrop-filter: blur(5px) saturate(1.6) brightness(1.04);
+  -webkit-backdrop-filter: blur(5px) saturate(1.6) brightness(1.04);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-highlight);
 }
 .flash-back-face { background: var(--correct-bg); }
-.answer-btn { background: var(--glass-strong); backdrop-filter: blur(12px) saturate(1.5);
-  -webkit-backdrop-filter: blur(12px) saturate(1.5); }
+.answer-btn { background: var(--glass-strong); backdrop-filter: blur(5px) saturate(1.6) brightness(1.04);
+  -webkit-backdrop-filter: blur(5px) saturate(1.6) brightness(1.04); }
 .answer-btn.correct { background: var(--correct-bg); }
 .answer-btn.wrong { background: var(--error-bg); }
 .answer-btn.selected { background: var(--primary-soft); }
 .option-num { background: var(--glass-strong); }
 .demo-banner, .ask-hint, .voice-note {
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(5px) saturate(1.5) brightness(1.04);
+  -webkit-backdrop-filter: blur(5px) saturate(1.5) brightness(1.04);
 }
 .mascot-bubble::after { border-top-color: var(--glass-strong); }
+
+/* Diagonal sheen + chromatic rim fringe on major surfaces.
+   ::before = rainbow fringe masked to a 1.5px border ring (screen blend,
+   low opacity); ::after = soft diagonal specular sheen. Both are
+   pointer-events:none and sit above content only as light, never as ink. */
+.card, .mini-card, .game-box, .ask-sheet, .featured-lesson { position: relative; }
+.card::before, .mini-card::before, .game-box::before,
+.ask-sheet::before, .featured-lesson::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  padding: 1.5px; pointer-events: none; z-index: 3; opacity: .32;
+  background: conic-gradient(from 210deg,
+    rgba(255,120,120,.9), rgba(255,210,120,.9), rgba(140,255,170,.9),
+    rgba(120,200,255,.9), rgba(200,150,255,.9), rgba(255,120,120,.9));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  mix-blend-mode: screen;
+}
+.card::after, .mini-card::after, .game-box::after,
+.ask-sheet::after, .featured-lesson::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  pointer-events: none; z-index: 3;
+  background: linear-gradient(115deg, rgba(255,255,255,.34) 0%,
+    rgba(255,255,255,.1) 26%, transparent 48%,
+    transparent 78%, rgba(255,255,255,.14) 100%);
+  mix-blend-mode: screen;
+}
+html[data-theme="dark"] .card::before, html[data-theme="dark"] .mini-card::before,
+html[data-theme="dark"] .game-box::before, html[data-theme="dark"] .ask-sheet::before,
+html[data-theme="dark"] .featured-lesson::before { opacity: .26; }
+html[data-theme="dark"] .card::after, html[data-theme="dark"] .mini-card::after,
+html[data-theme="dark"] .game-box::after, html[data-theme="dark"] .ask-sheet::after,
+html[data-theme="dark"] .featured-lesson::after {
+  background: linear-gradient(115deg, rgba(210,255,230,.2) 0%,
+    rgba(210,255,230,.06) 26%, transparent 48%,
+    transparent 78%, rgba(210,255,230,.09) 100%);
+}
+
+/* Real edge refraction — Chromium only (html.liquid-on set by app.js
+   after the displacement map is generated). Major surfaces only. */
+html.liquid-on .card, html.liquid-on .mini-card,
+html.liquid-on .game-box, html.liquid-on .ask-sheet,
+html.liquid-on .auth-hero, html.liquid-on .home-hero,
+html.liquid-on .featured-lesson, html.liquid-on .library-level-card:first-child {
+  backdrop-filter: url(#liquid-lens) blur(5px) saturate(1.7) brightness(1.05);
+}
+html.liquid-on .topbar-inner, html.liquid-on .tabs,
+html.liquid-on .bottom-nav, html.liquid-on .streak-pill,
+html.liquid-on .ask-badge-light {
+  backdrop-filter: url(#liquid-lens-pill) blur(5px) saturate(1.8) brightness(1.06);
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .card, .mini-card, .stat, .word-card, .practice-card, .game-box,
   .library-level-card, .result-tile, .mascot-bubble, .ask-sheet,
   .topbar-inner, .tabs, .bottom-nav, input { background: var(--surface); }
   .btn-secondary, .btn-ghost, .theme-toggle, .ask-badge, .word-ask-btn,
   .learned-btn, .option, .topic-chip, .chip { background: var(--surface-soft); }
+  .auth-hero, .home-hero, .featured-lesson { background: var(--hero-grad); }
 }
+
+
+/* ---------- German identity accents (black-red-gold x Tia green) ----------
+   Base stays green+white glass. Gold = premium reward accent, red used
+   sparingly (die/flame), black = near-black headlines, and a refined 3px
+   tricolor micro-stripe as the signature detail. */
+h1, h2 { color: var(--headline); }
+.auth-hero h1, .home-hero h1, .home-greeting { color: #fff; }
+.eyebrow { color: var(--gold-ink); }
+.auth-hero .eyebrow, .hero-eyebrow, .featured-label { color: #ffe08a; }
+.topbar-inner { position: relative; }
+.topbar-inner::after {
+  content: ""; position: absolute; left: 50%; bottom: -1px;
+  transform: translateX(-50%); width: 132px; height: 3px;
+  border-radius: 999px; background: var(--tricolor); pointer-events: none;
+}
+.xp-total { color: var(--gold-ink); }
+.xp-bar { background: linear-gradient(180deg, #ffd34d 0%, #57d977 55%, #0da653 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65); }
+.week-day.done .week-circle {
+  background: linear-gradient(140deg, #2ed573, #0da653 55%, #d99a06 130%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 10px 18px -10px var(--accent-shadow);
+}
+.week-day.today .week-circle { outline-color: var(--gold); }
+.mini-pill { background: var(--gold-soft); color: var(--gold-ink);
+  border: 1px solid rgba(242,183,5,.35); }
+.progress-fill { background: linear-gradient(90deg, #0da653, #2ed573 62%, #ffce00 100%); }
+.streak-pill { border-color: rgba(255,206,0,.65);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 8px 20px -10px rgba(221,0,0,.55); }
+.ask-badge { border: 1px solid rgba(242,183,5,.45); }
+.stat-num, .result-tile strong { color: var(--headline); }
+.game-label, .question-label { color: var(--gold-ink); }
+.tab-indicator { box-shadow: inset 0 1px 0 rgba(255,255,255,.55),
+  inset 0 -2px 0 rgba(255,206,0,.75), 0 12px 24px -12px var(--accent-shadow); }
 
 /* ---------- Responsive + mobile bottom nav ---------- */
 @media (max-width: 860px) {
@@ -1119,8 +1260,8 @@ input:focus { background: var(--glass-strong); }
     display: flex; position: fixed; left: 12px; right: 12px;
     bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40;
     background: var(--tabs-bg);
-    backdrop-filter: saturate(1.5) blur(16px);
-    -webkit-backdrop-filter: saturate(1.5) blur(16px);
+    backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
+    -webkit-backdrop-filter: saturate(1.7) blur(6px) brightness(1.05);
     border-radius: 999px; padding: 6px; gap: 2px;
     box-shadow: var(--shadow-hover);
   }
