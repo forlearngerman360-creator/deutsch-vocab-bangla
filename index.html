@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deutsch Wortschatz — বাংলায় জার্মান শব্দ শেখো</title>
+<meta name="description" content="বাঙালি শিক্ষার্থীদের জন্য জার্মান vocabulary: প্রতিদিন ৫, ১০ বা ২০টা শব্দ, বাংলা অর্থ, উদাহরণ আর article practice game।">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">🇩🇪 Deutsch Wortschatz <span class="brand-sub">বাংলায় জার্মান শব্দ</span></div>
+  <div id="user-box" class="user-box hidden">
+    <span id="user-email"></span>
+    <button id="logout-btn" class="btn btn-ghost btn-small">Logout</button>
+  </div>
+</header>
+
+<div id="demo-banner" class="demo-banner hidden">
+  Demo mode চলছে — account আর progress শুধু এই browser-এ save হচ্ছে।
+  সবার জন্য live করতে Firebase connect করো (README দেখো)।
+</div>
+
+<main class="container">
+
+  <section id="auth-view" class="card auth-card hidden">
+    <h1>প্রতিদিন জার্মান শব্দ শেখো</h1>
+    <p class="muted">Level বেছে নাও, প্রতিদিন ৫, ১০ বা ২০টা শব্দ শেখো, তারপর article game দিয়ে practice করো। তোমার progress তোমার account-এই থাকবে।</p>
+
+    <button id="google-btn" class="btn btn-google">Google দিয়ে login করো</button>
+    <div class="divider"><span>অথবা email দিয়ে</span></div>
+
+    <label>Email
+      <input id="auth-email" type="email" autocomplete="email" placeholder="tomar@email.com">
+    </label>
+    <label>Password
+      <input id="auth-password" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৬ অক্ষর">
+    </label>
+
+    <div class="row">
+      <button id="login-btn" class="btn btn-primary">Login</button>
+      <button id="signup-btn" class="btn btn-secondary">নতুন account খোলো</button>
+    </div>
+    <button id="forgot-btn" class="link-btn">Password ভুলে গেছো?</button>
+    <p id="auth-msg" class="msg"></p>
+  </section>
+
+  <section id="setup-view" class="card hidden">
+    <h2>শুরু করার আগে দুইটা জিনিস বেছে নাও</h2>
+    <h3>তোমার level কোনটা?</h3>
+    <div id="level-options" class="option-row"></div>
+    <h3>প্রতিদিন কয়টা শব্দ শিখবে?</h3>
+    <div id="target-options" class="option-row">
+      <button class="option" data-target="5">৫টা</button>
+      <button class="option" data-target="10">১০টা</button>
+      <button class="option" data-target="20">২০টা</button>
+    </div>
+    <button id="setup-done" class="btn btn-primary">শুরু করো</button>
+  </section>
+
+  <section id="app-view" class="hidden">
+    <nav class="tabs">
+      <button class="tab active" data-tab="home">আজকের শব্দ</button>
+      <button class="tab" data-tab="practice">Practice</button>
+      <button class="tab" data-tab="progress">আমার progress</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
+
+    <div id="tab-home" class="tab-page">
+      <div class="stats-row">
+        <div class="stat"><span id="stat-streak">০</span><small>দিনের streak 🔥</small></div>
+        <div class="stat"><span id="stat-learned">০</span><small>শেখা শব্দ</small></div>
+        <div class="stat"><span id="stat-weak">০</span><small>weak শব্দ</small></div>
+      </div>
+      <h2 id="today-title">আজকের শব্দ</h2>
+      <p id="today-note" class="muted"></p>
+      <div id="word-list"></div>
+      <button id="go-practice" class="btn btn-primary btn-wide">পড়া শেষ? এবার practice করো →</button>
+    </div>
+
+    <div id="tab-practice" class="tab-page hidden">
+      <div class="practice-menu">
+        <button class="practice-card" data-game="article">
+          <strong>Article game</strong>
+          <span>der, die নাকি das? শব্দ দেখে article বেছে নাও।</span>
+        </button>
+        <button class="practice-card" data-game="meaning">
+          <strong>অর্থ game</strong>
+          <span>German শব্দের ঠিক বাংলা অর্থ বেছে নাও।</span>
+        </button>
+        <button class="practice-card" data-game="flashcard">
+          <strong>Flashcard</strong>
+          <span>কার্ড উল্টে অর্থ দেখো, নিজেকে test করো।</span>
+        </button>
+        <button class="practice-card" data-game="weak">
+          <strong>Weak শব্দ revision</strong>
+          <span>যেগুলো ভুল করেছিলে, সেগুলো আবার practice করো।</span>
+        </button>
+      </div>
+      <div id="game-area"></div>
+    </div>
+
+    <div id="tab-progress" class="tab-page hidden">
+      <h2>আমার progress</h2>
+      <div id="progress-summary"></div>
+      <h3>শেখা শব্দ</h3>
+      <div id="learned-list" class="chip-list"></div>
+      <h3>Weak শব্দ (আরও practice দরকার)</h3>
+      <div id="weak-list" class="chip-list"></div>
+    </div>
+
+    <div id="tab-settings" class="tab-page hidden">
+      <h2>Settings</h2>
+      <h3>Level</h3>
+      <div id="settings-levels" class="option-row"></div>
+      <h3>প্রতিদিন কয়টা শব্দ?</h3>
+      <div id="settings-targets" class="option-row">
+        <button class="option" data-target="5">৫টা</button>
+        <button class="option" data-target="10">১০টা</button>
+        <button class="option" data-target="20">২০টা</button>
+      </div>
+      <p class="muted">Target বদলালে আগামীকাল থেকে নতুন হিসাবে শব্দ আসবে। আজকের set বদলাবে না।</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  Open source — বাঙালি জার্মান শিক্ষার্থীদের জন্য বানানো।
+  <span class="article-legend">
+    <span class="art der">der</span> <span class="art die">die</span> <span class="art das">das</span>
+  </span>
+</footer>
+
+<script src="firebase-config.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
