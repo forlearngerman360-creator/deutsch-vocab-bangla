@@ -2238,3 +2238,21 @@ html[data-theme="dark"] .weak-badge { color: #ffb98a; }
 .direction-card small { color: var(--primary-ink); font-weight: 700; }
 .my-words-sequence-note { margin: 4px 0 10px; font-weight: 700; }
 @media (max-width: 560px) { .direction-choices { grid-template-columns: 1fr; } }
+
+/* ---------- Learning Path stages: শেখো -> Practice ১ -> Practice ২ ---------- */
+.path-stage-head {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  text-align: center; margin: 14px auto 2px; padding: 10px 22px;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  border-radius: 999px; box-shadow: var(--glass-highlight), var(--shadow-sm);
+  max-width: min(92vw, 560px);
+}
+.path-stage-head strong { font-size: .98rem; }
+.path-stage-head span { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.path-stage-head.done { border-color: var(--flag-gold); }
+.path-node.node-practice1 { background: radial-gradient(circle at 35% 28%, #ffc46b, #f58a1f 62%, #d96f08);
+  box-shadow: 0 8px 0 #9a4d04, 0 20px 30px -16px rgba(245,138,31,.55), inset 0 2px 3px rgba(255,255,255,.65); }
+.path-node.node-practice2 { background: radial-gradient(circle at 35% 28%, #ff9db1, #e63e6d 62%, #b81f4b);
+  box-shadow: 0 8px 0 #7d1233, 0 20px 30px -16px rgba(230,62,109,.5), inset 0 2px 3px rgba(255,255,255,.65); }
+.path-node.done { background: radial-gradient(circle at 35% 28%, #ffe27a, #f2b705 62%, #d97706); }
+.path-node.locked { background: radial-gradient(circle at 35% 28%, #cfd8d2, #9db3a6 62%, #7d9486); }

@@ -16,6 +16,70 @@ const todayStr = () => {
 };
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
 const wordById = (id) => WORDS.find((w) => w.id === id);
+// ---------- Smart confusable distractors (AL) ----------
+// Quiz options should be hard to tell apart, not random easy words:
+// answer Chefin (নারী বস) must offer Chef too. Priority: gender pair /
+// same root (Chef/Chefin, Lehrer/Lehrerin, der/die Deutsche), then
+// same topic+type, similar spelling (prefix/suffix like -in/-ung/-heit),
+// same article/type, then random. Options stay distinct; correct once.
+const normWord = (w) => String(w).toLowerCase()
+  .replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss");
+function genderPair(a, b) {
+  const x = normWord(a), y = normWord(b);
+  if (x === y) return true; // der/die Deutsche, der/die Bekannte
+  if (x + "in" === y || y + "in" === x) return true; // Chef/Chefin
+  const root = (v) => v.replace(/(mann|frau)$/, "");
+  return root(x) === root(y) && root(x).length >= 3 && x !== y; // Kaufmann/Kauffrau
+}
+function editDistance(a, b) {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return dp[a.length][b.length];
+}
+function confusableScore(w, x) {
+  let score = Math.random() * 4; // tie-break variety
+  if (genderPair(w.word, x.word)) score += 1000;
+  if (x.level === w.level) score += 40; else score -= 25;
+  if (x.topic === w.topic && x.type === w.type) score += 120;
+  else if (x.topic === w.topic) score += 55;
+  else if (x.type === w.type) score += 30;
+  if (x.label && x.label === w.label) score += 25;
+  if (w.article && x.article === w.article) score += 20;
+  const a = normWord(w.word), b = normWord(x.word);
+  let pre = 0;
+  while (pre < Math.min(a.length, b.length) && a[pre] === b[pre]) pre += 1;
+  if (pre >= 3) score += pre * 9;
+  let suf = 0;
+  while (suf < Math.min(a.length, b.length) &&
+         a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf += 1;
+  if (suf >= 3) score += suf * 8;
+  const dist = editDistance(a, b);
+  if (dist <= 2) score += 90; else if (dist <= 3 && a.length >= 7) score += 45;
+  return score;
+}
+// distinctKey: the option text shown ("meaning" or "word") must differ;
+// meaning always differs so no second option is also a correct answer.
+function confusableDistractors(w, count = 3, distinctKey = "meaning") {
+  const seen = new Set([w[distinctKey], w.meaning]);
+  const ranked = WORDS
+    .filter((x) => x.id !== w.id && x.meaning !== w.meaning &&
+      x[distinctKey] !== w[distinctKey])
+    .map((x) => ({ x, score: confusableScore(w, x) }))
+    .sort((p, q) => q.score - p.score);
+  const picked = [];
+  for (const { x } of ranked) {
+    if (seen.has(x[distinctKey]) || seen.has(x.meaning)) continue;
+    seen.add(x[distinctKey]); seen.add(x.meaning);
+    picked.push(x);
+    if (picked.length >= count) break;
+  }
+  return picked;
+}
+
 
 // ---------- Apple Liquid Glass: real edge refraction (Chromium) ----------
 // iOS liquid glass barely blurs; instead the background bends/warps at the
@@ -2350,12 +2414,15 @@ function openLibrary() {
 //   -> 🃏 Article (nouns only, after learning) -> ... -> ⭐ Checkpoint
 //   -> 🎁 chest reward. Nodes unlock strictly in sequence.
 const PATH_CHUNK_SIZE = 10;
+const STAGE_PASS_RATIO = .6; // stage practice pass mark (checkpoint stays 70%)
 const PATH_BASICS = new Set((
   "rot blau grün gelb schwarz weiß wer was wo wann warum wie " +
   "eins zwei drei vier fünf sechs sieben acht neun zehn zwanzig hundert").split(" "));
 const CURRICULUM = COURSE;
 const PATH_NODE_META = {
-  lesson: { icon: "🎓", label: "Lesson" },
+  lesson: { icon: "🎓", label: "শেখো" },
+  practice1: { icon: "✏️", label: "Practice ১" },
+  practice2: { icon: "🎯", label: "Practice ২" },
   learn: { icon: "📖", label: "শেখো" },
   recognize: { icon: "👀", label: "চেনো" },
   article: { icon: "🃏", label: "Article" },
@@ -2395,13 +2462,21 @@ function pathUnits() {
     const nodes = [];
     // Literal course: each lesson teaches (Bengali explanation, examples,
     // dialogue) before any practice; unit words are sliced across lessons.
+    // Stage structure (AL): every stage = ১ শেখো (lesson) -> Practice ১
+    // -> Practice ২. Both practices must be passed (>=60%) before the
+    // next stage unlocks; failing means retry, next stays locked.
     let cursor = 0;
+    const pushStage = (lesson, words, stageIndex) => {
+      const base = { chunkIndex: stageIndex, stageIndex, lesson, words };
+      nodes.push({ ...base, id: `${progress.level}:${def.id}:lesson:${lesson.id}`, type: "lesson" });
+      nodes.push({ ...base, id: `${progress.level}:${def.id}:practice1:${lesson.id}`, type: "practice1" });
+      nodes.push({ ...base, id: `${progress.level}:${def.id}:practice2:${lesson.id}`, type: "practice2" });
+    };
     (def.lessons || []).forEach((lesson, li) => {
       const count = lesson.wordCount || 0;
       const words = def.words.slice(cursor, cursor + count);
       cursor += words.length;
-      nodes.push({ id: `${progress.level}:${def.id}:lesson:${lesson.id}`, type: "lesson",
-        chunkIndex: li, lesson, words });
+      pushStage(lesson, words, li);
     });
     // Any remaining unit words become extra vocabulary lessons so every
     // word is taught inside the course.
@@ -2409,13 +2484,12 @@ function pathUnits() {
     while (cursor < def.words.length) {
       const words = def.words.slice(cursor, cursor + PATH_CHUNK_SIZE);
       cursor += words.length;
-      nodes.push({ id: `${progress.level}:${def.id}:lesson:vocab-${extra}`, type: "lesson",
-        chunkIndex: nodes.length, words,
-        lesson: { id: `vocab-${extra}`, title: `আরও শব্দ ${bn(extra + 1)}`,
+      pushStage({ id: `vocab-${extra}`, title: `আরও শব্দ ${bn(extra + 1)}`,
           goal: "এই unit-এর বাকি শব্দগুলো শিখি",
           steps: [{ type: "words" },
             { type: "teach", title: "শব্দ শেখার কৌশল",
-              body: "প্রতিটা শব্দ <b>article সহ</b> মুখস্থ করো — যেমন শুধু <b>Stadt</b> না, <b>die Stadt</b>। তাহলেই পরে article নিয়ে আর ঝামেলা হবে না।" }] } });
+              body: "প্রতিটা শব্দ <b>article সহ</b> মুখস্থ করো — যেমন শুধু <b>Stadt</b> না, <b>die Stadt</b>। তাহলেই পরে article নিয়ে আর ঝামেলা হবে না।" }] },
+        words, (def.lessons || []).length + extra);
       extra += 1;
     }
     nodes.push({ id: `${progress.level}:${def.id}:checkpoint`, type: "checkpoint", chunkIndex: -1, words: def.words });
@@ -2429,25 +2503,41 @@ function pathUnits() {
     const legacyId = (id) => id.replace(/^A1:/, "");
     const storedInUnit = unit.nodes.some((n) => progress.path.done[n.id] ||
       (progress.level === "A1" && progress.path.done[legacyId(n.id)]));
-    unit.unlocked = unit.index === 0 || !prev || prev.complete ||
-      prev.nodeRatio >= .75 || unit.learned > 0 || storedInUnit;
+    // Next unit opens only when the previous unit's checkpoint is passed
+    // (or the user already has stored progress inside this unit).
+    unit.unlocked = unit.index === 0 || !prev || prev.complete || storedInUnit;
+    const storedDone = (n) => Boolean(progress.path.done[n.id] ||
+      (progress.level === "A1" && progress.path.done[legacyId(n.id)]));
     let previousComplete = unit.unlocked;
-    for (const node of unit.nodes) {
+    unit.nodes.forEach((node, ni) => {
       const chunkLearned = node.words.length
         ? node.words.filter((w) => progress.learned.includes(w.id)).length / node.words.length : 0;
+      // Migration: users who already passed a LATER node (next lesson or
+      // the unit checkpoint) before stage practices existed keep that
+      // progress — earlier practices count as passed, nothing re-locks.
+      node.migrated = (node.type === "practice1" || node.type === "practice2") &&
+        !storedDone(node) &&
+        unit.nodes.slice(ni + 1).some((n) => n.type !== "chest" && storedDone(n));
       node.complete = node.type === "chest"
         ? progress.chests.includes(`${progress.level}:${unit.id}`) ||
-          (progress.level === "A1" && (progress.chests.includes(unit.id) ||
-            progress.chests.includes(unit.topics[0])))
-        : Boolean(progress.path.done[node.id] ||
-            (progress.level === "A1" && progress.path.done[legacyId(node.id)])) ||
+          (progress.level === "A1" && (progress.chests.includes(unit.id) || progress.chests.includes(unit.topics[0])))
+        : storedDone(node) || node.migrated ||
           (node.type === "learn" && chunkLearned >= .8);
       node.unlocked = node.type === "chest"
         ? unit.nodes.find((n) => n.type === "checkpoint")?.complete && !node.complete
         : previousComplete;
       node.best = progress.path.scores[node.id] || (progress.level === "A1" ? progress.path.scores[legacyId(node.id)] : null) || null;
       if (node.type !== "chest") previousComplete = node.complete;
+    });
+    // A stage is complete when শেখো + both practices are done.
+    unit.stages = [];
+    for (const node of unit.nodes) {
+      if (node.stageIndex == null) continue;
+      if (!unit.stages[node.stageIndex]) unit.stages[node.stageIndex] =
+        { index: node.stageIndex, lesson: node.lesson, nodes: [], complete: false };
+      unit.stages[node.stageIndex].nodes.push(node);
     }
+    unit.stages.forEach((st) => { st.complete = st.nodes.every((n) => n.complete); });
     const scored = unit.nodes.filter((n) => n.type !== "chest");
     unit.nodeRatio = scored.length
       ? scored.filter((n) => n.complete).length / scored.length : 0;
@@ -2493,7 +2583,9 @@ async function markPathNode(unit, node, ratio) {
 
 function pathNodeLabel(node) {
   const meta = PATH_NODE_META[node.type];
-  if (node.type === "lesson" && node.lesson) return `${meta.icon} ${node.lesson.title}`;
+  if (node.type === "lesson" && node.lesson) return `${meta.icon} শেখো: ${node.lesson.title}`;
+  if ((node.type === "practice1" || node.type === "practice2") && node.lesson)
+    return `${meta.icon} ${meta.label}${node.type === "practice1" ? " · অর্থ" : " · article ও grammar"}`;
   return node.chunkIndex >= 0
     ? `${meta.icon} ${meta.label} ${bn(node.chunkIndex + 1)}`
     : `${meta.icon} ${meta.label}`;
@@ -2509,6 +2601,12 @@ function renderPath() {
   let nodeNo = 0;
   box.innerHTML = units.map((u) => {
     const nodes = u.nodes.map((node) => {
+      const stage = node.stageIndex != null ? u.stages[node.stageIndex] : null;
+      const stageHead = node.type === "lesson" && stage ? `
+        <div class="path-stage-head ${stage.complete ? "done" : ""}">
+          <strong>${stage.complete ? "⭐" : "📍"} Stage ${bn(stage.index + 1)} · ${esc(stage.lesson.title)}</strong>
+          <span>শেখো → Practice ১ → Practice ২${stage.complete ? " · Stage শেষ! 🎉" : ""}</span>
+        </div>` : "";
       nodeNo += 1;
       const isCurrent = step && step.unit.id === u.id && step.node.id === node.id;
       const state = node.complete ? "done" : isCurrent ? "current"
@@ -2522,8 +2620,12 @@ function renderPath() {
           ? `সেরা ${bn(node.best)}%${bestStars(node.id) ? ` · ${"★".repeat(bestStars(node.id))}${"☆".repeat(3 - bestStars(node.id))}` : ""}`
           : node.type === "checkpoint"
             ? "মিশ্র test · ৭০% পেলে পাশ"
-            : `${bn(node.words.length)}টা শব্দ`;
-      return `<div class="path-node-wrap" style="--off:${offset}px">
+            : node.migrated
+              ? "আগের progress থেকে পাশ ✓"
+              : (node.type === "practice1" || node.type === "practice2")
+                ? `${bn(Math.round(STAGE_PASS_RATIO * 100))}% পেলে পাশ · পরের stage খুলবে`
+                : `${bn(node.words.length)}টা শব্দ`;
+      return `${stageHead}<div class="path-node-wrap" style="--off:${offset}px">
         ${isCurrent ? `<span class="path-start-bubble">Start ▶</span>
           <span class="path-tia">${mascotHtml("idle", "", "mascot-path")}</span>` : ""}
         <button class="path-node node-${node.type} ${state}" type="button"
@@ -2608,6 +2710,7 @@ function startPathNode(unit, node) {
   if (currentTab !== "path") switchTab("path");
   if (node.type === "chest") { claimPathChest(unit); return; }
   if (node.type === "lesson") { startLesson(unit, node); return; }
+  if (node.type === "practice1" || node.type === "practice2") { startStagePractice(unit, node); return; }
   if (node.type === "learn") { startLearnNode(unit, node); return; }
 
   const kind = node.type === "recognize" ? "meaning"
@@ -2645,6 +2748,134 @@ function startPathNode(unit, node) {
   });
 }
 
+
+
+// ---------- Stage practice (Practice ১ / Practice ২) ----------
+// Practice ১: meaning questions from the lesson's words.
+// Practice ২: the lesson's grammar/fill-in questions + article questions
+// for its nouns (meaning fallback when there are too few nouns).
+// Pass mark 60%: pass unlocks the next step, fail = retry, next locked.
+function stageQuestions(unit, node) {
+  const pool = node.words.length ? node.words : unit.words;
+  const distractors = (w, key) =>
+    confusableDistractors(w, 3, key).map((x) => x[key]);
+  const meaningQ = (w) => {
+    const options = shuffle([w.meaning, ...distractors(w, "meaning")]);
+    return { kind: "অর্থ", word: w, prompt: `<b>${esc(w.word)}</b>${typePill(w)} — বাংলা অর্থ কোনটা?`,
+      options, answer: options.indexOf(w.meaning),
+      explain: `${w.article ? articleChip(w) : ""}<b>${esc(w.word)}</b> মানে ${esc(w.meaning)}।` };
+  };
+  const articleQ = (w) => {
+    const options = ["der", "die", "das"];
+    return { kind: "Article", word: w,
+      prompt: `___ <b>${esc(w.word)}</b> <small>(${esc(w.meaning)})</small> — article কোনটা?`,
+      options, answer: options.indexOf(w.article),
+      explain: `${articleChip(w)}<b>${esc(w.word)}</b> — article সহ মনে রাখো!` };
+  };
+  if (node.type === "practice1")
+    return shuffle(pool).slice(0, 8).map(meaningQ);
+  const grammarQs = ((node.lesson && node.lesson.steps) || [])
+    .filter((st) => st.type === "practice")
+    .flatMap((st) => st.questions || [])
+    .slice(0, 4)
+    .map((q) => ({ kind: "Grammar", word: null, prompt: q.q,
+      options: q.options, answer: q.answer, explain: q.explain || "" }));
+  const nouns = shuffle(pool.filter((w) => w.type === "noun" && w.article));
+  const wordQs = nouns.slice(0, 6).map(articleQ);
+  if (wordQs.length < 4)
+    wordQs.push(...shuffle(pool.filter((w) => !nouns.slice(0, 6).includes(w)))
+      .slice(0, 6 - wordQs.length).map(meaningQ));
+  return shuffle([...grammarQs, ...wordQs]).slice(0, 10);
+}
+
+function startStagePractice(unit, node) {
+  const questions = stageQuestions(unit, node);
+  const title = `Unit ${bn(unit.index + 1)} · ${unit.title} · Stage ${bn(node.stageIndex + 1)} · ${pathNodeLabel(node)}`;
+  let qi = 0, score = 0;
+  const results = [];
+
+  async function result() {
+    setContext(null, "path", true);
+    const ratio = questions.length ? score / questions.length : 0;
+    const passed = ratio >= STAGE_PASS_RATIO;
+    ensurePathProgress();
+    progress.path.scores[node.id] = Math.max(progress.path.scores[node.id] || 0,
+      Math.round(ratio * 100));
+    if (passed) { progress.path.done[node.id] = true; touchStreak(); }
+    const award = await awardStars(node.id, score, questions.length);
+    await persist();
+    renderHome(); renderProgress();
+    const stageDone = passed && node.type === "practice2";
+    const next = passed ? nextPathStep() : null;
+    pathShell(title, pathStage(passed ? "celebrate" : "sad",
+      passed ? (stageDone ? "Stage শেষ! ⭐🎉" : "পাশ! পরেরটা খুলে গেছে 🎉")
+             : "আরেকটু হলেই পাশ! আবার চেষ্টা করো 💪", `
+      <div class="progress-track"><div class="progress-fill" style="width:100%"></div></div>
+      <p class="game-question">${passed
+        ? (stageDone ? `⭐ Stage ${bn(node.stageIndex + 1)} শেষ!` : "Practice পাশ! 🎉")
+        : "এবার পাশ হয়নি — পরের stage এখনো বন্ধ 🔒"}</p>
+      ${resultStarsHtml(award, score, questions.length)}
+      <p class="muted">${passed
+        ? `পাশ! কমপক্ষে ${bn(Math.round(STAGE_PASS_RATIO * 100))}% লাগতো, তুমি পেয়েছো ${bn(Math.round(ratio * 100))}%।`
+        : `পাশ করতে কমপক্ষে ${bn(Math.round(STAGE_PASS_RATIO * 100))}% লাগবে, এবার ${bn(Math.round(ratio * 100))}% হয়েছে। Lesson টা আবার দেখে retry করো!`}</p>
+      <ul class="result-list">${results.map((r) => `
+        <li class="result-row ${r.correct ? "ok" : "bad"}">
+          <span class="result-mark">${r.correct ? "✓" : "✗"}</span>
+          <span class="result-word">${r.label}</span>
+          <span class="result-detail">${r.correct ? "ঠিক উত্তর" : `ঠিক উত্তর: ${esc(r.right)}`}</span>
+        </li>`).join("")}</ul>
+      <div class="combined-actions">
+        <button class="btn btn-ghost btn-large" id="stage-return" type="button">← Path-এ ফিরো</button>
+        <button class="btn ${passed ? "btn-secondary" : "btn-primary"} btn-large" id="stage-retry" type="button">আবার চেষ্টা করো</button>
+        ${passed && next ? `<button class="btn btn-primary btn-large" id="stage-next" type="button">পরের step: ${esc(pathNodeLabel(next.node))} →</button>` : ""}
+      </div>`, "lesson-stage"), "lesson-shell");
+    if (passed) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); } else sfx.wrong();
+    $("stage-return").addEventListener("click", () => { renderPath(); window.scrollTo({ top: 0 }); });
+    $("stage-retry").addEventListener("click", () => startStagePractice(unit, node));
+    const nextBtn = $("stage-next");
+    if (nextBtn && next) nextBtn.addEventListener("click", () => startPathNode(next.unit, next.node));
+  }
+
+  function showQ() {
+    if (qi >= questions.length) { result(); return; }
+    const q = questions[qi];
+    if (q.word) setContext(q.word, "path", false, "meaning");
+    else setContext(null, "path", true);
+    pathShell(title, pathStage("curious",
+      qi === 0 ? (node.type === "practice1" ? "অর্থ practice — ৬০% পেলেই পাশ! ✏️" : "article আর grammar — ৬০% পেলেই পাশ! 🎯") : "", `
+      <div class="game-progress">প্রশ্ন ${bn(qi + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
+      <div class="progress-track"><div class="progress-fill" style="width:${Math.round((qi / questions.length) * 100)}%"></div></div>
+      <article class="learn-card lesson-card">
+        <span class="question-label">${node.type === "practice1" ? "✏️ Practice ১" : "🎯 Practice ২"} · ${esc(q.kind)}</span>
+        <div class="lesson-q">${q.prompt}</div>
+        <div class="lesson-options">${q.options.map((opt, oi) =>
+          `<button class="lesson-option" type="button" data-opt="${oi}">${esc(opt)}</button>`).join("")}</div>
+        <div class="lesson-feedback" id="stage-feedback"></div>
+      </article>`, "lesson-stage"), "lesson-shell");
+    document.querySelectorAll(".lesson-option").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const chosen = Number(btn.dataset.opt);
+        const correct = chosen === q.answer;
+        if (correct) { score += 1; sfx.correct(); } else sfx.wrong();
+        results.push({ correct,
+          label: q.word ? `${articleChip(q.word)}${esc(q.word.word)} <small>(${esc(q.word.meaning)})</small>` : "Grammar প্রশ্ন",
+          right: q.options[q.answer] });
+        document.querySelectorAll(".lesson-option").forEach((b, oi) => {
+          b.disabled = true;
+          if (oi === q.answer) b.classList.add("correct");
+          else if (oi === chosen) b.classList.add("wrong");
+        });
+        if (q.word) { setContext(q.word, "path", true, "meaning"); await recordAnswer(q.word, correct); }
+        $("stage-feedback").innerHTML =
+          `${correct ? "✅ ঠিক!" : "❌ এটা না।"} ${q.explain || ""}
+           <div class="combined-actions"><button class="btn btn-primary btn-large" id="stage-q-next" type="button">
+           ${qi >= questions.length - 1 ? "Result দেখো →" : "পরের প্রশ্ন →"}</button></div>`;
+        $("stage-q-next").addEventListener("click", () => { qi += 1; showQ(); });
+      });
+    });
+  }
+  showQ();
+}
 
 // ---------- Course lesson player ----------
 // A lesson TEACHES first: Bengali explanation screens, German examples
@@ -3125,10 +3356,7 @@ function startQuiz(kind, opts = {}) {
   // pick article AND meaning below, check, then flip the card for details.
   function combinedCard(w) {
     setContext(w, kind, false, "combined");
-    const wrongMeanings = shuffle(
-      [...new Map(WORDS.filter((x) => x.id !== w.id && x.meaning !== w.meaning)
-        .map((x) => [x.meaning, x])).values()]
-    ).slice(0, 3);
+    const wrongMeanings = confusableDistractors(w, 3, "meaning");
     const meaningOptions = shuffle([w, ...wrongMeanings]);
     let selArticle = null, selMeaning = null, answered = false;
 
@@ -3249,24 +3477,24 @@ function startQuiz(kind, opts = {}) {
   }
 
   // Single-question card (meaning game + weak non-nouns).
-  // অর্থ game hides the article (AL): DE->BN shows the German word with
-  // no der/die/das; BN->DE options are article-free German words. The
-  // article is revealed in feedback and in the result review.
+  // Article rule (AL): My Words অর্থ game hides the article (profile
+  // vocabulary recall); Practice tab অর্থ game SHOWS it (DE->BN prompt
+  // der/die/das + word, BN->DE options include article).
   function meaningCard(w) {
     const bnDe = kind === "meaning" && direction === "bn-de";
+    const hideArticle = Boolean(opts.myStep);
     setContext(w, kind, false, "meaning");
-    const wrong = shuffle(WORDS.filter((x) => x.id !== w.id &&
-      x.meaning !== w.meaning && x.word !== w.word)).slice(0, 3);
+    const wrong = confusableDistractors(w, 3, bnDe ? "word" : "meaning");
     const options = shuffle([w, ...wrong]);
     shell(titles[kind], stage("idle",
       i === 0 ? "শুরু করো, তুমি পারবে!" : "", `
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
       <span class="question-label">${bnDe ? "বাংলা → German" : "German → বাংলা"}</span>
-      <div class="game-question">${bnDe ? esc(w.meaning) : `${esc(w.word)}${typePill(w)}`}</div>
+      <div class="game-question">${bnDe ? esc(w.meaning) : `${hideArticle ? "" : articleChip(w)}${esc(w.word)}${typePill(w)}`}</div>
       <div class="game-hint">${bnDe ? "এর German শব্দ কোনটা?" : "এর বাংলা অর্থ কোনটা?"}</div>
       <div class="answer-list">${options.map((o, idx) =>
-        `<button class="answer-btn answer-option" data-answer-id="${o.id}"><span class="option-num">${bn(idx + 1)}</span><span>${bnDe ? esc(o.word) : esc(o.meaning)}</span></button>`).join("")}</div>
+        `<button class="answer-btn answer-option" data-answer-id="${o.id}"><span class="option-num">${bn(idx + 1)}</span><span>${bnDe ? `${hideArticle ? "" : articleChip(o)}${esc(o.word)}` : esc(o.meaning)}</span></button>`).join("")}</div>
       <div class="game-feedback" id="game-feedback"></div>`));
 
     container.querySelectorAll(".answer-btn").forEach((btn) => {
