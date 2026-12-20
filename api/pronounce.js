@@ -1,15 +1,22 @@
 // German pronunciation audio proxy (Vercel serverless function).
 //
+// Quality order:
+//   1. Native-speaker recording from Wikimedia Commons
+//      (De-<Word>.ogg, e.g. De-Beruf.ogg) for single words.
+//   2. Google Translate German TTS for sentences and words with no
+//      Commons recording.
+//
 // Why a proxy instead of the device's speechSynthesis: many phones have
 // no German voice, and an English voice reading German teaches wrong
-// pronunciation. Here every word/sentence is real German TTS audio,
-// fetched once from Google Translate's TTS endpoint and then stored by
-// the CDN + browser cache (immutable, 1 year), so repeat plays are
-// instant and cost no upstream request. There is deliberately NO
-// device-voice fallback: upstream failure is a 502 and the client
-// shows a Bengali note instead of playing a wrong voice.
+// pronunciation. Audio is fetched once and then stored by the CDN +
+// browser cache (immutable, 1 year), so repeat plays are instant.
+// There is deliberately NO device-voice fallback: total upstream
+// failure is a 502 and the client shows a Bengali note instead of
+// playing a wrong voice.
 
 const MAX_CHARS = 200;
+const ARTICLES = new Set(["der", "die", "das", "den", "dem", "des",
+  "ein", "eine", "einen", "einem", "einer", "eines"]);
 
 // Best-effort per-IP rate limiting (serverless instances are ephemeral,
 // so this is a soft guard). Cache hits never reach this function, so
@@ -48,6 +55,117 @@ function upstreamUrl(text) {
     encodeURIComponent(text);
 }
 
+// "der Beruf" -> "Beruf", "lernen" -> "lernen", sentences -> null.
+function singleWord(text) {
+  const tokens = text.split(" ")
+    .map((t) => t.replace(/^[^\p{L}]+|[^\p{L}-]+$/gu, ""))
+    .filter(Boolean);
+  let word = null;
+  if (tokens.length === 1) word = tokens[0];
+  else if (tokens.length === 2 && ARTICLES.has(tokens[0].toLowerCase())) {
+    word = tokens[1];
+  }
+  if (!word || !/^[\p{L}][\p{L}-]*$/u.test(word)) return null;
+  return word;
+}
+
+// Commons filename candidates: exact form first, then Capitalized
+// (nouns), then lowercase (verbs/adjectives). .ogg is the usual
+// native-recording format; .mp3 exists for a few entries.
+function commonsCandidates(word) {
+  const forms = [];
+  const add = (w) => { if (w && !forms.includes(w)) forms.push(w); };
+  add(word);
+  add(word.charAt(0).toUpperCase() + word.slice(1));
+  add(word.charAt(0).toLowerCase() + word.slice(1));
+  const urls = [];
+  for (const ext of ["ogg", "mp3"]) {
+    for (const form of forms) {
+      urls.push("https://commons.wikimedia.org/wiki/Special:FilePath/" +
+        encodeURIComponent("De-" + form + "." + ext));
+    }
+  }
+  return urls;
+}
+
+async function fetchAudio(url, accept) {
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": "DeutschWortschatz/1.0 (German vocabulary learning site)",
+      "Accept": accept,
+    },
+    signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
+  });
+  const type = String(res.headers.get("content-type") || "");
+  // Wikimedia serves .ogg recordings as application/ogg, not audio/ogg.
+  if (!res.ok || !(type.startsWith("audio/") || type.startsWith("application/ogg"))) {
+    return null;
+  }
+  const audio = Buffer.from(await res.arrayBuffer());
+  if (!audio.length) return null;
+  return { audio, type: type.split(";")[0].trim(), finalUrl: res.url || url };
+}
+
+// Commons recordings are usually .ogg, which iOS Safari cannot play.
+// Wikimedia keeps an MP3 transcode next to every audio file:
+// .../commons/e/e8/De-Beruf.ogg ->
+// .../commons/transcoded/e/e8/De-Beruf.ogg/De-Beruf.ogg.mp3
+// Prefer that so the same native recording plays everywhere.
+async function nativeRecording(word) {
+  // One Commons API query checks every filename variant at once and
+  // returns the direct upload URL of the ones that exist.
+  const titles = [];
+  for (const ext of ["ogg", "mp3"]) {
+    const forms = [];
+    const add = (w) => { if (w && !forms.includes(w)) forms.push(w); };
+    add(word);
+    add(word.charAt(0).toUpperCase() + word.slice(1));
+    add(word.charAt(0).toLowerCase() + word.slice(1));
+    for (const form of forms) titles.push("File:De-" + form + "." + ext);
+  }
+  const api = "https://commons.wikimedia.org/w/api.php?action=query" +
+    "&format=json&prop=imageinfo&iiprop=url%7Cmime&titles=" +
+    encodeURIComponent(titles.join("|"));
+  let pages;
+  try {
+    const res = await fetch(api, {
+      headers: { "User-Agent": "DeutschWortschatz/1.0 (German vocabulary learning site)" },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
+    });
+    if (!res.ok) return null;
+    pages = (await res.json()).query.pages;
+  } catch (e) { return null; }
+  const byTitle = {};
+  for (const page of Object.values(pages || {})) {
+    const info = page.imageinfo && page.imageinfo[0];
+    if (info && info.url) byTitle[page.title] = info.url.split("?")[0];
+  }
+  for (const title of titles) {
+    const fileUrl = byTitle[title];
+    if (!fileUrl) continue;
+    // Prefer Wikimedia's MP3 transcode (iOS Safari cannot play OGG).
+    const m = fileUrl.match(
+      /^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/)([0-9a-f]\/[0-9a-f]{2}\/)([^/?#]+\.ogg)$/i);
+    if (m) {
+      // One retry: the transcode fetch is occasionally slow/flaky, and
+      // MP3 matters (OGG does not play on iOS Safari).
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const mp3 = await fetchAudio(
+            m[1] + "transcoded/" + m[2] + m[3] + "/" + m[3] + ".mp3",
+            "audio/mpeg, audio/*");
+          if (mp3) return mp3;
+        } catch (e) { /* retry, then fall through to the ogg itself */ }
+      }
+    }
+    try {
+      const found = await fetchAudio(fileUrl, "audio/ogg, audio/mpeg, audio/*");
+      if (found) return found;
+    } catch (e) { /* try next candidate */ }
+  }
+  return null;
+}
+
 async function handler(req, res) {
   const sendJson = (status, obj) => {
     res.setHeader("Cache-Control", "no-store");
@@ -71,38 +189,31 @@ async function handler(req, res) {
     .split(",")[0].trim();
   if (rateLimited(ip)) return sendJson(429, { error: "rate_limited" });
 
-  let upstream;
-  try {
-    upstream = await fetch(upstreamUrl(text), {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; DeutschWortschatz/1.0)",
-        "Accept": "audio/mpeg, audio/*",
-      },
-    });
-  } catch (e) {
-    return sendJson(502, { error: "pronounce_unavailable" });
+  // 1) Native-speaker recording for single words.
+  let result = null;
+  let source = "tts";
+  const word = singleWord(text);
+  if (word) {
+    try { result = await nativeRecording(word); } catch (e) { result = null; }
+    if (result) source = "native";
   }
-  const type = String(upstream.headers.get("content-type") || "");
-  if (!upstream.ok || !type.startsWith("audio/")) {
-    return sendJson(502, { error: "pronounce_unavailable" });
+  // 2) German TTS fallback (sentences + unrecorded words).
+  if (!result) {
+    try { result = await fetchAudio(upstreamUrl(text), "audio/mpeg, audio/*"); }
+    catch (e) { result = null; }
   }
-  let audio;
-  try {
-    audio = Buffer.from(await upstream.arrayBuffer());
-  } catch (e) {
-    return sendJson(502, { error: "pronounce_unavailable" });
-  }
-  if (!audio.length) return sendJson(502, { error: "pronounce_unavailable" });
+  if (!result) return sendJson(502, { error: "pronounce_unavailable" });
 
-  res.setHeader("Content-Type", "audio/mpeg");
+  res.setHeader("Content-Type", result.type || "audio/mpeg");
+  res.setHeader("X-Pronounce-Source", source);
   res.setHeader("Cache-Control",
     "public, s-maxage=31536000, max-age=31536000, immutable");
-  res.setHeader("Content-Length", String(audio.length));
-  return res.status(200).send(audio);
+  res.setHeader("Content-Length", String(result.audio.length));
+  return res.status(200).send(result.audio);
 }
 
 module.exports = handler;
 module.exports._test = {
-  cleanText, upstreamUrl, rateLimited,
+  cleanText, upstreamUrl, rateLimited, singleWord, commonsCandidates,
   resetRateLimit: () => hits.clear(),
 };

@@ -2430,6 +2430,14 @@ function searchWords(query) {
 function verbformenLink(word) {
   return `<a class="verbformen-link" href="https://www.verbformen.de/?w=${encodeURIComponent(word)}" target="_blank" rel="noopener noreferrer">verbformen.de-তে দেখো ↗</a>`;
 }
+// dict.cc has no public API and automated parsing is not allowed,
+// so this is a plain external link only (no scraping).
+function dictccLink(word) {
+  return `<a class="dictcc-link" href="https://www.dict.cc/?s=${encodeURIComponent(word)}" target="_blank" rel="noopener noreferrer">dict.cc-তে দেখো ↗</a>`;
+}
+function externalWordLinks(word) {
+  return `<div class="external-word-links">${verbformenLink(word)}${dictccLink(word)}</div>`;
+}
 function libraryWordCard(w, opts = {}) {
   const weakCount = progress && progress.weak ? progress.weak[w.id] : 0;
   const learnedDate = opts.myWords && progress && progress.learnedAt
@@ -2448,7 +2456,7 @@ function libraryWordCard(w, opts = {}) {
           <span class="de">${esc(w.example)}</span><br>
           <span class="bn">${esc(w.exampleBn)}</span>
         </div>
-        ${verbformenLink(w.word)}
+        ${externalWordLinks(w.word)}
       </div>
     </article>`;
 }
@@ -2492,7 +2500,7 @@ function aiDictCard(d) {
         <div class="word-meaning">${esc(d.meaning)}</div>
         ${d.example ? `<div class="word-example"><span class="de">${esc(d.example)}</span><br><span class="bn">${esc(d.exampleBn || "")}</span></div>` : ""}
         ${grammar}
-        ${verbformenLink(d.word)}
+        ${externalWordLinks(d.word)}
       </div>
     </article>`;
 }
