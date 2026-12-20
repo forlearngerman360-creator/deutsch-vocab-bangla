@@ -3,8 +3,10 @@
 // Quality order:
 //   1. Native-speaker recording from Wikimedia Commons
 //      (De-<Word>.ogg, e.g. De-Beruf.ogg) for single words.
-//   2. Google Translate German TTS for sentences and words with no
-//      Commons recording.
+//   2. Gemini native TTS (natural German voice) for sentences and
+//      words with no Commons recording. Generated once, then CDN-
+//      cached immutable, so quota is spent once per word/sentence.
+//   3. Google Translate German TTS if Gemini is unavailable/quota.
 //
 // Why a proxy instead of the device's speechSynthesis: many phones have
 // no German voice, and an English voice reading German teaches wrong
@@ -166,6 +168,83 @@ async function nativeRecording(word) {
   return null;
 }
 
+// Gemini TTS returns raw PCM (audio/L16;rate=24000, mono 16-bit).
+// Wrap it in a WAV header so browsers can play it directly.
+function pcmToWav(pcm, sampleRate) {
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);          // fmt chunk size
+  header.writeUInt16LE(1, 20);           // PCM
+  header.writeUInt16LE(1, 22);           // mono
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28); // byte rate
+  header.writeUInt16LE(2, 32);           // block align
+  header.writeUInt16LE(16, 34);          // bits per sample
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+// Natural German voice via Gemini native TTS. Key lives ONLY in the
+// GEMINI_API_KEY env var (Vercel). Returns null on any failure so the
+// caller can fall back; never throws.
+async function geminiTts(text) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  const models = [
+    process.env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts",
+  ];
+  const voice = process.env.GEMINI_TTS_VOICE || "Aoede";
+  const prompt = "Sprich den folgenden deutschen Text natürlich, " +
+    "deutlich und in normalem Tempo aus, wie eine deutsche " +
+    "Muttersprachlerin. Sprich nur den Text, nichts anderes: \"" +
+    text + "\"";
+  for (const model of models) {
+    try {
+      const res = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
+          encodeURIComponent(model) + ":generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: voice },
+                },
+              },
+            },
+          }),
+          signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined,
+        });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const parts = data && data.candidates && data.candidates[0] &&
+        data.candidates[0].content && data.candidates[0].content.parts;
+      const inline = (parts || []).map((p) => p.inlineData || p.inline_data)
+        .find((d) => d && d.data);
+      if (!inline) continue;
+      const pcm = Buffer.from(inline.data, "base64");
+      if (!pcm.length) continue;
+      const mime = String(inline.mimeType || inline.mime_type || "");
+      const rateMatch = mime.match(/rate=(\d+)/);
+      const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+      return { audio: pcmToWav(pcm, sampleRate), type: "audio/wav" };
+    } catch (e) { /* try next model, then Google TTS fallback */ }
+  }
+  return null;
+}
+
 async function handler(req, res) {
   const sendJson = (status, obj) => {
     res.setHeader("Cache-Control", "no-store");
@@ -197,7 +276,12 @@ async function handler(req, res) {
     try { result = await nativeRecording(word); } catch (e) { result = null; }
     if (result) source = "native";
   }
-  // 2) German TTS fallback (sentences + unrecorded words).
+  // 2) Gemini natural German TTS (sentences + unrecorded words).
+  if (!result) {
+    try { result = await geminiTts(text); } catch (e) { result = null; }
+    if (result) source = "gemini";
+  }
+  // 3) Google German TTS if Gemini unavailable/quota.
   if (!result) {
     try { result = await fetchAudio(upstreamUrl(text), "audio/mpeg, audio/*"); }
     catch (e) { result = null; }
@@ -215,5 +299,6 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports._test = {
   cleanText, upstreamUrl, rateLimited, singleWord, commonsCandidates,
+  pcmToWav, geminiTts,
   resetRateLimit: () => hits.clear(),
 };
