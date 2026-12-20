@@ -104,3 +104,5 @@ vercel.json         Vercel settings
 ## License
 
 MIT — free ব্যবহার, বদলানো আর share করা যাবে।
+
+<!-- AI (Ask Tia) enabled via GEMINI_API_KEY env var on Vercel. -->
