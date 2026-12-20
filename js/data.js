@@ -531,18 +531,18 @@ export const WORDS = [
 
   // Freizeit
   { id:"a1-musik", level:"A1", topic:"Freizeit", type:"noun", word:"Musik", article:"die", plural:"—", meaning:"সংগীত, গান", example:"Ich höre gern Musik.", exampleBn:"আমি গান শুনতে পছন্দ করি।" },
-  { id:"a1-fussball", level:"A1", topic:"Freizeit", type:"noun", word:"Fußball", article:"der", plural:"Fußbälle", meaning:"ফুটবল", example:"Wir spielen heute Fußball.", exampleBn:"আমরা আজ ফুটবল খেলি।" },
-  { id:"a1-spiel", level:"A1", topic:"Freizeit", type:"noun", word:"Spiel", article:"das", plural:"Spiele", meaning:"খেলা", example:"Das Spiel ist interessant.", exampleBn:"খেলাটি আকর্ষণীয়।" },
+  { id:"a1-fussball", level:"A1", topic:"Freizeit", type:"noun", word:"Fußball", article:"der", plural:"die Fußbälle", meaning:"ফুটবল", example:"Wir spielen heute Fußball.", exampleBn:"আমরা আজ ফুটবল খেলি।" },
+  { id:"a1-spiel", level:"A1", topic:"Freizeit", type:"noun", word:"Spiel", article:"das", plural:"die Spiele", meaning:"খেলা", example:"Das Spiel ist interessant.", exampleBn:"খেলাটি আকর্ষণীয়।" },
   { id:"a1-tanzen", level:"A1", topic:"Freizeit", type:"verb", word:"tanzen", meaning:"নাচা", example:"Sie tanzt sehr gut.", exampleBn:"সে খুব ভালো নাচে।" },
   { id:"a1-singen", level:"A1", topic:"Freizeit", type:"verb", word:"singen", meaning:"গান গাওয়া", example:"Ich singe ein Lied.", exampleBn:"আমি একটি গান গাই।" },
-  { id:"a1-hobby", level:"A1", topic:"Freizeit", type:"noun", word:"Hobby", article:"das", plural:"Hobbys", meaning:"শখ", example:"Mein Hobby ist Musik.", exampleBn:"আমার শখ সংগীত।" },
+  { id:"a1-hobby", level:"A1", topic:"Freizeit", type:"noun", word:"Hobby", article:"das", plural:"die Hobbys", meaning:"শখ", example:"Mein Hobby ist Musik.", exampleBn:"আমার শখ সংগীত।" },
   { id:"a1-sport", level:"A1", topic:"Freizeit", type:"noun", word:"Sport", article:"der", plural:"—", meaning:"খেলাধুলা, ক্রীড়া", example:"Sport ist gesund.", exampleBn:"খেলাধুলা স্বাস্থ্যকর।" },
   { id:"a1-malen", level:"A1", topic:"Freizeit", type:"verb", word:"malen", meaning:"ছবি আঁকা, রং করা", example:"Das Kind malt ein Bild.", exampleBn:"শিশুটি একটি ছবি আঁকে।" },
-  { id:"a1-gitarre", level:"A1", topic:"Freizeit", type:"noun", word:"Gitarre", article:"die", plural:"Gitarren", meaning:"গিটার", example:"Er spielt Gitarre.", exampleBn:"সে গিটার বাজায়।" },
+  { id:"a1-gitarre", level:"A1", topic:"Freizeit", type:"noun", word:"Gitarre", article:"die", plural:"die Gitarren", meaning:"গিটার", example:"Er spielt Gitarre.", exampleBn:"সে গিটার বাজায়।" },
   { id:"a1-laufen", level:"A1", topic:"Freizeit", type:"verb", word:"laufen", meaning:"দৌড়ানো", example:"Ich laufe jeden Tag.", exampleBn:"আমি প্রতিদিন দৌড়াই।" },
   { id:"a1-spielen", level:"A1", topic:"Freizeit", type:"verb", word:"spielen", meaning:"খেলা করা", example:"Die Kinder spielen im Park.", exampleBn:"শিশুরা পার্কে খেলছে।" },
-  { id:"a1-party", level:"A1", topic:"Freizeit", type:"noun", word:"Party", article:"die", plural:"Partys", meaning:"পার্টি, আনন্দ-অনুষ্ঠান", example:"Die Party ist am Samstag.", exampleBn:"পার্টিটি শনিবারে।" },
-  { id:"a1-spass", level:"A1", topic:"Freizeit", type:"noun", word:"Spaß", article:"der", plural:"Späße", meaning:"মজা, আনন্দ", example:"Das macht Spaß.", exampleBn:"এতে মজা আছে।" },
+  { id:"a1-party", level:"A1", topic:"Freizeit", type:"noun", word:"Party", article:"die", plural:"die Partys", meaning:"পার্টি, আনন্দ-অনুষ্ঠান", example:"Die Party ist am Samstag.", exampleBn:"পার্টিটি শনিবারে।" },
+  { id:"a1-spass", level:"A1", topic:"Freizeit", type:"noun", word:"Spaß", article:"der", plural:"die Späße", meaning:"মজা, আনন্দ", example:"Das macht Spaß.", exampleBn:"এতে মজা আছে।" },
 
   // Verben
   { id:"a1-haben", level:"A1", topic:"Verben", type:"verb", word:"haben", meaning:"থাকা, আছে", example:"Ich habe ein Fahrrad.", exampleBn:"আমার একটি সাইকেল আছে।" },

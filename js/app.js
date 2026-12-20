@@ -533,71 +533,83 @@ const HOME_LINES = [
 ];
 
 function mascotSvg() {
-  // Tia redrawn cute/premium: soft round head, big glossy eyes with double
-  // highlights, small rounded beak, rosy cheeks, tidy crest. Full body:
-  // wings act as arms/hands, legs/feet step, kick and dance.
+  // Tia v3 — original chubby-cute character: one merged round head/body,
+  // huge glossy eyes, tiny beak, cream face/belly patch, pink cheeks,
+  // leaf sprout, stubby wing-arms and tiny feet. Soft radial gradients
+  // give a plush 3D feel. Class names kept so every mood/animation works.
   return `
-  <svg class="mascot-svg" viewBox="0 0 140 152" aria-hidden="true">
+  <svg class="mascot-svg" viewBox="0 0 160 162" aria-hidden="true">
     <defs>
-      <linearGradient id="tia-body" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#2fbf71"/><stop offset="1" stop-color="#159a52"/>
-      </linearGradient>
+      <radialGradient id="tia-body" cx=".38" cy=".3" r=".95">
+        <stop offset="0" stop-color="#7fe8a8"/><stop offset=".45" stop-color="#2fbf71"/>
+        <stop offset="1" stop-color="#0e8a4c"/>
+      </radialGradient>
+      <radialGradient id="tia-cream" cx=".5" cy=".32" r=".9">
+        <stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#ffeecb"/>
+      </radialGradient>
       <linearGradient id="tia-wing" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#1fae62"/><stop offset="1" stop-color="#0e7a4a"/>
+        <stop offset="0" stop-color="#35c978"/><stop offset="1" stop-color="#0b7a44"/>
       </linearGradient>
       <linearGradient id="tia-beak" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ffb340"/><stop offset="1" stop-color="#f58a1f"/>
+        <stop offset="0" stop-color="#ffc95e"/><stop offset="1" stop-color="#f58a1f"/>
+      </linearGradient>
+      <linearGradient id="tia-leaf" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#12a150"/><stop offset="1" stop-color="#57e389"/>
       </linearGradient>
     </defs>
+    <ellipse cx="80" cy="152" rx="40" ry="7" fill="#065f36" opacity=".18"/>
     <g class="mascot-whole">
       <g class="mascot-tail">
-        <path d="M50 110c-9 8-15 18-18 30 8-1 15-5 20-12z" fill="#0e7a4a"/>
-        <path d="M62 116c-4 10-6 20-5 30 7-3 12-9 14-17z" fill="#ef5d4f"/>
+        <path d="M42 118c-12 4-20 12-24 24 9 1 17-2 24-9z" fill="#0b7a44"/>
+        <path d="M52 128c-8 7-12 15-13 25 8-2 14-8 17-16z" fill="#ef5d4f"/>
       </g>
       <g class="leg leg-left">
-        <path d="M59 116v18" stroke="#e8830c" stroke-width="5.5" stroke-linecap="round"/>
-        <path class="foot" d="M50 140h18M53 136l-3 4M59 136v5M65 136l3 4" stroke="#e8830c" stroke-width="4.2" stroke-linecap="round" fill="none"/>
+        <path d="M63 136v10" stroke="#e8830c" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="61" cy="149" rx="11" ry="5" fill="#f59e0b"/>
+        <path d="M54 147h14" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/>
       </g>
       <g class="leg leg-right">
-        <path d="M81 116v18" stroke="#e8830c" stroke-width="5.5" stroke-linecap="round"/>
-        <path class="foot" d="M72 140h18M75 136l-3 4M81 136v5M87 136l3 4" stroke="#e8830c" stroke-width="4.2" stroke-linecap="round" fill="none"/>
+        <path d="M97 136v10" stroke="#e8830c" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="99" cy="149" rx="11" ry="5" fill="#f59e0b"/>
+        <path d="M92 147h14" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/>
       </g>
       <g class="wing wing-left">
-        <path d="M47 72c-15 2-26 16-26 34 4 5 10 6 15 2 8-6 13-19 14-31z" fill="url(#tia-wing)"/>
-        <path d="M30 96c4 3 8 4 12 3M33 106c4 2 7 2 11 0" stroke="#0b6b40" stroke-width="3" stroke-linecap="round" fill="none" opacity=".55"/>
+        <path d="M36 88c-14 3-23 17-22 34 1 8 8 12 15 9 10-5 16-20 16-36z" fill="url(#tia-wing)"/>
+        <path d="M24 112c5 3 10 4 15 2" stroke="#075f36" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".5"/>
       </g>
       <g class="wing wing-right">
-        <path d="M93 72c15 2 26 16 26 34-4 5-10 6-15 2-8-6-13-19-14-31z" fill="url(#tia-wing)"/>
-        <path d="M110 96c-4 3-8 4-12 3M107 106c-4 2-7 2-11 0" stroke="#0b6b40" stroke-width="3" stroke-linecap="round" fill="none" opacity=".55"/>
+        <path d="M124 88c14 3 23 17 22 34-1 8-8 12-15 9-10-5-16-20-16-36z" fill="url(#tia-wing)"/>
+        <path d="M136 112c-5 3-10 4-15 2" stroke="#075f36" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".5"/>
       </g>
       <g class="mascot-torso">
-        <ellipse cx="70" cy="93" rx="32" ry="35" fill="url(#tia-body)"/>
-        <ellipse cx="70" cy="102" rx="20" ry="24" fill="#fff7ec"/>
-        <ellipse cx="58" cy="76" rx="10" ry="6" fill="#ffffff" opacity=".18"/>
+        <ellipse cx="80" cy="90" rx="54" ry="57" fill="url(#tia-body)"/>
+        <ellipse cx="80" cy="112" rx="33" ry="31" fill="url(#tia-cream)"/>
+        <ellipse cx="57" cy="52" rx="17" ry="10" fill="#ffffff" opacity=".35" transform="rotate(-18 57 52)"/>
       </g>
       <g class="mascot-head">
-        <path class="crest" d="M57 27c-4-11-1-20 8-25 0 9 3 15 8 19z" fill="#ef5d4f"/>
-        <path class="crest" d="M71 22c1-11 8-18 18-19-4 8-5 15-3 21z" fill="#ffc53d"/>
-        <path class="crest" d="M84 26c5-9 13-13 21-11-6 6-9 12-9 18z" fill="#2fbf71"/>
-        <circle cx="70" cy="53" r="32" fill="url(#tia-body)"/>
-        <ellipse cx="70" cy="64" rx="21" ry="19" fill="#fff7ec"/>
-        <ellipse cx="56" cy="36" rx="12" ry="7" fill="#ffffff" opacity=".22"/>
-        <g class="eyes">
-          <circle cx="57" cy="50" r="9.5" fill="#ffffff"/>
-          <circle cx="83" cy="50" r="9.5" fill="#ffffff"/>
-          <circle class="pupil" cx="57" cy="51" r="5.6" fill="#241612"/>
-          <circle class="pupil" cx="83" cy="51" r="5.6" fill="#241612"/>
-          <circle cx="59" cy="48.6" r="2" fill="#ffffff"/>
-          <circle cx="85" cy="48.6" r="2" fill="#ffffff"/>
-          <circle cx="54.8" cy="53.6" r=".9" fill="#ffffff" opacity=".9"/>
-          <circle cx="80.8" cy="53.6" r=".9" fill="#ffffff" opacity=".9"/>
-          <path class="lid lid-left" d="M47.5 50a9.5 9.5 0 0 1 19 0z" fill="#1fae62"/>
-          <path class="lid lid-right" d="M73.5 50a9.5 9.5 0 0 1 19 0z" fill="#1fae62"/>
+        <g class="crest">
+          <path d="M80 36c-1-9 2-16 9-21 2 8 0 15-5 20z" fill="url(#tia-leaf)"/>
+          <path d="M79 37c-5-7-13-10-21-8 3 7 10 11 18 11z" fill="#2fbf71"/>
+          <path d="M82 36c4-8 11-12 19-12-2 8-8 13-16 14z" fill="#ffc53d"/>
+          <circle cx="80" cy="38" r="4.5" fill="#0e8a4c"/>
         </g>
-        <path class="beak" d="M62 60c2.4-3 13.6-3 16 0-1.4 5.6-4.4 8.8-8 8.8s-6.6-3.2-8-8.8z" fill="url(#tia-beak)"/>
-        <path class="beak-low" d="M65.5 69.5c2.8 1.7 6.2 1.7 9 0-1 3.2-2.6 4.8-4.5 4.8s-3.5-1.6-4.5-4.8z" fill="#e8830c"/>
-        <ellipse class="cheek" cx="44" cy="63" rx="6" ry="4.4" fill="#ff9d9d" opacity=".8"/>
-        <ellipse class="cheek" cx="96" cy="63" rx="6" ry="4.4" fill="#ff9d9d" opacity=".8"/>
+        <ellipse cx="80" cy="76" rx="40" ry="37" fill="url(#tia-cream)"/>
+        <g class="eyes">
+          <ellipse cx="63" cy="70" rx="12.5" ry="14.5" fill="#ffffff"/>
+          <ellipse cx="97" cy="70" rx="12.5" ry="14.5" fill="#ffffff"/>
+          <circle class="pupil" cx="63" cy="72" r="8" fill="#221410"/>
+          <circle class="pupil" cx="97" cy="72" r="8" fill="#221410"/>
+          <circle cx="66.2" cy="68.2" r="3" fill="#ffffff"/>
+          <circle cx="100.2" cy="68.2" r="3" fill="#ffffff"/>
+          <circle cx="59.8" cy="76" r="1.5" fill="#ffffff" opacity=".95"/>
+          <circle cx="93.8" cy="76" r="1.5" fill="#ffffff" opacity=".95"/>
+          <path class="lid lid-left" d="M50.5 70a12.5 14.5 0 0 1 25 0z" fill="#2fbf71"/>
+          <path class="lid lid-right" d="M84.5 70a12.5 14.5 0 0 1 25 0z" fill="#2fbf71"/>
+        </g>
+        <path class="beak" d="M72.5 84c2.2-3.4 12.8-3.4 15 0-1.2 5.4-4 8.4-7.5 8.4s-6.3-3-7.5-8.4z" fill="url(#tia-beak)"/>
+        <path class="beak-low" d="M76 93.2c2.6 1.5 5.4 1.5 8 0-.9 2.9-2.3 4.3-4 4.3s-3.1-1.4-4-4.3z" fill="#e8830c"/>
+        <ellipse class="cheek" cx="47" cy="88" rx="8" ry="5.6" fill="#ff9d9d" opacity=".85"/>
+        <ellipse class="cheek" cx="113" cy="88" rx="8" ry="5.6" fill="#ff9d9d" opacity=".85"/>
       </g>
     </g>
   </svg>`;
@@ -664,7 +676,7 @@ function contextChipText() {
   const showArticle = c.answered || c.questionType === "meaning";
   const showMeaning = c.answered || c.questionType === "article";
   return "এখন: " + (showArticle && w.article ? `${w.article} ` : "") + w.word +
-    (showMeaning ? ` — ${w.meaning}` : "");
+    ` (${wordType(w)})` + (showMeaning ? ` — ${w.meaning}` : "");
 }
 
 function updateAskChip() {
@@ -866,7 +878,7 @@ function defaultProgress() {
   return {
     setupDone: false, level: "A1", dailyTarget: 10,
     learned: [], weak: {}, today: null,
-    streak: 0, lastActive: null, history: {},
+    streak: 0, lastActive: null, history: {}, chests: [],
   };
 }
 
@@ -897,7 +909,7 @@ function ensureTodaySet() {
 // The active pill in both navs (desktop .tabs, mobile .bottom-nav) is a
 // sliding .tab-indicator element; pages fade/slide in direction-aware.
 // Reduced-motion users get instant switches.
-const TAB_ORDER = ["home", "practice", "library", "progress", "settings"];
+const TAB_ORDER = ["home", "path", "practice", "library", "progress", "settings"];
 let currentTab = "home";
 const reducedMotion = () =>
   !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -957,6 +969,7 @@ function switchTab(name) {
   positionIndicators(true);
   // Compact game chrome (hidden demo banner) only on the Practice tab.
   document.body.classList.toggle("game-active", name === "practice" && Boolean(activeGame));
+  if (name === "path") renderPath();
   if (changed) animateIn($("tab-" + name), dir === "right" ? "page-enter-right" : "page-enter-left");
 }
 
@@ -988,6 +1001,34 @@ function articleChip(w) {
   return w.article ? `<span class="art ${w.article}">${w.article}</span> ` : "";
 }
 
+// Word-type label (AL: every word shows noun/verb/adjective/... beside it).
+// data.js only has noun/verb/other, so "other" is mapped to the specific
+// grammar term by word lists; grammar terms stay in English as AL prefers.
+const TYPE_SETS = {
+  adjective: new Set(("gut groß klein neu alt schön wichtig müde jung schnell langsam leicht schwer " +
+    "interessant langweilig glücklich traurig freundlich richtig falsch einfach schwierig verheiratet " +
+    "ledig gemütlich hungrig durstig lecker süß scharf teuer billig günstig kostenlos geöffnet " +
+    "geschlossen fleißig pünktlich warm kalt krank gesund weit nah rot blau grün gelb schwarz weiß").split(" ")),
+  preposition: new Set("mit ohne für bei zu von aus in an auf über unter zwischen neben hinter vor nach".split(" ")),
+  pronoun: new Set(["alle", "jeder"]),
+  "question word": new Set("wer was wo wann warum wie".split(" ")),
+  number: new Set("eins zwei drei vier fünf sechs sieben acht neun zehn zwanzig hundert".split(" ")),
+  conjunction: new Set("aber und oder weil dass wenn".split(" ")),
+};
+function wordType(w) {
+  if (!w) return "";
+  if (w.type === "noun" || w.type === "verb") return w.type;
+  for (const [label, set] of Object.entries(TYPE_SETS)) if (set.has(w.word)) return label;
+  return "adverb";
+}
+function typePill(w) {
+  const t = wordType(w);
+  return t ? ` <span class="type-pill type-${t.replace(" ", "-")}">${t}</span>` : "";
+}
+function totalXp() {
+  return progress.learned.length * 10 + ((progress.chests || []).length * 50);
+}
+
 function renderHome() {
   ensureTodaySet();
   if (!$("tab-home").classList.contains("hidden")) setContext(null, "home", true);
@@ -1013,7 +1054,7 @@ function renderHome() {
       <small>${dayNames[x.d.getDay()]}</small>
       <span class="week-circle">${x.count > 0 ? "✓" : bn(x.d.getDate())}</span>
     </span>`).join("");
-  const xp = progress.learned.length * 10;
+  const xp = totalXp();
   if ($("xp-total")) $("xp-total").textContent = `${bn(xp)} XP`;
   const maxCount = Math.max(1, ...last7.map((x) => x.count));
   if ($("xp-bars")) $("xp-bars").innerHTML = last7.map((x) => `
@@ -1026,9 +1067,27 @@ function renderHome() {
   $("today-note").textContent = ids.length === 0
     ? "এই level-এর সব শব্দ শেখা শেষ! Practice tab-এ revision করো।"
     : `আজ ${bn(ids.length)}টা শব্দের মধ্যে ${bn(doneCount)}টা শেখা হয়েছে। প্রতিটা পড়ে "শিখেছি" চাপ দাও।`;
-  if ($("featured-note")) $("featured-note").textContent = ids.length === 0
-    ? "সব শেখা শেষ — revision practice করো"
-    : `আজ ${bn(ids.length)}টা শব্দ · ${bn(doneCount)}টা শেখা হয়েছে · article + অর্থ card খেলো`;
+  // Dashboard: XP / level stat cards, continue-learning, today's goal.
+  if ($("stat-xp")) $("stat-xp").textContent = bn(xp);
+  const levelTotal = WORDS.filter((w) => w.level === progress.level).length;
+  const levelPct = levelTotal ? Math.round((progress.learned.length / levelTotal) * 100) : 0;
+  if ($("stat-level")) $("stat-level").textContent = progress.level;
+  if ($("stat-level-note")) $("stat-level-note").textContent =
+    `${bn(levelPct)}% শেষ · ${bn(progress.learned.length)}/${bn(levelTotal)} শব্দ`;
+  const unit = currentUnit();
+  if ($("featured-title")) $("featured-title").textContent = unit
+    ? `${unit.topic}` : "সব unit শেষ! 🎉";
+  if ($("featured-note")) $("featured-note").textContent = unit
+    ? `Unit ${bn(unit.index + 1)} · ${bn(unit.learned)}/${bn(unit.words.length)} শব্দ শেখা · click করে game শুরু করো`
+    : "সব শেখা শেষ — revision practice করো";
+  if ($("featured-progress-fill")) $("featured-progress-fill").style.width =
+    `${unit && unit.words.length ? Math.round((unit.learned / unit.words.length) * 100) : 100}%`;
+  if ($("goal-text")) $("goal-text").textContent =
+    `আজ ${bn(progress.dailyTarget)}টা শব্দ শেখো · ${bn(doneCount)}/${bn(ids.length)} হয়ে গেছে`;
+  if ($("goal-fill")) $("goal-fill").style.width =
+    `${ids.length ? Math.round((doneCount / ids.length) * 100) : 100}%`;
+  if ($("goal-gift")) $("goal-gift").textContent =
+    ids.length && doneCount >= ids.length ? "🎁 Goal শেষ! +২০ XP" : "🎁 +২০ XP";
 
   $("word-list").innerHTML = ids.map((id) => {
     const w = wordById(id);
@@ -1036,7 +1095,7 @@ function renderHome() {
     return `
     <article class="word-card">
       <div class="word-main">
-        <div class="word-title">${articleChip(w)}${esc(w.word)}</div>
+        <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
         <div class="word-meaning">${esc(w.meaning)}</div>
         <div class="word-example">
@@ -1092,11 +1151,11 @@ function renderProgress() {
     Streak <strong>${bn(progress.streak)} দিন</strong> 🔥</p>
     <div class="progress-track progress-track-wide"><div class="progress-fill" style="width:${pct}%"></div></div>`;
   $("learned-list").innerHTML = progress.learned.length
-    ? progress.learned.map((id) => { const w = wordById(id); return w ? `<span class="chip">${articleChip(w)}${esc(w.word)}</span>` : ""; }).join("")
+    ? progress.learned.map((id) => { const w = wordById(id); return w ? `<span class="chip">${articleChip(w)}${esc(w.word)}${typePill(w)}</span>` : ""; }).join("")
     : `<span class="muted">এখনো কোনো শব্দ শেখা হয়নি।</span>`;
   const weakIds = Object.keys(progress.weak);
   $("weak-list").innerHTML = weakIds.length
-    ? weakIds.map((id) => { const w = wordById(id); return w ? `<span class="chip weak">${articleChip(w)}${esc(w.word)} (${bn(progress.weak[id])} বার ভুল)</span>` : ""; }).join("")
+    ? weakIds.map((id) => { const w = wordById(id); return w ? `<span class="chip weak">${articleChip(w)}${esc(w.word)}${typePill(w)} (${bn(progress.weak[id])} বার ভুল)</span>` : ""; }).join("")
     : `<span class="muted">কোনো weak শব্দ নেই। দারুণ!</span>`;
 }
 
@@ -1129,6 +1188,7 @@ function renderSettings() {
 
 function renderAll() {
   renderHome();
+  renderPath();
   renderProgress();
   renderSettings();
   renderLibrary();
@@ -1161,7 +1221,7 @@ function renderLibrary() {
   const wordCard = (w) => `
     <article class="word-card">
       <div class="word-main">
-        <div class="word-title">${articleChip(w)}${esc(w.word)}</div>
+        <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}${
           progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}</div>
         <div class="word-meaning">${esc(w.meaning)}</div>
@@ -1194,6 +1254,134 @@ function openLibrary() {
   show("app-view");
   switchTab("library");
   renderLibrary();
+}
+
+
+// ---------- Learning Path (gamified units, one after another) ----------
+// Units = A1 topics in a sensible learning order. Each unit splits into
+// lesson nodes (~12 words); a chest node rewards finishing a unit.
+// Unlock rule (encouraging, never hard-blocks Practice): a unit unlocks
+// when the previous unit is >=40% learned, or if any of its words are
+// already learned. Node completed at >=80% of its words learned.
+const UNIT_ORDER = ["Menschen", "Familie", "Mein Tag", "Zeit", "Essen und Trinken",
+  "Einkaufen", "Wohnen", "Stadt und Verkehr", "Studium und Beruf", "Kommunikation",
+  "Körper und Gesundheit", "Kleidung", "Wetter und Natur", "Freizeit", "Reisen",
+  "Verben", "Eigenschaften", "Wörter"];
+const UNIT_ICONS = { "Menschen": "🧑", "Familie": "👨‍👩‍👧", "Mein Tag": "🌅", "Zeit": "🕐",
+  "Essen und Trinken": "🍞", "Einkaufen": "🛒", "Wohnen": "🏠", "Stadt und Verkehr": "🚌",
+  "Studium und Beruf": "🎓", "Kommunikation": "💬", "Körper und Gesundheit": "💪",
+  "Kleidung": "👕", "Wetter und Natur": "🌦️", "Freizeit": "⚽", "Reisen": "✈️",
+  "Verben": "🏃", "Eigenschaften": "✨", "Wörter": "🔤" };
+const LESSON_SIZE = 12;
+
+function pathUnits() {
+  const levelWords = WORDS.filter((w) => w.level === progress.level);
+  const topics = [...new Set(levelWords.map((w) => w.topic))];
+  const ordered = [...UNIT_ORDER.filter((t) => topics.includes(t)),
+                   ...topics.filter((t) => !UNIT_ORDER.includes(t))];
+  let prevRatio = 1;
+  return ordered.map((topic, index) => {
+    const words = levelWords.filter((w) =>
+      w.topic === topic || (topic === "Stadt und Verkehr" && w.topic === "Stadt"));
+    const learned = words.filter((w) => progress.learned.includes(w.id)).length;
+    const ratio = words.length ? learned / words.length : 0;
+    const unlocked = index === 0 || prevRatio >= 0.4 || learned > 0;
+    const lessons = [];
+    for (let i = 0; i < words.length; i += LESSON_SIZE) {
+      const chunk = words.slice(i, i + LESSON_SIZE);
+      const done = chunk.filter((w) => progress.learned.includes(w.id)).length;
+      lessons.push({ words: chunk, learned: done,
+        complete: chunk.length > 0 && done / chunk.length >= 0.8 });
+    }
+    const unit = { topic, index, words, learned, ratio, unlocked, lessons,
+      complete: ratio >= 0.8, icon: UNIT_ICONS[topic] || "📖" };
+    prevRatio = ratio;
+    return unit;
+  }).filter((u) => u.words.length > 0);
+}
+
+function currentUnit() {
+  if (!progress) return null;
+  const units = pathUnits();
+  return units.find((u) => u.unlocked && !u.complete) || units[units.length - 1] || null;
+}
+
+function startUnitGame(unit, lessonIndex) {
+  const lesson = unit.lessons[lessonIndex] || unit.lessons[0];
+  const nouns = lesson.words.filter((w) => w.type === "noun");
+  const title = `Unit ${bn(unit.index + 1)} · ${unit.topic}`;
+  switchTab("practice");
+  if (nouns.length >= 4) {
+    setGameMode("article");
+    startQuiz("article", { pool: lesson.words, title });
+  } else {
+    setGameMode("meaning");
+    startQuiz("meaning", { pool: lesson.words, title });
+  }
+}
+
+function renderPath() {
+  const box = $("path-content");
+  if (!box || !progress) return;
+  if (!progress.chests) progress.chests = [];
+  const units = pathUnits();
+  const cur = currentUnit();
+  let nodeNo = 0;
+  box.innerHTML = units.map((u) => {
+    const firstOpen = u.lessons.findIndex((l) => !l.complete);
+    const nodes = u.lessons.map((l, li) => {
+      nodeNo += 1;
+      const isCurrent = u.unlocked && cur && u.topic === cur.topic && li === firstOpen;
+      const state = !u.unlocked ? "locked" : l.complete ? "done" : isCurrent ? "current" : "open";
+      const icon = state === "done" ? "✓" : state === "locked" ? "🔒"
+        : li === 0 ? u.icon : ["📖", "🎧", "💪", "⭐"][li % 4];
+      const offset = [0, -52, -78, -52, 0, 52, 78, 52][nodeNo % 8];
+      return `<div class="path-node-wrap" style="--off:${offset}px">
+        ${isCurrent ? `<span class="path-start-bubble">Start ▶</span>
+          <span class="path-tia">${mascotHtml("idle", "", "mascot-path")}</span>` : ""}
+        <button class="path-node ${state}" type="button" data-unit="${u.index}" data-lesson="${li}"
+          ${state === "locked" ? "disabled" : ""}
+          aria-label="Unit ${bn(u.index + 1)} ${esc(u.topic)} lesson ${bn(li + 1)}">
+          <span class="path-node-icon">${icon}</span>
+        </button>
+        <span class="path-node-label">${bn(l.learned)}/${bn(l.words.length)}</span>
+      </div>`;
+    }).join("");
+    const chestClaimed = progress.chests.includes(u.topic);
+    const chestReady = u.complete && !chestClaimed;
+    const chest = `<div class="path-node-wrap" style="--off:0px">
+        <button class="path-node chest ${chestClaimed ? "done" : chestReady ? "current" : "locked"}"
+          type="button" data-chest="${esc(u.topic)}" ${chestReady ? "" : "disabled"}
+          aria-label="Unit ${bn(u.index + 1)} reward chest">
+          <span class="path-node-icon">${chestClaimed ? "✓" : "🎁"}</span>
+        </button>
+        <span class="path-node-label">${chestClaimed ? "নেওয়া হয়েছে" : chestReady ? "+৫০ XP নাও!" : "Unit শেষ করো"}</span>
+      </div>`;
+    return `<section class="path-unit ${u.unlocked ? "" : "locked"}">
+      <div class="unit-banner">
+        <div>
+          <span class="unit-eyebrow">${esc(progress.level)} Beginner · Unit ${bn(u.index + 1)}</span>
+          <h3>${u.icon} ${esc(u.topic)}</h3>
+          <small>${bn(u.learned)}/${bn(u.words.length)} শব্দ শেখা${u.complete ? " · শেষ! 🎉" : u.unlocked ? "" : " · আগের unit ৪০% শেষ করলে খুলবে"}</small>
+          <div class="progress-track unit-track"><div class="progress-fill" style="width:${Math.round(u.ratio * 100)}%"></div></div>
+        </div>
+        <span class="unit-banner-icon" aria-hidden="true">${u.unlocked ? "📖" : "🔒"}</span>
+      </div>
+      <div class="path-track">${nodes}${chest}</div>
+    </section>`;
+  }).join("");
+  box.querySelectorAll("[data-unit]").forEach((b) => b.addEventListener("click", () => {
+    const unit = units[Number(b.dataset.unit)];
+    if (unit) startUnitGame(unit, Number(b.dataset.lesson));
+  }));
+  box.querySelectorAll("[data-chest]").forEach((b) => b.addEventListener("click", async () => {
+    const topic = b.dataset.chest;
+    if (progress.chests.includes(topic)) return;
+    progress.chests.push(topic);
+    await persist();
+    sfx.fanfare(); setTimeout(() => sfx.hurray(), 650);
+    renderPath(); renderHome();
+  }));
 }
 
 // ---------- Practice games ----------
@@ -1285,9 +1473,10 @@ function exitGame() {
   setContext(null, "practice", true);
 }
 
-function startQuiz(kind) {
+function startQuiz(kind, opts = {}) {
   let pool;
-  if (kind === "article") pool = practicePool().filter((w) => w.type === "noun");
+  if (opts.pool) pool = opts.pool.filter((w) => kind !== "article" || w.type === "noun");
+  else if (kind === "article") pool = practicePool().filter((w) => w.type === "noun");
   else if (kind === "weak") pool = Object.keys(progress.weak).map(wordById).filter(Boolean);
   else pool = practicePool();
 
@@ -1303,8 +1492,8 @@ function startQuiz(kind) {
   let i = 0, score = 0;
   const results = [];
   const titles = {
-    article: "Article card — article আর অর্থ বেছে নাও",
-    meaning: "অর্থ game",
+    article: opts.title || "Article card — article আর অর্থ বেছে নাও",
+    meaning: opts.title || "অর্থ game",
     weak: "Weak শব্দ revision",
   };
 
@@ -1315,7 +1504,7 @@ function startQuiz(kind) {
     const row = (r) => `
       <li class="result-row ${r.correct ? "ok" : "bad"}">
         <span class="result-mark">${r.correct ? "✓" : "✗"}</span>
-        <span class="result-word">${articleChip(r.w)}${esc(r.w.word)} <small>(${esc(r.w.meaning)})</small></span>
+        <span class="result-word">${articleChip(r.w)}${esc(r.w.word)}${typePill(r.w)} <small>(${esc(r.w.meaning)})</small></span>
         <span class="result-detail">${r.correct
           ? `ঠিক উত্তর: ${esc(r.rightAnswer)}`
           : `তুমি দিয়েছিলে: ${esc(r.given)} · ঠিক উত্তর: ${esc(r.rightAnswer)}`}</span>
@@ -1336,7 +1525,7 @@ function startQuiz(kind) {
       <button class="btn btn-primary" id="game-again">আবার খেলো</button>`));
     if (goodScore) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
     else sfx.wrong();
-    $("game-again").addEventListener("click", () => startQuiz(kind));
+    $("game-again").addEventListener("click", () => startQuiz(kind, opts));
   }
 
   // Combined card (article game + weak nouns): word only on the card,
@@ -1359,11 +1548,11 @@ function startQuiz(kind) {
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
             <span class="question-label">Article + অর্থ</span>
-            <div class="flash-word">${esc(w.word)}</div>
+            <div class="flash-word">${esc(w.word)}${typePill(w)}</div>
             <div class="flash-hint" id="combined-hint">নিচে article আর অর্থ বেছে নাও</div>
           </div>
           <div class="flash-face flash-back-face">
-            <div class="flash-word">${articleChip(w)}${esc(w.word)}</div>
+            <div class="flash-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             <div class="flash-example">
@@ -1476,7 +1665,7 @@ function startQuiz(kind) {
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
       <span class="question-label">Translate the word</span>
-      <div class="game-question">${articleChip(w)}${esc(w.word)}</div>
+      <div class="game-question">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
       <div class="game-hint">এর বাংলা অর্থ কোনটা?</div>
       <div class="answer-list">${options.map((o, idx) =>
         `<button class="answer-btn answer-option" data-answer="${esc(o.meaning)}"><span class="option-num">${bn(idx + 1)}</span><span>${esc(o.meaning)}</span></button>`).join("")}</div>
@@ -1550,10 +1739,11 @@ function startFlashcards() {
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
             <span class="question-label">Flashcard</span>
-            <div class="flash-word">${articleChip(w)}${esc(w.word)}</div>
+            <div class="flash-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
             <div class="flash-hint">অর্থ দেখতে কার্ডে click করো ↻</div>
           </div>
           <div class="flash-face flash-back-face">
+            <div class="flash-back-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             <div class="flash-example">
@@ -1693,9 +1883,25 @@ function wireApp() {
   });
   const featured = $("featured-lesson");
   if (featured) featured.addEventListener("click", () => {
-    document.querySelector('[data-tab="practice"]').click();
-    startGame("article");
+    const unit = currentUnit();
+    if (unit) {
+      const li = Math.max(0, unit.lessons.findIndex((l) => !l.complete));
+      startUnitGame(unit, li);
+    } else {
+      document.querySelector('[data-tab="practice"]').click();
+      startGame("article");
+    }
   });
+  document.querySelectorAll("[data-quick-game]").forEach((tile) => {
+    tile.addEventListener("click", () => {
+      switchTab("practice");
+      startGame(tile.dataset.quickGame);
+    });
+  });
+  const goalEdit = $("goal-edit");
+  if (goalEdit) goalEdit.addEventListener("click", () => switchTab("settings"));
+  const quickAll = $("quick-see-all");
+  if (quickAll) quickAll.addEventListener("click", () => switchTab("practice"));
   document.querySelectorAll(".practice-card").forEach((card) => {
     card.addEventListener("click", () => startGame(card.dataset.game));
   });

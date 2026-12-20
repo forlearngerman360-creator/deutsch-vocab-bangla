@@ -136,6 +136,7 @@
   <section id="app-view" class="hidden">
     <nav class="tabs" aria-label="Main">
       <button class="tab active" data-tab="home"><span class="tab-icon" aria-hidden="true">⌂</span>আজকের শব্দ</button>
+      <button class="tab" data-tab="path"><span class="tab-icon" aria-hidden="true">🛤️</span>Learning Path</button>
       <button class="tab" data-tab="practice"><span class="tab-icon" aria-hidden="true">▶</span>Practice</button>
       <button class="tab" data-tab="library"><span class="tab-icon" aria-hidden="true">▤</span>Library</button>
       <button class="tab" data-tab="progress"><span class="tab-icon" aria-hidden="true">↗</span>আমার progress</button>
@@ -170,31 +171,60 @@
 
       <button class="featured-lesson" id="featured-lesson" type="button">
         <span class="featured-text">
-          <span class="featured-label">আজকের featured practice</span>
+          <span class="featured-label">Continue Learning · যেখানে ছেড়েছিলে</span>
           <strong id="featured-title">Article + অর্থ card</strong>
+          <span class="featured-progress"><span class="featured-progress-fill" id="featured-progress-fill"></span></span>
           <small id="featured-note">der / die / das আর বাংলা অর্থ — দুইটাই বেছে নাও</small>
         </span>
         <span class="featured-play" aria-hidden="true">▶</span>
       </button>
 
-      <div class="stats-row">
-        <div class="stat stat-streak">
-          <span class="stat-icon" aria-hidden="true">🔥</span>
-          <span id="stat-streak" class="stat-num">০</span>
-          <small>দিনের streak</small>
+      <div class="dash-stats">
+        <div class="dash-stat">
+          <span class="dash-stat-icon flame" aria-hidden="true">🔥</span>
+          <span class="dash-stat-label">Streak</span>
+          <strong><span id="stat-streak">০</span> দিন</strong>
+          <small id="stat-streak-note">প্রতিদিন শেখো, streak বাড়াও</small>
         </div>
-        <div class="stat">
-          <span class="stat-icon" aria-hidden="true">✓</span>
-          <span id="stat-learned" class="stat-num">০</span>
-          <small>শেখা শব্দ</small>
+        <div class="dash-stat">
+          <span class="dash-stat-icon xp" aria-hidden="true">⭐</span>
+          <span class="dash-stat-label">XP</span>
+          <strong><span id="stat-xp">০</span> XP</strong>
+          <small><span id="stat-learned">০</span>টা শব্দ শেখা · <span id="stat-weak">০</span>টা weak</small>
         </div>
-        <div class="stat">
-          <span class="stat-icon" aria-hidden="true">↻</span>
-          <span id="stat-weak" class="stat-num">০</span>
-          <small>weak শব্দ</small>
+        <div class="dash-stat">
+          <span class="dash-stat-icon level" aria-hidden="true">🏅</span>
+          <span class="dash-stat-label">Level</span>
+          <strong id="stat-level">A1</strong>
+          <small id="stat-level-note">০% শেষ</small>
         </div>
       </div>
 
+      <section class="goal-card">
+        <div class="goal-main">
+          <span class="goal-icon" aria-hidden="true">🎯</span>
+          <div>
+            <h3>আজকের goal</h3>
+            <p id="goal-text" class="muted">আজ ১০টা শব্দ শেখো</p>
+            <div class="progress-track goal-track"><div class="progress-fill" id="goal-fill" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="goal-side">
+          <span class="goal-gift" id="goal-gift">🎁 +২০ XP</span>
+          <button class="link-btn goal-edit" id="goal-edit" type="button">Goal বদলাও</button>
+        </div>
+      </section>
+
+      <div class="section-head quick-head">
+        <h2>Quick Practice</h2>
+        <button class="link-btn" id="quick-see-all" type="button">সব দেখো →</button>
+      </div>
+      <div class="quick-tiles">
+        <button class="quick-tile" data-quick-game="article" type="button"><span class="quick-icon qi-article">der?</span><strong>Article</strong><small>der · die · das</small></button>
+        <button class="quick-tile" data-quick-game="meaning" type="button"><span class="quick-icon qi-meaning">অ</span><strong>অর্থ</strong><small>বাংলা অর্থ বেছে নাও</small></button>
+        <button class="quick-tile" data-quick-game="flashcard" type="button"><span class="quick-icon qi-flash">▭</span><strong>Flashcard</strong><small>কার্ড উল্টে দেখো</small></button>
+        <button class="quick-tile" data-quick-game="weak" type="button"><span class="quick-icon qi-weak">↻</span><strong>Weak</strong><small>ভুলগুলো আবার</small></button>
+      </div>
 
       <div class="section-head">
         <h2 id="today-title">আজকের শব্দ</h2>
@@ -202,6 +232,14 @@
       </div>
       <div id="word-list" class="word-list"></div>
       <button id="go-practice" class="btn btn-primary btn-wide btn-large">পড়া শেষ? এবার practice করো →</button>
+    </div>
+
+    <div id="tab-path" class="tab-page hidden">
+      <div class="section-head">
+        <h2>🛤️ Learning Path</h2>
+        <p class="muted">একটার পর একটা unit শেষ করো। Node-এ click করলেই ওই topic-এর game শুরু হবে। Practice আলাদা tab-এও আছে।</p>
+      </div>
+      <div id="path-content"></div>
     </div>
 
     <div id="tab-practice" class="tab-page hidden">
@@ -294,6 +332,7 @@
 
     <nav class="bottom-nav" aria-label="Main mobile">
       <button class="tab bottom-tab active" data-tab="home"><span class="tab-icon" aria-hidden="true">⌂</span><span>আজ</span></button>
+      <button class="tab bottom-tab" data-tab="path"><span class="tab-icon" aria-hidden="true">🛤️</span><span>Path</span></button>
       <button class="tab bottom-tab" data-tab="practice"><span class="tab-icon" aria-hidden="true">▶</span><span>Practice</span></button>
       <button class="tab bottom-tab" data-tab="library"><span class="tab-icon" aria-hidden="true">▤</span><span>Library</span></button>
       <button class="tab bottom-tab" data-tab="progress"><span class="tab-icon" aria-hidden="true">↗</span><span>Progress</span></button>
