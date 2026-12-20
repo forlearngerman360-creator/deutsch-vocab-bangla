@@ -808,10 +808,92 @@ function ensureTodaySet() {
   persist();
 }
 
-// ---------- Views ----------
+// ---------- Views + smooth tab transitions ----------
+// The active pill in both navs (desktop .tabs, mobile .bottom-nav) is a
+// sliding .tab-indicator element; pages fade/slide in direction-aware.
+// Reduced-motion users get instant switches.
+const TAB_ORDER = ["home", "practice", "speaking", "library", "progress", "settings"];
+let currentTab = "home";
+const reducedMotion = () =>
+  !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+function navBars() {
+  return [document.querySelector(".tabs"), document.querySelector(".bottom-nav")].filter(Boolean);
+}
+
+function ensureIndicators() {
+  for (const nav of navBars()) {
+    if (!nav.querySelector(".tab-indicator")) {
+      const pill = document.createElement("span");
+      pill.className = "tab-indicator";
+      pill.setAttribute("aria-hidden", "true");
+      nav.prepend(pill);
+    }
+  }
+}
+
+// Move each nav's pill under its active tab. animate=false snaps (initial
+// placement, resize, orientation change, first reveal) with no jump/slide.
+function positionIndicators(animate) {
+  ensureIndicators();
+  for (const nav of navBars()) {
+    const pill = nav.querySelector(".tab-indicator");
+    const active = nav.querySelector(".tab.active");
+    if (!pill || !active || !nav.offsetWidth || !active.offsetWidth) continue; // hidden nav
+    if (!animate || reducedMotion()) pill.classList.add("no-anim");
+    pill.style.width = `${active.offsetWidth}px`;
+    pill.style.transform = `translateX(${active.offsetLeft}px)`;
+    nav.classList.add("has-indicator");
+    if (pill.classList.contains("no-anim")) {
+      void pill.offsetWidth; // commit the snapped position before re-enabling
+      pill.classList.remove("no-anim");
+    }
+  }
+}
+
+function animateIn(el, cls) {
+  if (!el || reducedMotion()) return;
+  el.classList.remove("page-enter-right", "page-enter-left", "view-enter", "content-swap");
+  void el.offsetWidth; // restart the animation
+  el.classList.add(cls);
+  el.addEventListener("animationend", () => el.classList.remove(cls), { once: true });
+}
+
+// Single place that switches tabs: sliding pill + direction-aware page
+// transition. Page DOM/state is untouched, so games/speaking survive.
+function switchTab(name) {
+  const dir = TAB_ORDER.indexOf(name) >= TAB_ORDER.indexOf(currentTab) ? "right" : "left";
+  const changed = name !== currentTab;
+  currentTab = name;
+  document.querySelectorAll(".tab").forEach((t) =>
+    t.classList.toggle("active", t.dataset.tab === name));
+  document.querySelectorAll(".tab-page").forEach((p) =>
+    p.classList.toggle("hidden", p.id !== "tab-" + name));
+  positionIndicators(true);
+  if (changed) animateIn($("tab-" + name), dir === "right" ? "page-enter-right" : "page-enter-left");
+}
+
+let indicatorResizeQueued = false;
+window.addEventListener("resize", () => {
+  if (indicatorResizeQueued) return;
+  indicatorResizeQueued = true;
+  requestAnimationFrame(() => { indicatorResizeQueued = false; positionIndicators(false); });
+});
+window.addEventListener("orientationchange", () =>
+  setTimeout(() => positionIndicators(false), 60));
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => positionIndicators(false));
+}
+
 function show(viewId) {
+  const already = !$(viewId).classList.contains("hidden");
   for (const id of ["auth-view", "setup-view", "app-view"]) {
     $(id).classList.toggle("hidden", id !== viewId);
+  }
+  if (!already) animateIn($(viewId), "view-enter");
+  if (viewId === "app-view") {
+    // Navs were display:none until now; place pills without sliding.
+    requestAnimationFrame(() => positionIndicators(false));
   }
 }
 
@@ -983,6 +1065,7 @@ function renderLibrary() {
     }).join("")}</div>`;
     box.querySelectorAll("[data-library-level]").forEach((b) =>
       b.addEventListener("click", () => { libraryLevel = b.dataset.libraryLevel; renderLibrary(); }));
+    animateIn(box, "content-swap");
     return;
   }
 
@@ -1015,16 +1098,14 @@ function renderLibrary() {
                   <div class="word-list">${inTopic.map(wordCard).join("")}</div>`;
         }).join("")}`;
   $("library-back").addEventListener("click", () => { libraryLevel = null; renderLibrary(); });
+  animateIn(box, "content-swap");
 }
 
 function openLibrary() {
   if (!user || !progress) return;
   setContext(null, "library", true);
   show("app-view");
-  document.querySelectorAll(".tab").forEach((t) =>
-    t.classList.toggle("active", t.dataset.tab === "library"));
-  document.querySelectorAll(".tab-page").forEach((pg) =>
-    pg.classList.toggle("hidden", pg.id !== "tab-library"));
+  switchTab("library");
   renderLibrary();
 }
 
@@ -1053,7 +1134,7 @@ async function recordAnswer(word, correct) {
 let lastGameProgress = 0;
 
 function gameShell(title, bodyHtml) {
-  $("game-area").innerHTML = `<div class="game-box"><span class="game-label">${title}</span>${bodyHtml}</div>`;
+  $("game-area").innerHTML = `<div class="game-box${reducedMotion() ? "" : " game-enter"}"><span class="game-label">${title}</span>${bodyHtml}</div>`;
   // Animate the progress bar from where the last question left it,
   // instead of snapping (the element is re-created each question).
   const fill = $("game-area").querySelector(".progress-fill[data-progress]");
@@ -1475,10 +1556,7 @@ function wireApp() {
     tab.addEventListener("click", () => {
       if (progress && !progress.setupDone) { show("setup-view"); return; }
       if (tab.dataset.tab === "library") { openLibrary(); return; }
-      document.querySelectorAll(".tab").forEach((t) =>
-        t.classList.toggle("active", t.dataset.tab === tab.dataset.tab));
-      document.querySelectorAll(".tab-page").forEach((p) =>
-        p.classList.toggle("hidden", p.id !== "tab-" + tab.dataset.tab));
+      switchTab(tab.dataset.tab);
       setContext(null, tab.dataset.tab === "home" ? "home" : "practice", true);
     });
   });
@@ -1846,6 +1924,7 @@ wireSetup();
 wireApp();
 wireAskTia();
 wireSpeaking();
+ensureIndicators();
 setMascot("auth-mascot", "idle", "Hallo! আমি Tia 🦜");
 
 initAuth(async (u) => {

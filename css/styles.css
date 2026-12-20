@@ -312,8 +312,12 @@ input:focus {
 .custom-target-row input { width: 110px; margin-top: 0; padding: 11px 14px; }
 .custom-target-row .btn { padding: 11px 18px; }
 
-/* ---------- Navigation: desktop pill tabs + mobile floating bottom pill ---------- */
+/* ---------- Navigation: desktop pill tabs + mobile floating bottom pill ----------
+   The active pill is a separate .tab-indicator element that SLIDES between
+   tabs (JS sets its width + translateX); the buttons themselves stay
+   transparent so the pill glides underneath the labels. */
 .tabs {
+  position: relative;
   display: flex; gap: 4px; background: var(--tabs-bg);
   backdrop-filter: saturate(1.5) blur(14px);
   -webkit-backdrop-filter: saturate(1.5) blur(14px);
@@ -321,20 +325,57 @@ input:focus {
   box-shadow: var(--shadow-sm); overflow-x: auto; scrollbar-width: none;
 }
 .tabs::-webkit-scrollbar { display: none; }
+.tab-indicator {
+  position: absolute; left: 0; top: 6px; bottom: 6px; width: 0;
+  border-radius: 999px; background: var(--primary-grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5),
+    0 12px 24px -12px var(--accent-shadow);
+  opacity: 0; pointer-events: none; z-index: 0; will-change: transform, width;
+  transition: transform .48s cubic-bezier(.22, 1.18, .36, 1),
+    width .48s cubic-bezier(.22, 1.18, .36, 1), opacity .2s ease;
+}
+.tab-indicator.no-anim { transition: none; }
+.has-indicator .tab-indicator { opacity: 1; }
 .tab {
+  position: relative; z-index: 1;
   flex: 1; white-space: nowrap; padding: 11px 16px; border: 0; border-radius: 999px;
   background: transparent; color: var(--muted);
   font-size: .99rem; font-weight: 700; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  transition: background .18s, color .18s, transform .12s;
+  transition: background .18s, color .32s ease, transform .12s;
 }
 .tab:hover { color: var(--primary-ink); }
 .tab.active {
   background: var(--primary-grad); color: #fff;
   box-shadow: 0 12px 24px -12px var(--accent-shadow);
 }
+/* Once JS has placed the sliding pill, it carries the gradient instead. */
+.has-indicator .tab.active { background: transparent; box-shadow: none; }
 .tab-icon { font-size: 1rem; line-height: 1; }
 .bottom-nav { display: none; }
+
+/* ---------- Smooth view / tab-page transitions ---------- */
+@keyframes page-in-right {
+  from { opacity: 0; transform: translateX(30px) scale(.992); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes page-in-left {
+  from { opacity: 0; transform: translateX(-30px) scale(.992); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(16px) scale(.995); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes content-swap {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tab-page.page-enter-right { animation: page-in-right .34s cubic-bezier(.22, .9, .3, 1) both; }
+.tab-page.page-enter-left { animation: page-in-left .34s cubic-bezier(.22, .9, .3, 1) both; }
+.view-enter { animation: view-in .38s cubic-bezier(.22, .9, .3, 1) both; }
+.content-swap { animation: content-swap .3s cubic-bezier(.22, .9, .3, 1) both; }
+.game-box.game-enter { animation: content-swap .28s cubic-bezier(.22, .9, .3, 1) both; }
 
 .section-head { margin: 36px 0 18px; }
 .section-head:first-child { margin-top: 0; }
@@ -1120,6 +1161,9 @@ input:focus { background: var(--glass-strong); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+  .tab-page.page-enter-right, .tab-page.page-enter-left,
+  .view-enter, .content-swap, .game-box.game-enter { animation: none !important; }
+  .tab-indicator { transition: none !important; }
   .mascot .mascot-stage, .mascot .mascot-whole, .mascot .mascot-head,
   .mascot .wing, .mascot .leg, .mascot .crest, .mascot .lid,
   .mascot-bubble, .ask-sheet, .ask-avatar.thinking, .ask-typing::after,
