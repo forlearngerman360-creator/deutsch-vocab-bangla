@@ -1,13 +1,11 @@
-// Firebase config — replace the YOUR_ values with your own project's
-// config from Firebase Console > Project settings > Your apps > Web app.
-// Until then the site runs in demo mode (accounts in this browser only).
-// These values are public identifiers, not secrets; security comes from
-// Firestore rules (see firestore.rules) and Authentication settings.
+// Firebase config for deutsch-vocab-bangla (Spark free plan).
+// Public identifiers, not secrets; security comes from Firestore rules
+// (users/{uid} owner-only) and Authentication settings.
 window.FIREBASE_CONFIG = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT",
-  storageBucket: "YOUR_PROJECT.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID",
+  apiKey: "AIzaSyBt8xDE2o-sI48ulqCxCJftdxOrYu5bdXo",
+  authDomain: "deutsch-vocab-bangla.firebaseapp.com",
+  projectId: "deutsch-vocab-bangla",
+  storageBucket: "deutsch-vocab-bangla.firebasestorage.app",
+  messagingSenderId: "1067677484161",
+  appId: "1:1067677484161:web:b044314c9886b320707980",
 };
