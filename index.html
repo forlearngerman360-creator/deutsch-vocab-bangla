@@ -519,6 +519,14 @@
     <h2>আমাদের সম্পর্কে</h2>
     <p>Deutsch Wortschatz হলো <strong>Alamin's Deutsch Studio</strong>-র একটি উদ্যোগ। বাংলাভাষীদের জন্য জার্মান শেখা সহজ ও মজার করতেই এই ছোট্ট প্রচেষ্টা — ধাপে ধাপে শব্দ, article আর practice, সব বাংলায় বুঝিয়ে। সাইটটা সবার জন্য ফ্রি রাখতে তোমার ছোট্ট <a class="support-inline" href="https://www.supportkori.com/alaminsdeutschstudio" target="_blank" rel="noopener noreferrer">support</a> আমাদের অনেক সাহায্য করবে 💚</p>
   </div>
+  <div class="support-card">
+    <img class="support-tia" id="support-tia" alt="" aria-hidden="true">
+    <div class="support-card-body">
+      <h2>☕ এক কাপ কফি খাওয়াও</h2>
+      <p>এই ছোট্ট উদ্যোগটাকে support করো 💚 Deutsch Wortschatz সম্পূর্ণ <strong>ফ্রি</strong> — কোনো বিজ্ঞাপন নেই। সাইটটা চালু রাখতে server আর AI-এর খরচ আমাদের নিজেদেরই বহন করতে হয়। মাত্র <strong>৳20</strong> থেকে support করলেই এই কাজটা এগিয়ে নিতে অনেক সাহায্য হবে।</p>
+      <a class="support-btn" href="https://www.supportkori.com/alaminsdeutschstudio" target="_blank" rel="noopener noreferrer" aria-label="SupportKori-তে ৳20 থেকে Alamin's Deutsch Studio-কে support করো">💚 Support করো — ৳20 থেকে</a>
+    </div>
+  </div>
   <span>Open source — বাঙালি জার্মান শিক্ষার্থীদের জন্য বানানো।</span>
   <span class="article-legend">
     <span class="art der">der</span> <span class="art die">die</span> <span class="art das">das</span>
@@ -541,6 +549,8 @@
   (function () {
     var img = document.getElementById("boot-logo");
     if (img && typeof TIA_ASSETS !== "undefined" && TIA_ASSETS.logo) img.src = TIA_ASSETS.logo;
+    var tia = document.getElementById("support-tia");
+    if (tia && typeof TIA_ASSETS !== "undefined") tia.src = TIA_ASSETS.happy || TIA_ASSETS.logo || "";
   })();
 </script>
 <script type="importmap">
