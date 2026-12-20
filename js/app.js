@@ -133,34 +133,55 @@ const HOME_LINES = [
 ];
 
 function mascotSvg() {
+  // Full-body Tia: head matches the selected logo face (green parrot,
+  // red/gold crest, pink cheeks); wings act as arms/hands, legs/feet step.
   return `
-  <svg class="mascot-svg" viewBox="0 0 120 120" aria-hidden="true">
-    <g class="mascot-tail">
-      <path d="M38 92l-10 20 12-3 4-14z" fill="#0e7a4a"/>
-      <path d="M50 97l-4 21 11-6 1-14z" fill="#dd0000"/>
-    </g>
-    <g class="mascot-body">
-      <path class="crest crest-red" d="M50 24c-2-10 2-18 10-21-2 8 0 14 4 18z" fill="#dd0000"/>
-      <path class="crest crest-gold" d="M64 20c2-10 9-16 17-16-4 7-5 13-3 18z" fill="#ffcc00"/>
-      <ellipse cx="62" cy="66" rx="34" ry="38" fill="#1e9e57"/>
-      <ellipse cx="62" cy="78" rx="21" ry="24" fill="#ffffff"/>
-      <path class="wing wing-left" d="M31 62c-9 4-13 16-9 27 8-2 14-10 15-20z" fill="#0e7a4a"/>
-      <path class="wing wing-right" d="M93 62c9 4 13 16 9 27-8-2-14-10-15-20z" fill="#0e7a4a"/>
-      <g class="eyes">
-        <circle cx="49" cy="54" r="9" fill="#ffffff"/>
-        <circle cx="75" cy="54" r="9" fill="#ffffff"/>
-        <circle class="pupil" cx="49" cy="55.5" r="4.4" fill="#17211b"/>
-        <circle class="pupil" cx="75" cy="55.5" r="4.4" fill="#17211b"/>
-        <circle cx="50.8" cy="53.6" r="1.6" fill="#ffffff"/>
-        <circle cx="76.8" cy="53.6" r="1.6" fill="#ffffff"/>
-        <path class="lid lid-left" d="M40 54a9 9 0 0 1 18 0z" fill="#1e9e57"/>
-        <path class="lid lid-right" d="M66 54a9 9 0 0 1 18 0z" fill="#1e9e57"/>
+  <svg class="mascot-svg" viewBox="0 0 140 152" aria-hidden="true">
+    <g class="mascot-whole">
+      <g class="mascot-tail">
+        <path d="M48 112l-16 26 15-4 8-17z" fill="#0e7a4a"/>
+        <path d="M60 118l-7 27 14-8 3-17z" fill="#dd0000"/>
       </g>
-      <path class="beak" d="M53 66c3-3.4 15-3.4 18 0-1.8 6.4-5.4 10-9 10s-7.2-3.6-9-10z" fill="#f59e0b"/>
-      <path class="beak-low" d="M57 76.5c3.2 2 6.8 2 10 0-1.2 3.6-3 5.4-5 5.4s-3.8-1.8-5-5.4z" fill="#d97706"/>
-      <circle class="cheek" cx="38" cy="68" r="5.4" fill="#f6b8c1" opacity=".85"/>
-      <circle class="cheek" cx="86" cy="68" r="5.4" fill="#f6b8c1" opacity=".85"/>
-      <path class="foot" d="M50 104h12M66 104h12" stroke="#d97706" stroke-width="3.4" stroke-linecap="round"/>
+      <g class="leg leg-left">
+        <path d="M59 118v18" stroke="#d97706" stroke-width="5" stroke-linecap="round"/>
+        <path class="foot" d="M50 140h18M59 136v6" stroke="#d97706" stroke-width="4.4" stroke-linecap="round" fill="none"/>
+      </g>
+      <g class="leg leg-right">
+        <path d="M81 118v18" stroke="#d97706" stroke-width="5" stroke-linecap="round"/>
+        <path class="foot" d="M72 140h18M81 136v6" stroke="#d97706" stroke-width="4.4" stroke-linecap="round" fill="none"/>
+      </g>
+      <g class="wing wing-left">
+        <path d="M46 74c-14 3-24 17-23 34 3 4 8 5 12 2 8-6 13-18 14-30z" fill="#0e7a4a"/>
+        <path d="M31 104l-6 8M38 108l-3 9" stroke="#0e7a4a" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <g class="wing wing-right">
+        <path d="M94 74c14 3 24 17 23 34-3 4-8 5-12 2-8-6-13-18-14-30z" fill="#0e7a4a"/>
+        <path d="M109 104l6 8M102 108l3 9" stroke="#0e7a4a" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <g class="mascot-torso">
+        <ellipse cx="70" cy="94" rx="31" ry="34" fill="#1e9e57"/>
+        <ellipse cx="70" cy="103" rx="19" ry="23" fill="#ffffff"/>
+      </g>
+      <g class="mascot-head">
+        <path class="crest crest-red" d="M56 26c-3-12 2-21 12-25-2 9 0 16 5 21z" fill="#dd0000"/>
+        <path class="crest crest-gold" d="M72 22c2-12 10-19 20-19-5 8-6 15-4 21z" fill="#ffcc00"/>
+        <ellipse cx="70" cy="50" rx="31" ry="30" fill="#1e9e57"/>
+        <ellipse cx="70" cy="61" rx="20" ry="19" fill="#ffffff"/>
+        <g class="eyes">
+          <circle cx="57" cy="47" r="8.6" fill="#ffffff"/>
+          <circle cx="83" cy="47" r="8.6" fill="#ffffff"/>
+          <circle class="pupil" cx="57" cy="48.4" r="4.2" fill="#17211b"/>
+          <circle class="pupil" cx="83" cy="48.4" r="4.2" fill="#17211b"/>
+          <circle cx="58.7" cy="46.6" r="1.5" fill="#ffffff"/>
+          <circle cx="84.7" cy="46.6" r="1.5" fill="#ffffff"/>
+          <path class="lid lid-left" d="M48.4 47a8.6 8.6 0 0 1 17.2 0z" fill="#1e9e57"/>
+          <path class="lid lid-right" d="M74.4 47a8.6 8.6 0 0 1 17.2 0z" fill="#1e9e57"/>
+        </g>
+        <path class="beak" d="M61 58c3-3.4 15-3.4 18 0-1.8 6.4-5.4 10-9 10s-7.2-3.6-9-10z" fill="#f59e0b"/>
+        <path class="beak-low" d="M65 68.5c3.2 2 6.8 2 10 0-1.2 3.6-3 5.4-5 5.4s-3.8-1.8-5-5.4z" fill="#d97706"/>
+        <circle class="cheek" cx="45" cy="61" r="5.2" fill="#f6b8c1" opacity=".85"/>
+        <circle class="cheek" cx="95" cy="61" r="5.2" fill="#f6b8c1" opacity=".85"/>
+      </g>
     </g>
   </svg>`;
 }
@@ -168,14 +189,14 @@ function mascotSvg() {
 function mascotHtml(mood = "idle", bubble = "", sizeClass = "") {
   return `<div class="mascot mood-${mood} ${sizeClass}" role="img" aria-label="Tia, তোমার শেখার বন্ধু">
     ${bubble ? `<div class="mascot-bubble">${esc(bubble)}</div>` : ""}
-    ${mascotSvg()}
+    <div class="mascot-stage">${mascotSvg()}</div>
   </div>`;
 }
 
-function setMascot(containerId, mood, bubble) {
+function setMascot(containerId, mood, bubble, sizeClass = "") {
   const box = $(containerId);
   if (!box) return;
-  box.innerHTML = mascotHtml(mood, bubble);
+  box.innerHTML = mascotHtml(mood, bubble, sizeClass);
 }
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -228,7 +249,7 @@ function articleChip(w) {
 function renderHome() {
   ensureTodaySet();
   const dayIndex = Math.floor(Date.now() / 86400000);
-  setMascot("home-mascot", "idle", HOME_LINES[dayIndex % HOME_LINES.length]);
+  setMascot("home-mascot", "idle", HOME_LINES[dayIndex % HOME_LINES.length], "mascot-home");
   $("stat-streak").textContent = bn(progress.streak);
   $("stat-learned").textContent = bn(progress.learned.length);
   $("stat-weak").textContent = bn(Object.keys(progress.weak).length);
@@ -277,7 +298,7 @@ function renderHome() {
       renderProgress();
       if (justLearned) {
         sfx.correct();
-        setMascot("home-mascot", "happy", pick(MASCOT_PRAISE));
+        setMascot("home-mascot", "happy", pick(MASCOT_PRAISE), "mascot-home");
       }
     });
   });
@@ -585,8 +606,14 @@ function startFlashcards() {
       </div>`);
     const flip = () => {
       sfx.flip();
-      $("flashcard").classList.toggle("flipped");
+      const card = $("flashcard");
+      card.classList.toggle("flipped");
       $("flash-actions").classList.remove("hidden");
+      if (card.classList.contains("flipped")) {
+        setMascot("game-mascot", "curious", "বাহ! অর্থটা দেখো 👀");
+      } else {
+        setMascot("game-mascot", "idle", "");
+      }
     };
     $("flashcard").addEventListener("click", flip);
     $("flashcard").addEventListener("keydown", (e) => {
