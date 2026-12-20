@@ -189,7 +189,7 @@ async function handler(req, res) {
     return res.status(429).json({ error: "rate_limited" });
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   try {
     const reply = await callGemini({
       apiKey,
