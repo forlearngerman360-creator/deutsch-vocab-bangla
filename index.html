@@ -32,7 +32,7 @@
       radial-gradient(420px 320px at 12% 8%, rgba(87, 217, 119, .35), transparent 70%),
       radial-gradient(460px 360px at 88% 92%, rgba(18, 161, 80, .28), transparent 70%),
       linear-gradient(180deg, #ffffff 0%, #e9f9ee 55%, #f4fcf6 100%);
-    opacity: 1; transition: opacity .45s ease;
+    opacity: 1; transition: opacity .2s ease;
   }
   html[data-theme="dark"] #boot-loader {
     color: #edfff3;
@@ -138,7 +138,7 @@
       clearTimeout(safetyTimer);
       document.documentElement.classList.remove("boot-loading");
       loader.classList.add("boot-done");
-      setTimeout(function () { loader.remove(); }, 500);
+      setTimeout(function () { loader.remove(); }, 220);
     };
   })();
 </script>
