@@ -748,6 +748,9 @@ html[data-theme="dark"] .mascot-canvas {
 .mascot.mood-curious .mascot-img { animation: mascot-img-curious 1.8s ease-in-out infinite; }
 .mascot.mood-celebrate .mascot-img { animation: mascot-img-dance .55s ease-in-out infinite alternate; }
 .mascot-home.mood-idle .mascot-stage { animation: mascot-walk 11s ease-in-out infinite; }
+/* 3D Tia walks inside the scene (model yaw + patrol); CSS stage
+   translate/flip is fallback-image only, never on the 3D canvas. */
+.mascot-home.mood-idle.tia-3d .mascot-stage { animation: none; }
 .mascot-home.mood-idle .mascot-img { animation: mascot-img-waddle .55s ease-in-out infinite alternate; }
 @keyframes mascot-img-bob {
   0%, 100% { transform: translateY(0) rotate(0deg); }

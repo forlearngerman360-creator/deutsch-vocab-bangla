@@ -10,56 +10,62 @@ const MOODS = ["idle", "walk", "happy", "sad", "curious", "celebrate", "talk"];
 const BASE = { x: 0, y: 0, rx: 0, ry: 0, rz: 0, sq: 0, spark: 0 };
 
 // Procedural poses (blended by mood weight, smooth lerp transitions).
+// Amplitudes are deliberately LARGE: the 3D model itself must visibly
+// turn/tilt/jump in the scene (AL: no static-image-style movement).
 const POSES = {
   idle(t, p) {
-    p.y = Math.sin(t * 2.2) * 0.05;
-    p.sq = Math.sin(t * 2.2 + 1) * 0.018;
-    p.rz = Math.sin(t * 1.1) * 0.035;
-    p.ry = Math.sin(t * 0.6) * 0.14;
-    p.rx = Math.sin(t * 1.1 + 1) * 0.02;
+    // Look around: big yaw sweep + pitch, breathing bob.
+    p.y = Math.sin(t * 2.2) * 0.07;
+    p.sq = Math.sin(t * 2.2 + 1) * 0.025;
+    p.rz = Math.sin(t * 1.1) * 0.07;
+    p.ry = Math.sin(t * 0.55) * 0.55;
+    p.rx = Math.sin(t * 0.8 + 1) * 0.14;
   },
   walk(t, p) {
-    const f = t * 7, s = Math.sin(f);
-    p.rz = s * 0.16;
-    p.y = Math.abs(Math.cos(f)) * 0.09;
-    p.ry = s * 0.1; p.rx = 0.05;
-    p.sq = Math.abs(s) * 0.02;
+    // Waddle rock + step bob + forward lean. Patrol translation and
+    // heading yaw (turning at the edges) are driven in update().
+    const f = t * 7.5, s = Math.sin(f);
+    p.rz = s * 0.24;
+    p.y = Math.abs(Math.cos(f)) * 0.15;
+    p.ry = s * 0.16; p.rx = 0.1;
+    p.sq = Math.abs(s) * 0.03;
   },
   happy(t, p) {
     const u = Math.abs(Math.sin(t * 4.4));
-    p.y = u * 0.55;
-    p.sq = u * 0.08 - Math.pow(1 - u, 6) * 0.13;
-    p.rz = Math.sin(t * 2.2) * 0.08;
-    p.ry = Math.sin(t * 4.4) * 0.12;
-    p.rx = -0.05; p.spark = 0.6;
+    p.y = u * 0.75;
+    p.sq = u * 0.1 - Math.pow(1 - u, 6) * 0.16;
+    p.rz = Math.sin(t * 2.2) * 0.14;
+    p.ry = Math.sin(t * 4.4) * 0.75; // spin-ish twist each jump
+    p.rx = -0.1; p.spark = 0.7;
   },
   sad(t, p) {
-    p.y = -0.1 + Math.sin(t * 1.3) * 0.015;
-    p.rx = 0.3;
-    p.rz = Math.sin(t * 0.9) * 0.06;
-    p.ry = Math.sin(t * 0.9 + 1) * 0.06;
-    p.sq = -0.035;
+    p.y = -0.18 + Math.sin(t * 1.3) * 0.02;
+    p.rx = 0.48; // clear pitch droop, face down
+    p.rz = Math.sin(t * 0.9) * 0.1;
+    p.ry = Math.sin(t * 0.9 + 1) * 0.22;
+    p.sq = -0.05;
   },
   curious(t, p) {
-    p.rz = -0.22 + Math.sin(t * 1.6) * 0.03;
-    p.ry = 0.38;
-    p.rx = -0.06;
-    p.y = Math.sin(t * 2) * 0.03 + 0.04;
-    p.sq = 0.02;
+    p.rz = -0.34 + Math.sin(t * 1.6) * 0.05;
+    p.ry = 0.7; // turned toward the point
+    p.rx = -0.12;
+    p.y = Math.sin(t * 2) * 0.05 + 0.06;
+    p.sq = 0.03;
   },
   celebrate(t, p) {
     const u = Math.abs(Math.sin(t * 6.5));
-    p.y = u * 0.34;
-    p.sq = u * 0.05 - Math.pow(1 - u, 6) * 0.08;
-    p.rz = Math.sin(t * 3.25) * 0.15;
+    p.y = u * 0.5;
+    p.sq = u * 0.07 - Math.pow(1 - u, 6) * 0.1;
+    p.rz = Math.sin(t * 3.25) * 0.2;
+    p.rx = -0.06;
     p.spark = 1;
   },
   talk(t, p) {
-    p.y = Math.sin(t * 4.4) * 0.04;
-    p.rx = Math.sin(t * 4.4) * 0.07;
-    p.rz = Math.sin(t * 1.7) * 0.045;
-    p.ry = Math.sin(t * 1.1) * 0.1;
-    p.sq = Math.abs(Math.sin(t * 8.8)) * 0.015;
+    p.y = Math.sin(t * 4.4) * 0.06;
+    p.rx = Math.sin(t * 4.4) * 0.18; // clear nod pitch
+    p.rz = Math.sin(t * 1.7) * 0.08;
+    p.ry = Math.sin(t * 1.1) * 0.3;
+    p.sq = Math.abs(Math.sin(t * 8.8)) * 0.02;
   },
 };
 
@@ -90,6 +96,8 @@ export class TiaModel {
     this.group.name = "TiaGLB";
     this.time = 0;
     this.spin = 0;
+    // Walk patrol: model translates + yaws in the 3D scene itself.
+    this.patrol = { x: 0, dir: 1, heading: 0 };
     this.mood = "idle";
     this.w = {};
     MOODS.forEach((m) => (this.w[m] = m === "idle" ? 1 : 0));
@@ -164,15 +172,32 @@ export class TiaModel {
       for (const key in BASE) P[key] += this._tmp[key] * w;
     }
 
-    // Celebrate spin, unwinding to the nearest full turn afterwards.
-    this.spin += this.w.celebrate * 5.2 * dt;
+    // Celebrate: full continuous 360 spin, unwinding to the nearest
+    // full turn afterwards.
+    this.spin += this.w.celebrate * 7.5 * dt;
     if (this.w.celebrate < 0.35) {
       const target = Math.round(this.spin / (Math.PI * 2)) * Math.PI * 2;
       this.spin += (target - this.spin) * (1 - Math.exp(-7 * dt));
     }
 
-    this.spinG.rotation.y = this.spin;
-    this.spinG.position.set(P.x, P.y, 0);
+    // Walk patrol in the 3D scene: the model itself travels left/right
+    // and YAWS to face its walking direction, turning smoothly in 3D
+    // at each edge (no CSS flip/translate of the canvas).
+    const pat = this.patrol, walkW = this.w.walk;
+    if (walkW > 0.5) {
+      // Slow down while turning, full speed when facing travel dir.
+      const facing = Math.cos(pat.heading - pat.dir * 1.2);
+      pat.x += pat.dir * 0.42 * Math.max(0.15, facing) * dt;
+      if (pat.x > 0.55) { pat.x = 0.55; pat.dir = -1; }
+      if (pat.x < -0.55) { pat.x = -0.55; pat.dir = 1; }
+    } else {
+      pat.x += (0 - pat.x) * (1 - Math.exp(-3 * dt)); // drift home
+    }
+    const headingTarget = walkW > 0.5 ? pat.dir * 1.2 : 0;
+    pat.heading += (headingTarget - pat.heading) * (1 - Math.exp(-3.2 * dt));
+
+    this.spinG.rotation.y = this.spin + pat.heading;
+    this.spinG.position.set(P.x + pat.x, P.y, 0);
     this.tiltG.rotation.set(P.rx, P.ry, P.rz);
     this.tiltG.scale.set(1 - P.sq * 0.5, 1 + P.sq, 1 - P.sq * 0.5);
 
