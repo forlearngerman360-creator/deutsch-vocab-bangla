@@ -13,8 +13,89 @@
     var theme = saved === "dark" || saved === "light" ? saved
       : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     document.documentElement.dataset.theme = theme;
+    document.documentElement.classList.add("boot-loading");
   })();
 </script>
+<style>
+  /* Boot loading screen: inline so it paints before css/styles.css and
+     js/app.js arrive — otherwise only header/footer show while loading
+     and the page looks broken (AL report). Theme comes from the inline
+     script above (dw-theme / device), so no light/dark flash. */
+  html.boot-loading body { overflow: hidden; }
+  #boot-loader {
+    position: fixed; inset: 0; z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; text-align: center;
+    font-family: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #0b2b19;
+    background:
+      radial-gradient(420px 320px at 12% 8%, rgba(87, 217, 119, .35), transparent 70%),
+      radial-gradient(460px 360px at 88% 92%, rgba(18, 161, 80, .28), transparent 70%),
+      linear-gradient(180deg, #ffffff 0%, #e9f9ee 55%, #f4fcf6 100%);
+    opacity: 1; transition: opacity .45s ease;
+  }
+  html[data-theme="dark"] #boot-loader {
+    color: #edfff3;
+    background:
+      radial-gradient(420px 320px at 12% 8%, rgba(47, 220, 127, .22), transparent 70%),
+      radial-gradient(460px 360px at 88% 92%, rgba(11, 138, 75, .3), transparent 70%),
+      linear-gradient(180deg, #0a2617 0%, #071a10 55%, #06130c 100%);
+  }
+  #boot-loader.boot-done { opacity: 0; pointer-events: none; }
+  .boot-card {
+    width: min(340px, 100%); padding: 34px 28px 30px; border-radius: 28px;
+    background: rgba(255, 255, 255, .55);
+    border: 1px solid rgba(255, 255, 255, .8);
+    box-shadow: inset 0 1px 0 rgba(255, 246, 220, .95), 0 24px 44px -22px rgba(7, 110, 56, .35);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+  }
+  html[data-theme="dark"] .boot-card {
+    background: rgba(16, 44, 29, .55);
+    border-color: rgba(150, 255, 195, .22);
+    box-shadow: inset 0 1px 0 rgba(190, 255, 220, .3), 0 24px 44px -22px rgba(0, 0, 0, .7);
+  }
+  .boot-logo {
+    width: 88px; height: 88px; border-radius: 26px; display: block;
+    margin: 0 auto 16px; object-fit: cover;
+    box-shadow: 0 16px 30px -14px rgba(18, 161, 80, .65);
+    animation: boot-bob 1.6s ease-in-out infinite;
+  }
+  .boot-title { font-size: 1.45rem; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }
+  .boot-sub { margin-top: 3px; font-size: .95rem; font-weight: 600; color: #3d6250; }
+  html[data-theme="dark"] .boot-sub { color: #a8ccb3; }
+  .boot-spinner {
+    width: 38px; height: 38px; margin: 24px auto 14px; border-radius: 50%;
+    border: 4px solid rgba(18, 161, 80, .18); border-top-color: #12a150;
+    animation: boot-spin .8s linear infinite;
+  }
+  html[data-theme="dark"] .boot-spinner {
+    border-color: rgba(47, 220, 127, .2); border-top-color: #2fdc7f;
+  }
+  .boot-loading-text { font-size: 1.05rem; font-weight: 700; }
+  .boot-dots span { display: inline-block; animation: boot-dot 1.2s ease-in-out infinite; }
+  .boot-dots span:nth-child(2) { animation-delay: .18s; }
+  .boot-dots span:nth-child(3) { animation-delay: .36s; }
+  .boot-note {
+    margin-top: 10px; font-size: .9rem; font-weight: 600; color: #3d6250;
+    opacity: 0; transition: opacity .4s ease;
+  }
+  html[data-theme="dark"] .boot-note { color: #a8ccb3; }
+  .boot-note.boot-note-show { opacity: 1; }
+  @keyframes boot-spin { to { transform: rotate(360deg); } }
+  @keyframes boot-bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-7px); }
+  }
+  @keyframes boot-dot {
+    0%, 60%, 100% { opacity: .25; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-3px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .boot-logo, .boot-spinner, .boot-dots span { animation: none; }
+    #boot-loader { transition: none; }
+  }
+</style>
 <title>Deutsch Wortschatz — বাংলায় জার্মান শব্দ শেখো</title>
 <meta name="description" content="বাঙালি শিক্ষার্থীদের জন্য জার্মান vocabulary: প্রতিদিন নিজের পছন্দমতো শব্দ, বাংলা অর্থ, উদাহরণ আর article practice game।">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,6 +104,44 @@
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+
+<!-- Boot loading screen: visible from first paint until app.js decides
+     auth/setup/app view (or the 8s safety timeout below). -->
+<div id="boot-loader" role="status" aria-live="polite" aria-label="লোড হচ্ছে">
+  <div class="boot-card">
+    <img id="boot-logo" class="boot-logo" alt="" width="88" height="88">
+    <div class="boot-title">Deutsch Wortschatz</div>
+    <div class="boot-sub">বাংলায় জার্মান শব্দ</div>
+    <div class="boot-spinner" aria-hidden="true"></div>
+    <div class="boot-loading-text">লোড হচ্ছে<span class="boot-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></div>
+    <p id="boot-note" class="boot-note">একটু সময় লাগছে, আরেকটু অপেক্ষা করো…</p>
+  </div>
+</div>
+<script>
+  // Boot loader control: app.js calls __hideBootLoader() once it has
+  // decided which view to show. Safety net: a "taking long" note at 4s
+  // and auto-hide at 8s even if auth/app.js is slow or fails, so the
+  // loader can never trap the page.
+  (function () {
+    var loader = document.getElementById("boot-loader");
+    if (!loader) return;
+    var hidden = false;
+    var noteTimer = setTimeout(function () {
+      var note = document.getElementById("boot-note");
+      if (note && !hidden) note.classList.add("boot-note-show");
+    }, 4000);
+    var safetyTimer = setTimeout(function () { window.__hideBootLoader(); }, 8000);
+    window.__hideBootLoader = function () {
+      if (hidden) return;
+      hidden = true;
+      clearTimeout(noteTimer);
+      clearTimeout(safetyTimer);
+      document.documentElement.classList.remove("boot-loading");
+      loader.classList.add("boot-done");
+      setTimeout(function () { loader.remove(); }, 500);
+    };
+  })();
+</script>
 
 <header class="topbar">
   <div class="topbar-inner">
@@ -401,6 +520,14 @@
 
 <script src="firebase-config.js"></script>
 <script src="js/assets.js"></script>
+<script>
+  // Tia logo on the boot loader (assets.js just loaded; app.js module
+  // runs after this, so the logo is set before the loader fades).
+  (function () {
+    var img = document.getElementById("boot-logo");
+    if (img && typeof TIA_ASSETS !== "undefined" && TIA_ASSETS.logo) img.src = TIA_ASSETS.logo;
+  })();
+</script>
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",

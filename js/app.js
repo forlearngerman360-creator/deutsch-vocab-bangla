@@ -553,7 +553,7 @@ function reducedMotion() {
 
 // AL's own Gemini app-icon artwork: header logo, Ask-Tia avatar, favicon.
 (function initBrandLogo() {
-  document.querySelectorAll(".logo-img").forEach((img) => { img.src = TIA_ASSETS.logo; });
+  document.querySelectorAll(".logo-img, .boot-logo").forEach((img) => { img.src = TIA_ASSETS.logo; });
   const avatar = document.getElementById("ask-avatar");
   if (avatar) avatar.src = TIA_ASSETS.logo;
   let fav = document.querySelector('link[rel="icon"]');
@@ -1233,8 +1233,16 @@ if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => positionIndicators(false));
 }
 
+// Fade out the inline boot loading screen (index.html) once boot has
+// decided which view to show. Idempotent; the inline script also has
+// an 8s safety timeout if auth is slow.
+function hideBootLoader() {
+  if (typeof window.__hideBootLoader === "function") window.__hideBootLoader();
+}
+
 function show(viewId) {
   const already = !$(viewId).classList.contains("hidden");
+  hideBootLoader();
   for (const id of ["auth-view", "setup-view", "app-view"]) {
     $(id).classList.toggle("hidden", id !== viewId);
   }
