@@ -114,9 +114,10 @@ function renderProgress() {
   const total = WORDS.filter((w) => w.level === progress.level).length;
   const pct = total ? Math.round((progress.learned.length / total) * 100) : 0;
   $("progress-summary").innerHTML = `
-    <p>Level <strong>${progress.level}</strong> · প্রতিদিন <strong>${bn(progress.dailyTarget)}টা</strong> শব্দ ·
+    <p class="progress-summary-line">Level <strong>${progress.level}</strong> · প্রতিদিন <strong>${bn(progress.dailyTarget)}টা</strong> শব্দ ·
     মোট শেখা <strong>${bn(progress.learned.length)}/${bn(total)}</strong> (${bn(pct)}%) ·
-    Streak <strong>${bn(progress.streak)} দিন</strong> 🔥</p>`;
+    Streak <strong>${bn(progress.streak)} দিন</strong> 🔥</p>
+    <div class="progress-track progress-track-wide"><div class="progress-fill" style="width:${pct}%"></div></div>`;
   $("learned-list").innerHTML = progress.learned.length
     ? progress.learned.map((id) => { const w = wordById(id); return w ? `<span class="chip">${articleChip(w)}${esc(w.word)}</span>` : ""; }).join("")
     : `<span class="muted">এখনো কোনো শব্দ শেখা হয়নি।</span>`;
@@ -124,6 +125,11 @@ function renderProgress() {
   $("weak-list").innerHTML = weakIds.length
     ? weakIds.map((id) => { const w = wordById(id); return w ? `<span class="chip weak">${articleChip(w)}${esc(w.word)} (${bn(progress.weak[id])} বার ভুল)</span>` : ""; }).join("")
     : `<span class="muted">কোনো weak শব্দ নেই। দারুণ!</span>`;
+}
+
+function validCustomTarget(value) {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) && n >= 1 && n <= 100 ? n : null;
 }
 
 function renderSettings() {
@@ -134,6 +140,10 @@ function renderSettings() {
   document.querySelectorAll("#settings-targets .option").forEach((b) => {
     b.classList.toggle("selected", Number(b.dataset.target) === progress.dailyTarget);
   });
+  const customInput = $("settings-custom-target");
+  if (customInput && document.activeElement !== customInput) {
+    customInput.value = [5, 10, 15, 20].includes(progress.dailyTarget) ? "" : progress.dailyTarget;
+  }
   document.querySelectorAll("#settings-levels .option").forEach((b) => {
     b.addEventListener("click", async () => {
       progress.level = b.dataset.level;
@@ -148,6 +158,67 @@ function renderAll() {
   renderHome();
   renderProgress();
   renderSettings();
+  renderLibrary();
+}
+
+// ---------- Library ----------
+let libraryLevel = null; // null = level list, otherwise a level id like "A1"
+
+function renderLibrary() {
+  const box = $("library-content");
+  if (!box) return;
+  if (!libraryLevel) {
+    box.innerHTML = `<div class="library-levels">${LEVELS.map((l) => {
+      const count = WORDS.filter((w) => w.level === l.id).length;
+      return `
+      <button class="library-level-card ${count ? "" : "soon"}" data-library-level="${l.id}">
+        <span class="level-name">${l.label}</span>
+        <span class="level-count">${count ? `মোট ${bn(count)}টা শব্দ` : "শীঘ্রই আসছে"}</span>
+        <span class="level-open">${count ? "Word list দেখো →" : "এখনো শব্দ যোগ হয়নি"}</span>
+      </button>`;
+    }).join("")}</div>`;
+    box.querySelectorAll("[data-library-level]").forEach((b) =>
+      b.addEventListener("click", () => { libraryLevel = b.dataset.libraryLevel; renderLibrary(); }));
+    return;
+  }
+
+  const words = WORDS.filter((w) => w.level === libraryLevel);
+  const topics = [...new Set(words.map((w) => w.topic))];
+  const wordCard = (w) => `
+    <article class="word-card">
+      <div class="word-main">
+        <div class="word-title">${articleChip(w)}${esc(w.word)}</div>
+        <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}${
+          progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}</div>
+        <div class="word-meaning">${esc(w.meaning)}</div>
+        <div class="word-example">
+          <span class="de">${esc(w.example)}</span><br>
+          <span class="bn">${esc(w.exampleBn)}</span>
+        </div>
+      </div>
+    </article>`;
+  box.innerHTML = `
+    <button class="btn btn-ghost library-back" id="library-back">← সব level</button>
+    <div class="section-head">
+      <h2>${esc(libraryLevel)} — মোট ${bn(words.length)}টা শব্দ</h2>
+    </div>
+    ${words.length === 0
+      ? `<p class="muted">এই level-এর শব্দ শীঘ্রই আসছে।</p>`
+      : topics.map((t) => {
+          const inTopic = words.filter((w) => w.topic === t);
+          return `<h3 class="library-topic">${esc(t)} <span class="muted">(${bn(inTopic.length)}টা)</span></h3>
+                  <div class="word-list">${inTopic.map(wordCard).join("")}</div>`;
+        }).join("")}`;
+  $("library-back").addEventListener("click", () => { libraryLevel = null; renderLibrary(); });
+}
+
+function openLibrary() {
+  if (!user || !progress) return;
+  show("app-view");
+  document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+  document.querySelectorAll(".tab-page").forEach((pg) =>
+    pg.classList.toggle("hidden", pg.id !== "tab-library"));
+  renderLibrary();
 }
 
 // ---------- Practice games ----------
@@ -191,13 +262,26 @@ function startQuiz(kind) {
 
   const questions = shuffle(pool).slice(0, 20);
   let i = 0, score = 0;
+  const results = [];
   const titles = { article: "Article game — der, die নাকি das?", meaning: "অর্থ game", weak: "Weak শব্দ revision" };
 
   function next() {
     if (i >= questions.length) {
+      const wrong = results.filter((r) => !r.correct);
+      const right = results.filter((r) => r.correct);
+      const row = (r) => `
+        <li class="result-row ${r.correct ? "ok" : "bad"}">
+          <span class="result-mark">${r.correct ? "✓" : "✗"}</span>
+          <span class="result-word">${articleChip(r.w)}${esc(r.w.word)} <small>(${esc(r.w.meaning)})</small></span>
+          <span class="result-detail">${r.correct
+            ? `ঠিক উত্তর: ${esc(r.rightAnswer)}`
+            : `তুমি দিয়েছিলে: ${esc(r.given)} · ঠিক উত্তর: ${esc(r.rightAnswer)}`}</span>
+        </li>`;
       gameShell(titles[kind], `
         <p class="game-question">${bn(score)}/${bn(questions.length)} ঠিক!</p>
         <p class="muted">${score === questions.length ? "সব ঠিক! অসাধারণ 🎉" : "ভুলগুলো weak list-এ গেছে, পরে আবার revision হবে।"}</p>
+        ${wrong.length ? `<h3 class="result-head bad">✗ যেগুলো ভুল হয়েছে (${bn(wrong.length)}টা)</h3><ul class="result-list">${wrong.map(row).join("")}</ul>` : ""}
+        ${right.length ? `<h3 class="result-head ok">✓ যেগুলো ঠিক হয়েছে (${bn(right.length)}টা)</h3><ul class="result-list">${right.map(row).join("")}</ul>` : ""}
         <button class="btn btn-primary" id="game-again">আবার খেলো</button>`);
       $("game-again").addEventListener("click", () => startQuiz(kind));
       return;
@@ -220,6 +304,7 @@ function startQuiz(kind) {
 
     gameShell(titles[kind], `
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
+      <div class="progress-track"><div class="progress-fill" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
       <div class="game-question">${isArticle ? `___ ${esc(w.word)}` : `${articleChip(w)}${esc(w.word)}`}</div>
       <div class="game-hint">${isArticle ? `অর্থ: ${esc(w.meaning)}` : "এর বাংলা অর্থ কোনটা?"}</div>
       <div class="answer-row">${optionsHtml}</div>
@@ -234,6 +319,11 @@ function startQuiz(kind) {
         });
         if (!correct) btn.classList.add("wrong");
         if (correct) score += 1;
+        results.push({
+          w, correct,
+          given: isArticle ? `${btn.dataset.answer} ${w.word}` : btn.dataset.answer,
+          rightAnswer: isArticle ? `${w.article} ${w.word}` : w.meaning,
+        });
         $("game-feedback").textContent = correct
           ? "✓ ঠিক!"
           : `✗ ভুল। ঠিক উত্তর: ${isArticle ? `${w.article} ${w.word}` : w.meaning}`;
@@ -266,22 +356,35 @@ function startFlashcards() {
     const w = cards[i];
     gameShell("Flashcard", `
       <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(cards.length)}</div>
-      <div class="flashcard" id="flashcard">
-        <div class="front">${articleChip(w)}${esc(w.word)}</div>
-        <div class="back hidden" id="flash-back">
-          ${esc(w.meaning)}<br>
-          <span class="muted">${esc(w.example)} — ${esc(w.exampleBn)}</span>
+      <div class="progress-track"><div class="progress-fill" style="width:${Math.round((i / cards.length) * 100)}%"></div></div>
+      <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="কার্ড উল্টে অর্থ দেখো">
+        <div class="flash-inner">
+          <div class="flash-face flash-front-face">
+            <div class="flash-word">${articleChip(w)}${esc(w.word)}</div>
+            <div class="flash-hint">অর্থ দেখতে কার্ডে click করো ↻</div>
+          </div>
+          <div class="flash-face flash-back-face">
+            <div class="flash-meaning">${esc(w.meaning)}</div>
+            ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
+            <div class="flash-example">
+              <span class="de">${esc(w.example)}</span><br>
+              <span class="bn">${esc(w.exampleBn)}</span>
+            </div>
+            <div class="flash-hint">আবার click করলে কার্ড উল্টে যাবে ↻</div>
+          </div>
         </div>
-        <div class="muted" id="flash-hint">অর্থ দেখতে কার্ডে click করো</div>
       </div>
       <div class="answer-row hidden" id="flash-actions">
         <button class="answer-btn correct" id="flash-know">জানি ✓</button>
         <button class="answer-btn wrong" id="flash-dont">জানি না ✗</button>
       </div>`);
-    $("flashcard").addEventListener("click", () => {
-      $("flash-back").classList.remove("hidden");
-      $("flash-hint").classList.add("hidden");
+    const flip = () => {
+      $("flashcard").classList.toggle("flipped");
       $("flash-actions").classList.remove("hidden");
+    };
+    $("flashcard").addEventListener("click", flip);
+    $("flashcard").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); }
     });
     $("flash-know").addEventListener("click", async () => { await recordAnswer(w, true); i += 1; next(); });
     $("flash-dont").addEventListener("click", async () => { await recordAnswer(w, false); i += 1; next(); });
@@ -350,6 +453,13 @@ function wireSetup() {
         x.classList.toggle("selected", x === b));
     });
   });
+  $("custom-target-btn").addEventListener("click", () => {
+    const n = validCustomTarget($("custom-target").value);
+    if (!n) { $("custom-target").focus(); return; }
+    setupChoice.dailyTarget = n;
+    document.querySelectorAll("#target-options .option").forEach((x) =>
+      x.classList.toggle("selected", Number(x.dataset.target) === n));
+  });
   $("setup-done").addEventListener("click", async () => {
     progress.level = setupChoice.level;
     progress.dailyTarget = setupChoice.dailyTarget;
@@ -365,6 +475,7 @@ function wireSetup() {
 function wireApp() {
   document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => {
+      if (progress && !progress.setupDone) { show("setup-view"); return; }
       document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
       document.querySelectorAll(".tab-page").forEach((p) =>
         p.classList.toggle("hidden", p.id !== "tab-" + tab.dataset.tab));
@@ -387,10 +498,48 @@ function wireApp() {
       renderProgress();
     });
   });
+  $("settings-custom-target-btn").addEventListener("click", async () => {
+    const n = validCustomTarget($("settings-custom-target").value);
+    if (!n) { $("settings-custom-target").focus(); return; }
+    progress.dailyTarget = n;
+    await persist();
+    renderSettings();
+    renderProgress();
+  });
+  $("library-btn").addEventListener("click", openLibrary);
+}
+
+// ---------- Theme (dark / light) ----------
+function applyTheme(theme, save) {
+  document.documentElement.dataset.theme = theme;
+  $("theme-icon").textContent = theme === "dark" ? "☀️" : "🌙";
+  $("theme-toggle").setAttribute("aria-label",
+    theme === "dark" ? "Light mode চালু করো" : "Dark mode চালু করো");
+  if (save) {
+    try { localStorage.setItem("dw-theme", theme); } catch (e) {}
+  }
+}
+
+function wireTheme() {
+  // Initial theme was set by the inline script in index.html <head>
+  // (saved choice, else prefers-color-scheme) — just sync the icon.
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light", false);
+  $("theme-toggle").addEventListener("click", () => {
+    applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
+  });
+  // Follow device changes only while the user has not chosen manually.
+  if (window.matchMedia) {
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+      let saved = null;
+      try { saved = localStorage.getItem("dw-theme"); } catch (err) {}
+      if (saved !== "dark" && saved !== "light") applyTheme(e.matches ? "dark" : "light", false);
+    });
+  }
 }
 
 // ---------- Boot ----------
 $("demo-banner").classList.toggle("hidden", FIREBASE_MODE);
+wireTheme();
 wireAuth();
 wireSetup();
 wireApp();

@@ -3,17 +3,45 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<script>
+  // Theme: saved choice wins, otherwise follow the device. Runs before CSS
+  // paints so there is no flash of the wrong theme.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("dw-theme"); } catch (e) {}
+    var theme = saved === "dark" || saved === "light" ? saved
+      : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.dataset.theme = theme;
+  })();
+</script>
 <title>Deutsch Wortschatz — বাংলায় জার্মান শব্দ শেখো</title>
-<meta name="description" content="বাঙালি শিক্ষার্থীদের জন্য জার্মান vocabulary: প্রতিদিন ৫, ১০ বা ২০টা শব্দ, বাংলা অর্থ, উদাহরণ আর article practice game।">
+<meta name="description" content="বাঙালি শিক্ষার্থীদের জন্য জার্মান vocabulary: প্রতিদিন নিজের পছন্দমতো শব্দ, বাংলা অর্থ, উদাহরণ আর article practice game।">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
 <header class="topbar">
-  <div class="brand">🇩🇪 Deutsch Wortschatz <span class="brand-sub">বাংলায় জার্মান শব্দ</span></div>
-  <div id="user-box" class="user-box hidden">
-    <span id="user-email"></span>
-    <button id="logout-btn" class="btn btn-ghost btn-small">Logout</button>
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="logo-mark" aria-hidden="true">DE</span>
+      <span class="brand-text">Deutsch Wortschatz
+        <span class="brand-sub">বাংলায় জার্মান শব্দ</span>
+      </span>
+    </div>
+    <div class="header-actions">
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Dark mode চালু করো" title="Dark / light mode">
+        <span id="theme-icon" aria-hidden="true">🌙</span>
+      </button>
+      <div id="user-box" class="user-box hidden">
+        <span id="user-email" class="user-email"></span>
+        <button id="library-btn" class="btn btn-ghost btn-small" type="button">📚 Library</button>
+        <button id="logout-btn" class="btn btn-ghost btn-small">Logout</button>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -24,49 +52,81 @@
 
 <main class="container">
 
-  <section id="auth-view" class="card auth-card hidden">
-    <h1>প্রতিদিন জার্মান শব্দ শেখো</h1>
-    <p class="muted">Level বেছে নাও, প্রতিদিন ৫, ১০ বা ২০টা শব্দ শেখো, তারপর article game দিয়ে practice করো। তোমার progress তোমার account-এই থাকবে।</p>
-
-    <button id="google-btn" class="btn btn-google">Google দিয়ে login করো</button>
-    <div class="divider"><span>অথবা email দিয়ে</span></div>
-
-    <label>Email
-      <input id="auth-email" type="email" autocomplete="email" placeholder="tomar@email.com">
-    </label>
-    <label>Password
-      <input id="auth-password" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৬ অক্ষর">
-    </label>
-
-    <div class="row">
-      <button id="login-btn" class="btn btn-primary">Login</button>
-      <button id="signup-btn" class="btn btn-secondary">নতুন account খোলো</button>
+  <!-- ===== Login / signup ===== -->
+  <section id="auth-view" class="auth-layout hidden">
+    <div class="auth-hero">
+      <p class="eyebrow">জার্মান শেখা, বাংলায়</p>
+      <h1>প্রতিদিন একটু একটু করে<br>জার্মান শব্দ শেখো</h1>
+      <p class="hero-lead">Level বেছে নাও, প্রতিদিন নিজের পছন্দমতো শব্দ শেখো — বাংলা অর্থ আর উদাহরণসহ। তারপর article game দিয়ে practice করো। তোমার progress তোমার account-এই থাকবে।</p>
+      <ul class="hero-points">
+        <li><span class="point-icon">✓</span> প্রতিদিন ৫, ১০, ১৫, ২০ — বা নিজের মতো সংখ্যা</li>
+        <li><span class="point-icon">✓</span> der / die / das মনে রাখার article game</li>
+        <li><span class="point-icon">✓</span> Streak আর weak শব্দের revision</li>
+      </ul>
+      <div class="article-legend hero-legend">
+        <span class="art der">der</span>
+        <span class="art die">die</span>
+        <span class="art das">das</span>
+        <span class="legend-note">প্রতিটা article-এর নিজের রঙ</span>
+      </div>
     </div>
-    <button id="forgot-btn" class="link-btn">Password ভুলে গেছো?</button>
-    <p id="auth-msg" class="msg"></p>
+
+    <div class="card auth-card">
+      <h2>শুরু করো</h2>
+      <p class="muted auth-sub">Account থাকলে login করো, না থাকলে নতুন account খোলো।</p>
+
+      <button id="google-btn" class="btn btn-google">
+        <span class="google-g" aria-hidden="true">G</span> Google দিয়ে login করো
+      </button>
+      <div class="divider"><span>অথবা email দিয়ে</span></div>
+
+      <label>Email
+        <input id="auth-email" type="email" autocomplete="email" placeholder="tomar@email.com">
+      </label>
+      <label>Password
+        <input id="auth-password" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৬ অক্ষর">
+      </label>
+
+      <div class="row">
+        <button id="login-btn" class="btn btn-primary">Login</button>
+        <button id="signup-btn" class="btn btn-secondary">নতুন account খোলো</button>
+      </div>
+      <button id="forgot-btn" class="link-btn">Password ভুলে গেছো?</button>
+      <p id="auth-msg" class="msg" role="status"></p>
+    </div>
   </section>
 
-  <section id="setup-view" class="card hidden">
-    <h2>শুরু করার আগে দুইটা জিনিস বেছে নাও</h2>
-    <h3>তোমার level কোনটা?</h3>
-    <div id="level-options" class="option-row"></div>
-    <h3>প্রতিদিন কয়টা শব্দ শিখবে?</h3>
-    <div id="target-options" class="option-row">
-      <button class="option" data-target="5">৫টা</button>
-      <button class="option" data-target="10">১০টা</button>
-      <button class="option" data-target="15">১৫টা</button>
-      <button class="option" data-target="20">২০টা</button>
+  <!-- ===== First-time setup ===== -->
+  <section id="setup-view" class="card setup-card hidden">
+    <p class="eyebrow">শুরু করার আগে</p>
+    <h2>দুইটা জিনিস বেছে নাও</h2>
+
+    <div class="setup-step">
+      <h3><span class="step-num">১</span> তোমার level কোনটা?</h3>
+      <div id="level-options" class="option-row"></div>
     </div>
-    <div class="custom-target-row">
-      <label for="custom-target">নিজের মতো সংখ্যা দাও (যেমন ৩০):</label>
-      <input id="custom-target" type="number" min="1" max="100" placeholder="৩০">
-      <button id="custom-target-btn" class="btn btn-ghost" type="button">এই সংখ্যাটাই নাও</button>
+
+    <div class="setup-step">
+      <h3><span class="step-num">২</span> প্রতিদিন কয়টা শব্দ শিখবে?</h3>
+      <div id="target-options" class="option-row">
+        <button class="option" data-target="5">৫টা</button>
+        <button class="option" data-target="10">১০টা</button>
+        <button class="option" data-target="15">১৫টা</button>
+        <button class="option" data-target="20">২০টা</button>
+      </div>
+      <div class="custom-target-row">
+        <label for="custom-target">নিজের মতো সংখ্যা দাও (যেমন ৩০):</label>
+        <input id="custom-target" type="number" min="1" max="100" placeholder="৩০">
+        <button id="custom-target-btn" class="btn btn-ghost" type="button">এই সংখ্যাটাই নাও</button>
+      </div>
     </div>
-    <button id="setup-done" class="btn btn-primary">শুরু করো</button>
+
+    <button id="setup-done" class="btn btn-primary btn-wide">শুরু করো →</button>
   </section>
 
+  <!-- ===== App ===== -->
   <section id="app-view" class="hidden">
-    <nav class="tabs">
+    <nav class="tabs" aria-label="Main">
       <button class="tab active" data-tab="home">আজকের শব্দ</button>
       <button class="tab" data-tab="practice">Practice</button>
       <button class="tab" data-tab="progress">আমার progress</button>
@@ -75,31 +135,54 @@
 
     <div id="tab-home" class="tab-page">
       <div class="stats-row">
-        <div class="stat"><span id="stat-streak">০</span><small>দিনের streak 🔥</small></div>
-        <div class="stat"><span id="stat-learned">০</span><small>শেখা শব্দ</small></div>
-        <div class="stat"><span id="stat-weak">০</span><small>weak শব্দ</small></div>
+        <div class="stat stat-streak">
+          <span class="stat-icon" aria-hidden="true">🔥</span>
+          <span id="stat-streak" class="stat-num">০</span>
+          <small>দিনের streak</small>
+        </div>
+        <div class="stat">
+          <span class="stat-icon" aria-hidden="true">✓</span>
+          <span id="stat-learned" class="stat-num">০</span>
+          <small>শেখা শব্দ</small>
+        </div>
+        <div class="stat">
+          <span class="stat-icon" aria-hidden="true">↻</span>
+          <span id="stat-weak" class="stat-num">০</span>
+          <small>weak শব্দ</small>
+        </div>
       </div>
-      <h2 id="today-title">আজকের শব্দ</h2>
-      <p id="today-note" class="muted"></p>
-      <div id="word-list"></div>
-      <button id="go-practice" class="btn btn-primary btn-wide">পড়া শেষ? এবার practice করো →</button>
+
+      <div class="section-head">
+        <h2 id="today-title">আজকের শব্দ</h2>
+        <p id="today-note" class="muted"></p>
+      </div>
+      <div id="word-list" class="word-list"></div>
+      <button id="go-practice" class="btn btn-primary btn-wide btn-large">পড়া শেষ? এবার practice করো →</button>
     </div>
 
     <div id="tab-practice" class="tab-page hidden">
+      <div class="section-head">
+        <h2>Practice</h2>
+        <p class="muted">একটা game বেছে নাও। ভুল হলে শব্দটা weak list-এ যাবে, পরে আবার revision হবে।</p>
+      </div>
       <div class="practice-menu">
         <button class="practice-card" data-game="article">
+          <span class="practice-icon icon-article" aria-hidden="true">der?</span>
           <strong>Article game</strong>
           <span>der, die নাকি das? শব্দ দেখে article বেছে নাও।</span>
         </button>
         <button class="practice-card" data-game="meaning">
+          <span class="practice-icon" aria-hidden="true">অ</span>
           <strong>অর্থ game</strong>
           <span>German শব্দের ঠিক বাংলা অর্থ বেছে নাও।</span>
         </button>
         <button class="practice-card" data-game="flashcard">
+          <span class="practice-icon" aria-hidden="true">▭</span>
           <strong>Flashcard</strong>
           <span>কার্ড উল্টে অর্থ দেখো, নিজেকে test করো।</span>
         </button>
         <button class="practice-card" data-game="weak">
+          <span class="practice-icon" aria-hidden="true">↻</span>
           <strong>Weak শব্দ revision</strong>
           <span>যেগুলো ভুল করেছিলে, সেগুলো আবার practice করো।</span>
         </button>
@@ -108,38 +191,60 @@
     </div>
 
     <div id="tab-progress" class="tab-page hidden">
-      <h2>আমার progress</h2>
-      <div id="progress-summary"></div>
-      <h3>শেখা শব্দ</h3>
-      <div id="learned-list" class="chip-list"></div>
-      <h3>Weak শব্দ (আরও practice দরকার)</h3>
-      <div id="weak-list" class="chip-list"></div>
+      <div class="section-head">
+        <h2>আমার progress</h2>
+      </div>
+      <div class="card progress-card">
+        <div id="progress-summary"></div>
+      </div>
+      <div class="card progress-card">
+        <h3>শেখা শব্দ</h3>
+        <div id="learned-list" class="chip-list"></div>
+        <h3>Weak শব্দ <span class="muted">(আরও practice দরকার)</span></h3>
+        <div id="weak-list" class="chip-list"></div>
+      </div>
     </div>
 
     <div id="tab-settings" class="tab-page hidden">
-      <h2>Settings</h2>
-      <h3>Level</h3>
-      <div id="settings-levels" class="option-row"></div>
-      <h3>প্রতিদিন কয়টা শব্দ?</h3>
-      <div id="settings-targets" class="option-row">
-        <button class="option" data-target="5">৫টা</button>
-        <button class="option" data-target="10">১০টা</button>
-        <button class="option" data-target="15">১৫টা</button>
-        <button class="option" data-target="20">২০টা</button>
+      <div class="section-head">
+        <h2>Settings</h2>
       </div>
-      <div class="custom-target-row">
-        <label for="settings-custom-target">নিজের মতো সংখ্যা দাও (যেমন ৩০):</label>
-        <input id="settings-custom-target" type="number" min="1" max="100" placeholder="৩০">
-        <button id="settings-custom-target-btn" class="btn btn-ghost" type="button">এই সংখ্যাটাই নাও</button>
+      <div class="card settings-card">
+        <div class="setup-step">
+          <h3>Level</h3>
+          <div id="settings-levels" class="option-row"></div>
+        </div>
+        <div class="setup-step">
+          <h3>প্রতিদিন কয়টা শব্দ?</h3>
+          <div id="settings-targets" class="option-row">
+            <button class="option" data-target="5">৫টা</button>
+            <button class="option" data-target="10">১০টা</button>
+            <button class="option" data-target="15">১৫টা</button>
+            <button class="option" data-target="20">২০টা</button>
+          </div>
+          <div class="custom-target-row">
+            <label for="settings-custom-target">নিজের মতো সংখ্যা দাও (যেমন ৩০):</label>
+            <input id="settings-custom-target" type="number" min="1" max="100" placeholder="৩০">
+            <button id="settings-custom-target-btn" class="btn btn-ghost" type="button">এই সংখ্যাটাই নাও</button>
+          </div>
+          <p class="muted">Target বদলালে আগামীকাল থেকে নতুন হিসাবে শব্দ আসবে। আজকের set বদলাবে না।</p>
+        </div>
       </div>
-      <p class="muted">Target বদলালে আগামীকাল থেকে নতুন হিসাবে শব্দ আসবে। আজকের set বদলাবে না।</p>
+    </div>
+
+    <div id="tab-library" class="tab-page hidden">
+      <div class="section-head">
+        <h2>📚 Library</h2>
+        <p class="muted">প্রতিটা level-এ কতগুলো শব্দ আছে দেখো। Level-এ click করলে পুরো word list খুলবে।</p>
+      </div>
+      <div id="library-content"></div>
     </div>
   </section>
 
 </main>
 
 <footer class="footer">
-  Open source — বাঙালি জার্মান শিক্ষার্থীদের জন্য বানানো।
+  <span>Open source — বাঙালি জার্মান শিক্ষার্থীদের জন্য বানানো।</span>
   <span class="article-legend">
     <span class="art der">der</span> <span class="art die">die</span> <span class="art das">das</span>
   </span>
