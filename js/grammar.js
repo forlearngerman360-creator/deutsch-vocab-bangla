@@ -1,13 +1,19 @@
-// Grammar section data — 20 topics in Netzwerk neu A1 chapter progression
-// (sequence reference only; every explanation here is original, written in
-// simple Bengali for this site — no book text is copied).
+// Grammar section data — level segments A1 / A2 / B1.
+// A1: 20 topics serial in Netzwerk neu A1 chapter progression (sequence
+// reference only; every explanation here is original, written in simple
+// Bengali for this site — no book text is copied).
+// A2 / B1: segments exist as "শীঘ্রই আসছে" placeholders for now — only the
+// planned topic names (Netzwerk neu A2/B1 progression) are listed below,
+// no lessons yet. When built, A2/B1 topic ids will be namespaced a2-*/b1-*;
+// A1 ids stay the original un-namespaced ids so saved progress keeps working.
 // Grammar terms (verb, article, Nominativ, Akkusativ, Dativ ...) stay as-is
 // per AL's preference; German examples always carry a Bengali translation.
-// Shape per topic: { id, title, chapter, intro[], tables[{title, head,
-// rows}], examples[{de, bn}], practice[{q, options[3], answer, explain}] }.
+// Shape per topic: { id, level, title, chapter, intro[], tables[{title,
+// head, rows}], examples[{de, bn}], practice[{q, options[3], answer,
+// explain}] }.
 // **bold** markers in intro/table cells are rendered by app.js.
 
-export const GRAMMAR = [
+const GRAMMAR_A1 = [
   {
     id: "w-fragen-sein",
     title: "W-Fragen ও sein — প্রশ্ন করা আর “হওয়া”",
@@ -914,3 +920,64 @@ export const GRAMMAR = [
     ],
   },
 ];
+
+// Level segments: A1 topics get level:"A1" here so the original topic
+// objects (and their saved-progress ids) stay untouched above.
+// A2/B1 are empty for now (placeholder segments, topic names below).
+export const GRAMMAR_LEVELS = {
+  A1: GRAMMAR_A1.map((t) => ({ ...t, level: "A1" })),
+  A2: [],
+  B1: [],
+};
+
+// Planned A2/B1 topic names only (Netzwerk neu A2/B1 progression) — shown
+// inside the "শীঘ্রই আসছে" placeholder segments. No lessons yet.
+export const GRAMMAR_COMING_SOON = {
+  A2: [
+    "Perfekt vertiefung",
+    "Präteritum: Modalverben ও häufige Verben",
+    "Dativ ও Akkusativ Pronomen",
+    "Wechselpräpositionen vertiefung (stellen/stehen, legen/liegen)",
+    "Komparativ ও Superlativ: wie / als",
+    "Nebensätze: weil, dass, wenn, ob",
+    "Infinitiv mit zu",
+    "Reflexive Verben",
+    "Imperativ vertiefung",
+    "Konjunktiv II: würde, hätte, wäre, könnte",
+    "Passiv Präsens",
+    "Relativsätze intro",
+    "Genitiv intro",
+    "Adjektivdeklination intro",
+    "Futur I: werden + Infinitiv",
+    "Verben mit Präpositionen",
+    "Indirekte Fragen",
+    "während, bevor, nachdem",
+    "deshalb / trotzdem / sonst",
+    "Präpositionen vertiefung (bis, ab, gegenüber, entlang)",
+  ],
+  B1: [
+    "Plusquamperfekt",
+    "Passiv vertiefung (wurde, mit Modalverben)",
+    "Konjunktiv II Vergangenheit",
+    "Relativsätze mit Präpositionen",
+    "Genitiv ও Genitivpräpositionen (wegen, trotz, während)",
+    "Adjektivdeklination komplett",
+    "Partizip als Adjektiv",
+    "obwohl / trotzdem",
+    "damit ও um...zu",
+    "je...desto",
+    "lassen",
+    "Verben mit Dativ ও Akkusativ",
+    "Nomen-Verb-Verbindungen",
+    "Indirekte Rede intro",
+    "Futur II",
+    "Doppelkonjunktionen (entweder...oder, sowohl...als auch)",
+    "Nominalisierung",
+    "Modalverben: Vermutung (muss wohl, dürfte)",
+    "Nebensätze der Zeit vertiefung (als/wenn, seitdem, sobald)",
+    "da-/wo-Komposita (darauf, worauf)",
+  ],
+};
+
+// Flat list of every built topic (sanitize / done-set checks).
+export const GRAMMAR = [...GRAMMAR_LEVELS.A1];

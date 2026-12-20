@@ -1,6 +1,6 @@
 import { WORDS, LEVELS } from "./data.js";
 import { COURSE } from "./course.js";
-import { GRAMMAR } from "./grammar.js";
+import { GRAMMAR, GRAMMAR_LEVELS, GRAMMAR_COMING_SOON } from "./grammar.js";
 import {
   FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle, linkPassword,
   resetPassword, signOutUser, loadProgress, saveProgress,
@@ -1433,7 +1433,7 @@ function renderProgress() {
   $("progress-summary").innerHTML = `
     <p class="progress-summary-line">Level <strong>${progress.level}</strong> · প্রতিদিন <strong>${bn(progress.dailyTarget)}টা</strong> শব্দ ·
     মোট শেখা <strong>${bn(progress.learned.length)}/${bn(total)}</strong> (${bn(pct)}%) ·
-    Grammar <strong>${bn((progress.grammar && progress.grammar.done.length) || 0)}/${bn(GRAMMAR.length)}</strong> ·
+    Grammar <strong>${["A1", "A2", "B1"].map((lv) => GRAMMAR_LEVELS[lv].length ? `${lv} ${bn(GRAMMAR_LEVELS[lv].filter((t) => progress.grammar && progress.grammar.done.includes(t.id)).length)}/${bn(GRAMMAR_LEVELS[lv].length)}` : `${lv} শীঘ্রই`).join(" · ")}</strong> ·
     Streak <strong>${bn(progress.streak)} দিন</strong> 🔥</p>
     <div class="progress-track progress-track-wide"><div class="progress-fill" style="width:${pct}%"></div></div>`;
   $("learned-list").innerHTML = progress.learned.length
@@ -1485,12 +1485,14 @@ function renderAll() {
   renderGrammar();
 }
 
-// ---------- Grammar (20 topics, Netzwerk neu A1 serial) ----------
-// List view: numbered cards, all open, done ✓ from progress.grammar.done.
+// ---------- Grammar (A1/A2/B1 segments; A1 built, A2/B1 coming soon) ----------
+// List view: level segment selector + numbered cards, all open, done ✓
+// from progress.grammar.done (A1 ids original; A2/B1 placeholders for now).
 // Detail view: Bengali explanation, scrollable tables, examples, 4-question
 // practice with instant feedback, sticky action bar (list / mark done /
-// next topic). Practice answers live in memory per topic for the session.
+// next topic within the same level). Practice answers live in memory.
 let grammarTopicId = null; // null = topic list, otherwise a GRAMMAR id
+let grammarLevel = null; // "A1" | "A2" | "B1"; defaults to progress.level
 const grammarAnswers = {}; // topicId -> { questionIndex: chosenOptionIndex }
 
 // **bold** markers in grammar.js text -> <strong>, everything else escaped.
@@ -1510,20 +1512,52 @@ function renderGrammar() {
 
 function renderGrammarList(box) {
   const done = grammarDoneSet();
-  const pct = Math.round((done.size / GRAMMAR.length) * 100);
-  box.innerHTML = `
+  if (!grammarLevel || !GRAMMAR_LEVELS[grammarLevel])
+    grammarLevel = "A1"; // only A1 lessons built so far
+  const topics = GRAMMAR_LEVELS[grammarLevel];
+  const doneCount = topics.filter((t) => done.has(t.id)).length;
+  const pct = topics.length ? Math.round((doneCount / topics.length) * 100) : 0;
+  const levelsHtml = `
+    <div class="grammar-levels" role="tablist" aria-label="Grammar level">
+      ${Object.keys(GRAMMAR_LEVELS).map((lv) => {
+        const lvTopics = GRAMMAR_LEVELS[lv];
+        const lvDone = lvTopics.filter((t) => done.has(t.id)).length;
+        const label = lvTopics.length
+          ? `${bn(lvDone)}/${bn(lvTopics.length)}` : "শীঘ্রই আসছে";
+        return `<button class="grammar-level-btn${lv === grammarLevel ? " active" : ""}" data-grammar-level="${lv}" type="button" role="tab" aria-selected="${lv === grammarLevel}">${lv} <span class="grammar-level-count">${label}</span></button>`;
+      }).join("")}
+    </div>`;
+  if (!topics.length) {
+    const planned = GRAMMAR_COMING_SOON[grammarLevel] || [];
+    box.innerHTML = `${levelsHtml}
+    <div class="card grammar-coming-soon">
+      <p class="grammar-coming-soon-badge">শীঘ্রই আসছে 🚧</p>
+      <h3>${grammarLevel} Grammar তৈরি হচ্ছে</h3>
+      <p class="muted">${grammarLevel}-এর topic গুলো A1-এর মতোই সিরিয়ালে, বাংলায় ব্যাখ্যা, table, উদাহরণ আর practice সহ আসবে। আপাতত নিচে topic-এর তালিকাটা দেখে রাখো:</p>
+      <ol class="grammar-coming-soon-list">
+        ${planned.map((name) => `<li>${esc(name)}</li>`).join("")}
+      </ol>
+    </div>`;
+    box.querySelectorAll("[data-grammar-level]").forEach((b) =>
+      b.addEventListener("click", () => {
+        grammarLevel = b.dataset.grammarLevel;
+        renderGrammar();
+      }));
+    return;
+  }
+  box.innerHTML = `${levelsHtml}
     <div class="card grammar-progress-card">
       <div class="grammar-progress-head">
-        <strong>✎ Grammar progress</strong>
-        <span class="grammar-progress-count">${bn(done.size)}/${bn(GRAMMAR.length)}টা topic শেষ (${bn(pct)}%)</span>
+        <strong>✎ ${grammarLevel} Grammar progress</strong>
+        <span class="grammar-progress-count">${bn(doneCount)}/${bn(topics.length)}টা topic শেষ (${bn(pct)}%)</span>
       </div>
       <div class="progress-track progress-track-wide"><div class="progress-fill" style="width:${pct}%"></div></div>
-      <p class="muted grammar-progress-note">${done.size === GRAMMAR.length
-        ? "সবগুলো topic শেষ! 🎉 মাঝে মাঝে আবার পড়ে revision দাও।"
+      <p class="muted grammar-progress-note">${doneCount === topics.length
+        ? `${grammarLevel}-এর সবগুলো topic শেষ! 🎉 মাঝে মাঝে আবার পড়ে revision দাও।`
         : "সিরিয়াল ধরে একটা একটা করে শেষ করো — সব topic খোলা আছে, যেকোনোটা থেকে শুরু করা যায়।"}</p>
     </div>
     <div class="grammar-list">
-      ${GRAMMAR.map((t, i) => `
+      ${topics.map((t, i) => `
         <button class="grammar-card ${done.has(t.id) ? "done" : ""}" data-grammar-topic="${t.id}" type="button">
           <span class="grammar-num">${done.has(t.id) ? "✓" : bn(i + 1)}</span>
           <span class="grammar-card-text">
@@ -1533,12 +1567,19 @@ function renderGrammarList(box) {
           <span class="grammar-card-arrow" aria-hidden="true">›</span>
         </button>`).join("")}
     </div>`;
+  box.querySelectorAll("[data-grammar-level]").forEach((b) =>
+    b.addEventListener("click", () => {
+      grammarLevel = b.dataset.grammarLevel;
+      renderGrammar();
+    }));
   box.querySelectorAll("[data-grammar-topic]").forEach((b) =>
     b.addEventListener("click", () => openGrammarTopic(b.dataset.grammarTopic)));
 }
 
 function openGrammarTopic(id) {
   grammarTopicId = id;
+  const topic = GRAMMAR.find((t) => t.id === id);
+  if (topic) grammarLevel = topic.level;
   renderGrammar();
   window.scrollTo(0, 0);
 }
@@ -1559,9 +1600,10 @@ function grammarTableHtml(table) {
 }
 
 function renderGrammarDetail(box, topic) {
-  const idx = GRAMMAR.indexOf(topic);
+  const levelTopics = GRAMMAR_LEVELS[topic.level] || GRAMMAR;
+  const idx = levelTopics.indexOf(topic);
   const done = grammarDoneSet().has(topic.id);
-  const next = GRAMMAR[idx + 1] || null;
+  const next = levelTopics[idx + 1] || null;
   const answers = grammarAnswers[topic.id] || {};
   const answered = topic.practice.filter((_, qi) => answers[qi] !== undefined).length;
   const score = topic.practice.filter((p, qi) => answers[qi] === p.answer).length;
@@ -1570,7 +1612,7 @@ function renderGrammarDetail(box, topic) {
   box.innerHTML = `
     <button class="btn btn-ghost btn-small grammar-back" id="grammar-back" type="button">← সব topic</button>
     <article class="card grammar-detail">
-      <p class="eyebrow">Grammar ${bn(idx + 1)}/${bn(GRAMMAR.length)} · ${esc(topic.chapter)}${done ? " · শেষ ✓" : ""}</p>
+      <p class="eyebrow">Grammar ${esc(topic.level)} · ${bn(idx + 1)}/${bn(levelTopics.length)} · ${esc(topic.chapter)}${done ? " · শেষ ✓" : ""}</p>
       <h3 class="grammar-title">${esc(topic.title)}</h3>
       <div class="grammar-intro">${topic.intro.map((p) => `<p>${gRich(p)}</p>`).join("")}</div>
       ${(topic.tables || []).map(grammarTableHtml).join("")}
