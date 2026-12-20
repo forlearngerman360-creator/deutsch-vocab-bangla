@@ -1042,6 +1042,33 @@ function defaultProgress() {
   };
 }
 
+// Saved progress may reference word IDs from an older dataset (e.g. before
+// the Goethe Wortliste replacement). Drop unknown IDs and repair shapes so
+// stale progress can never blank the page.
+function sanitizeProgress(raw) {
+  const p = { ...defaultProgress(), ...(raw && typeof raw === "object" ? raw : {}) };
+  const validIds = new Set(WORDS.map((w) => w.id));
+  if (!LEVELS.some((l) => l.id === p.level && l.available)) p.level = "A1";
+  p.dailyTarget = validCustomTarget(p.dailyTarget) || 10;
+  p.learned = Array.isArray(p.learned)
+    ? [...new Set(p.learned.filter((id) => validIds.has(id)))] : [];
+  p.weak = p.weak && typeof p.weak === "object" && !Array.isArray(p.weak)
+    ? Object.fromEntries(Object.entries(p.weak).filter(([id]) => validIds.has(id))) : {};
+  if (p.today && typeof p.today === "object" && Array.isArray(p.today.ids)) {
+    const ids = [...new Set(p.today.ids.filter((id) => validIds.has(id)))];
+    p.today = ids.length ? { date: p.today.date, ids } : null;
+  } else {
+    p.today = null;
+  }
+  p.history = p.history && typeof p.history === "object" && !Array.isArray(p.history) ? p.history : {};
+  p.chests = Array.isArray(p.chests) ? p.chests : [];
+  if (!p.path || typeof p.path !== "object") p.path = { done: {}, scores: {} };
+  if (!p.path.done || typeof p.path.done !== "object") p.path.done = {};
+  if (!p.path.scores || typeof p.path.scores !== "object") p.path.scores = {};
+  p.streak = Number.isFinite(p.streak) ? p.streak : 0;
+  return p;
+}
+
 async function persist() {
   if (user && progress) await saveProgress(user.uid, progress);
 }
@@ -1059,7 +1086,9 @@ function touchStreak() {
 // ---------- Today's set ----------
 function ensureTodaySet() {
   const today = todayStr();
-  if (progress.today && progress.today.date === today) return;
+  if (progress.today && progress.today.date === today &&
+      Array.isArray(progress.today.ids) &&
+      progress.today.ids.every((id) => wordById(id))) return;
   const pool = WORDS.filter((w) => w.level === progress.level && !progress.learned.includes(w.id));
   progress.today = { date: today, ids: pool.slice(0, progress.dailyTarget).map((w) => w.id) };
   persist();
@@ -1254,6 +1283,7 @@ function renderHome() {
 
   $("word-list").innerHTML = ids.map((id) => {
     const w = wordById(id);
+    if (!w) return "";
     const done = progress.learned.includes(id);
     return `
     <article class="word-card">
@@ -2806,7 +2836,7 @@ initAuth(async (u) => {
   }
   $("user-email").textContent = u.email;
   maybeOfferPassword(u);
-  progress = (await loadProgress(u.uid)) || defaultProgress();
+  progress = sanitizeProgress(await loadProgress(u.uid));
   if (!progress.setupDone) {
     show("setup-view");
   } else {

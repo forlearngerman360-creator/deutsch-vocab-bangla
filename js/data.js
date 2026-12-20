@@ -6,6 +6,12 @@
 // noun/verb/adjective/adverb/preposition/pronoun/question word/number/
 // conjunction), word, article+plural (nouns), meaning (Bengali),
 // example (German), exampleBn (Bengali).
+export const LEVELS = [
+  { id: "A1", label: "A1", available: true },
+  { id: "A2", label: "A2", available: false },
+  { id: "B1", label: "B1", available: false },
+];
+
 export const WORDS = [
   // Menschen
   { id:"a1-001", level:"A1", topic:"Menschen", type:"other", label:"adverb", word:"Achtung", meaning:"সাবধান, সতর্কতা", example:"Das Wort „Achtung“ ist wichtig.", exampleBn:"“Achtung” শব্দটা গুরুত্বপূর্ণ।" },
