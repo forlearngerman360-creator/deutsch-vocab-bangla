@@ -2309,6 +2309,7 @@ html[data-theme="dark"] .weak-badge { color: #ffb98a; }
 .league-me .league-name { font-weight: 800; }
 .league-xp { font-weight: 800; color: var(--primary-ink); white-space: nowrap; }
 .league-note { margin-top: 12px; }
+.league-disclaimer { margin: 10px 0 0; font-size: .72rem; line-height: 1.4; color: var(--muted); opacity: .75; }
 @media (max-width: 560px) {
   .league-row { padding: 8px 10px; gap: 9px; }
   .league-rank { min-width: 28px; }

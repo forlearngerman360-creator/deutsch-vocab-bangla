@@ -1,5 +1,7 @@
 import { WORDS, LEVELS } from "./data.js";
 import { COURSE } from "./course.js";
+import { COURSE_A2 } from "./course-a2.js";
+import { COURSE_B1 } from "./course-b1.js";
 import { GRAMMAR, GRAMMAR_LEVELS, GRAMMAR_COMING_SOON } from "./grammar.js";
 import {
   FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle, linkPassword,
@@ -2608,7 +2610,9 @@ const STAGE_PASS_RATIO = .6; // stage practice pass mark (checkpoint stays 70%)
 const PATH_BASICS = new Set((
   "rot blau grün gelb schwarz weiß wer was wo wann warum wie " +
   "eins zwei drei vier fünf sechs sieben acht neun zehn zwanzig hundert").split(" "));
-const CURRICULUM = COURSE;
+// Each level has its OWN serial course (A1 Netzwerk sequence, A2 and B1
+// their own units/grammar) — only the stage engine is shared.
+const CURRICULA = { A1: COURSE, A2: COURSE_A2, B1: COURSE_B1 };
 const PATH_NODE_META = {
   lesson: { icon: "🎓", label: "শেখো" },
   practice1: { icon: "✏️", label: "Practice ১" },
@@ -2642,7 +2646,7 @@ function pathUnits(level = progress.level) {
   ensurePathProgress();
   const levelWords = WORDS.filter((w) => w.level === level);
   const assigned = new Set();
-  const defs = CURRICULUM.map((def) => {
+  const defs = (CURRICULA[level] || COURSE).map((def) => {
     const words = levelWords.filter((w) => {
       if (assigned.has(w.id) || !def.topics.includes(w.topic)) return false;
       if (def.basicsOnly && !PATH_BASICS.has(w.word)) return false;
@@ -2698,10 +2702,29 @@ function pathUnits(level = progress.level) {
       nodes, unlocked: false, complete: false, nodeRatio: 0 };
   });
 
+  // Migration (2026-12-21): A2/B1 previously reused the A1 course, so old
+  // done ids (e.g. "A2:hallo:lesson:gruss") don't match the new level
+  // courses. Count those legacy completions and credit the same number
+  // of earliest nodes in the new course — progress never re-locks.
+  if (level !== "A1") {
+    const currentIds = new Set(units.flatMap((u) => u.nodes.map((n) => n.id)));
+    let legacyLeft = Object.keys(progress.path.done)
+      .filter((id) => id.startsWith(`${level}:`) && !currentIds.has(id)).length;
+    for (const unit of units) {
+      for (const node of unit.nodes) {
+        if (legacyLeft <= 0) break;
+        if (node.type === "chest" || progress.path.done[node.id]) continue;
+        node.legacyMigrated = true;
+        legacyLeft -= 1;
+      }
+      if (legacyLeft <= 0) break;
+    }
+  }
+
   let prev = null;
   for (const unit of units) {
     const legacyId = (id) => id.replace(/^A1:/, "");
-    const storedInUnit = unit.nodes.some((n) => progress.path.done[n.id] ||
+    const storedInUnit = unit.nodes.some((n) => progress.path.done[n.id] || n.legacyMigrated ||
       (level === "A1" && progress.path.done[legacyId(n.id)]));
     // Next unit opens only when the previous unit's checkpoint is passed
     // (or the user already has stored progress inside this unit).
@@ -2721,7 +2744,7 @@ function pathUnits(level = progress.level) {
       node.complete = node.type === "chest"
         ? progress.chests.includes(`${level}:${unit.id}`) ||
           (level === "A1" && (progress.chests.includes(unit.id) || progress.chests.includes(unit.topics[0])))
-        : storedDone(node) || node.migrated ||
+        : storedDone(node) || node.migrated || node.legacyMigrated ||
           (node.type === "learn" && chunkLearned >= .8);
       node.unlocked = node.type === "chest"
         ? unit.nodes.find((n) => n.type === "checkpoint")?.complete && !node.complete
