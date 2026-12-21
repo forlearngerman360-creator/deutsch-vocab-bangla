@@ -870,10 +870,22 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 // knows which word a question is about. During an unanswered quiz/card
 // question the secret part (article and/or meaning) is never sent to the
 // server, and the server prompt also forbids revealing it: hints only.
-let currentContext = { source: "home", answered: true, word: null };
+let currentContext = { source: "home", answered: true, word: null, grammar: null };
 
 function setContext(word, source, answered = true, questionType = "") {
-  currentContext = { word: word || null, source, answered, questionType };
+  currentContext = { word: word || null, grammar: null, source, answered, questionType };
+  updateAskChip();
+}
+
+// Grammar topic context: Ask Tia inside a grammar lesson knows the topic
+// and level, so she can explain that topic (no quiz answer to protect).
+function setGrammarContext(topic) {
+  currentContext = {
+    word: null,
+    grammar: topic ? { id: topic.id, title: topic.title,
+      chapter: topic.chapter, level: topic.level } : null,
+    source: "grammar", answered: true, questionType: "",
+  };
   updateAskChip();
 }
 
@@ -886,6 +898,12 @@ function contextPayload() {
     questionType: c.questionType || "",
     level: (progress && progress.level) || (w && w.level) || "A1",
   };
+  if (c.grammar) {
+    payload.grammarId = c.grammar.id;
+    payload.grammarTitle = c.grammar.title;
+    payload.grammarChapter = c.grammar.chapter;
+    payload.level = c.grammar.level || payload.level;
+  }
   if (w) {
     payload.wordId = w.id;
     payload.word = w.word;
@@ -906,6 +924,7 @@ function contextPayload() {
 
 function contextChipText() {
   const c = currentContext;
+  if (c.grammar) return `এখন: Grammar ${c.grammar.level} · ${c.grammar.title}`;
   if (!c.word) return "সাধারণ প্রশ্ন";
   const w = c.word;
   const showArticle = c.answered || c.questionType === "meaning";
@@ -921,6 +940,7 @@ function updateAskChip() {
   chip.textContent = contextChipText();
   $("ask-hint").classList.toggle("hidden", !(currentContext.word && !currentContext.answered));
   const hasWord = !!currentContext.word;
+  const hasGrammar = !!currentContext.grammar;
   const speakBtnEl = $("ask-speak");
   if (speakBtnEl) {
     // Same leak rule as the chip: article only once it is shown anyway.
@@ -934,8 +954,10 @@ function updateAskChip() {
       speakBtnEl.setAttribute("aria-label", `উচ্চারণ শোনো: ${text}`);
     }
   }
-  $("ask-example").disabled = !hasWord;
-  $("ask-explain").disabled = !hasWord;
+  $("ask-example").disabled = !(hasWord || hasGrammar);
+  $("ask-explain").disabled = !(hasWord || hasGrammar);
+  $("ask-explain").textContent = hasGrammar
+    ? "📖 এই topic-টা বুঝিয়ে দাও" : "📖 এই শব্দটা বুঝিয়ে দাও";
 }
 
 const askHistory = []; // {role: "user"|"model", text} for this panel session
@@ -959,9 +981,11 @@ function openAskTia() {
   updateAskChip();
   if (askHistory.length === 0) {
     const c = currentContext;
-    askBubble("model", c.word
-      ? `হ্যালো! আমি Tia 🦜 "${c.word.word}" নিয়ে কিছু জানতে চাইলে জিজ্ঞেস করো।`
-      : "হ্যালো! আমি Tia 🦜 জার্মান শেখা নিয়ে যেকোনো প্রশ্ন করো।");
+    askBubble("model", c.grammar
+      ? `হ্যালো! আমি Tia 🦜 "${c.grammar.title}" topic-টা নিয়ে কিছু বুঝতে চাইলে জিজ্ঞেস করো।`
+      : c.word
+        ? `হ্যালো! আমি Tia 🦜 "${c.word.word}" নিয়ে কিছু জানতে চাইলে জিজ্ঞেস করো।`
+        : "হ্যালো! আমি Tia 🦜 জার্মান শেখা নিয়ে যেকোনো প্রশ্ন করো।");
   }
   sfx.pop();
   setTimeout(() => $("ask-input").focus(), 60);
@@ -1078,6 +1102,11 @@ function wireAskTia() {
   // mascots are re-rendered often).
   document.addEventListener("click", (e) => {
     if (e.target.closest(".mascot") || e.target.closest(".ask-badge")) openAskTia();
+    const askGrammar = e.target.closest("[data-ask-grammar]");
+    if (askGrammar) {
+      const topic = GRAMMAR.find((t) => t.id === askGrammar.dataset.askGrammar);
+      if (topic) { setGrammarContext(topic); openAskTia(); }
+    }
     const askWord = e.target.closest("[data-ask-word]");
     if (askWord) {
       const w = wordById(askWord.dataset.askWord);
@@ -1102,9 +1131,11 @@ function wireAskTia() {
     askAi("explain", "", "এই শব্দটা বুঝিয়ে দাও 📖"));
   $("ask-check").addEventListener("click", () => {
     askPendingAction = "check";
-    $("ask-input").placeholder = currentContext.word
-      ? `"${currentContext.word.word}" দিয়ে তোমার German sentence টা লেখো…`
-      : "তোমার German sentence টা লেখো…";
+    $("ask-input").placeholder = currentContext.grammar
+      ? "এই topic দিয়ে তোমার German sentence টা লেখো…"
+      : currentContext.word
+        ? `"${currentContext.word.word}" দিয়ে তোমার German sentence টা লেখো…`
+        : "তোমার German sentence টা লেখো…";
     $("ask-input").focus();
   });
   $("ask-form").addEventListener("submit", (e) => {
@@ -2195,15 +2226,32 @@ function renderAll() {
   renderGrammar();
 }
 
-// ---------- Grammar (A1/A2/B1 segments; A1 built, A2/B1 coming soon) ----------
+// ---------- Grammar (A1/A2/B1 segments, all built serially) ----------
 // List view: level segment selector + numbered cards, all open, done ✓
-// from progress.grammar.done (A1 ids original; A2/B1 placeholders for now).
+// from progress.grammar.done (A1 ids original; A2/B1 ids namespaced).
 // Detail view: Bengali explanation, scrollable tables, examples, 4-question
 // practice with instant feedback, sticky action bar (list / mark done /
 // next topic within the same level). Practice answers live in memory.
 let grammarTopicId = null; // null = topic list, otherwise a GRAMMAR id
 let grammarLevel = null; // "A1" | "A2" | "B1"; defaults to progress.level
 const grammarAnswers = {}; // topicId -> { questionIndex: chosenOptionIndex }
+const grammarAttempts = {}; // topicId -> sampled practice questions (this attempt)
+
+// Each attempt samples 4 questions at random from the topic's question
+// bank (14 per topic) and shuffles the options, so practice is never
+// the same twice. Reopening a topic or pressing redo starts fresh;
+// the done checkmark is untouched.
+function sampleGrammarPractice(topic) {
+  return shuffle(topic.practice).slice(0, 4).map((q) => {
+    const order = shuffle(q.options.map((_, i) => i));
+    return { ...q, options: order.map((i) => q.options[i]),
+      answer: order.indexOf(q.answer) };
+  });
+}
+function resetGrammarPractice(topic) {
+  grammarAttempts[topic.id] = sampleGrammarPractice(topic);
+  grammarAnswers[topic.id] = {};
+}
 
 // **bold** markers in grammar.js text -> <strong>, everything else escaped.
 const gRich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
@@ -2222,8 +2270,10 @@ function renderGrammar() {
 
 function renderGrammarList(box) {
   const done = grammarDoneSet();
-  if (!grammarLevel || !GRAMMAR_LEVELS[grammarLevel])
-    grammarLevel = "A1"; // only A1 lessons built so far
+  if (!grammarLevel || !GRAMMAR_LEVELS[grammarLevel] ||
+      !GRAMMAR_LEVELS[grammarLevel].length)
+    grammarLevel = GRAMMAR_LEVELS[progress.level] &&
+      GRAMMAR_LEVELS[progress.level].length ? progress.level : "A1";
   const topics = GRAMMAR_LEVELS[grammarLevel];
   const doneCount = topics.filter((t) => done.has(t.id)).length;
   const pct = topics.length ? Math.round((doneCount / topics.length) * 100) : 0;
@@ -2289,7 +2339,7 @@ function renderGrammarList(box) {
 function openGrammarTopic(id) {
   grammarTopicId = id;
   const topic = GRAMMAR.find((t) => t.id === id);
-  if (topic) grammarLevel = topic.level;
+  if (topic) { grammarLevel = topic.level; resetGrammarPractice(topic); }
   renderGrammar();
   window.scrollTo(0, 0);
 }
@@ -2314,15 +2364,21 @@ function renderGrammarDetail(box, topic) {
   const idx = levelTopics.indexOf(topic);
   const done = grammarDoneSet().has(topic.id);
   const next = levelTopics[idx + 1] || null;
+  if (!grammarAttempts[topic.id]) resetGrammarPractice(topic);
+  const practice = grammarAttempts[topic.id];
   const answers = grammarAnswers[topic.id] || {};
-  const answered = topic.practice.filter((_, qi) => answers[qi] !== undefined).length;
-  const score = topic.practice.filter((p, qi) => answers[qi] === p.answer).length;
-  const practiceDone = answered === topic.practice.length;
+  const answered = practice.filter((_, qi) => answers[qi] !== undefined).length;
+  const score = practice.filter((p, qi) => answers[qi] === p.answer).length;
+  const practiceDone = answered === practice.length;
+  setGrammarContext(topic);
 
   box.innerHTML = `
     <button class="btn btn-ghost btn-small grammar-back" id="grammar-back" type="button">← সব topic</button>
     <article class="card grammar-detail">
-      <p class="eyebrow">Grammar ${esc(topic.level)} · ${bn(idx + 1)}/${bn(levelTopics.length)} · ${esc(topic.chapter)}${done ? " · শেষ ✓" : ""}</p>
+      <div class="grammar-detail-head">
+        <p class="eyebrow">Grammar ${esc(topic.level)} · ${bn(idx + 1)}/${bn(levelTopics.length)} · ${esc(topic.chapter)}${done ? " · শেষ ✓" : ""}</p>
+        <button class="ask-tia-pill grammar-ask-pill" data-ask-grammar="${esc(topic.id)}" type="button" title="এই topic নিয়ে Tia-কে জিজ্ঞেস করো" aria-label="Ask Tia about this grammar topic"><img src="${TIA_ASSETS.logo}" alt="" aria-hidden="true">Ask Tia</button>
+      </div>
       <h3 class="grammar-title">${esc(topic.title)}</h3>
       <div class="grammar-intro">${topic.intro.map((p) => `<p>${gRich(p)}</p>`).join("")}</div>
       ${(topic.tables || []).map(grammarTableHtml).join("")}
@@ -2335,9 +2391,13 @@ function renderGrammarDetail(box, topic) {
             <span class="bn">${esc(e.bn)}</span>
           </div>`).join("")}
       </div>
-      <h4 class="grammar-subhead">ছোট্ট practice <span class="muted">(${bn(topic.practice.length)}টা প্রশ্ন)</span></h4>
+      <div class="grammar-help">
+        <span>কোথাও আটকে গেলে Tia-কে জিজ্ঞেস করো — সে এই topic-টাই বুঝিয়ে দেবে 🦜</span>
+        <button class="ask-tia-pill grammar-ask-pill" data-ask-grammar="${esc(topic.id)}" type="button" title="এই topic নিয়ে Tia-কে জিজ্ঞেস করো"><img src="${TIA_ASSETS.logo}" alt="" aria-hidden="true">Ask Tia</button>
+      </div>
+      <h4 class="grammar-subhead">ছোট্ট practice <span class="muted">(প্রতিবার নতুন ${bn(practice.length)}টা প্রশ্ন · মোট ${bn(topic.practice.length)}টার bank থেকে)</span></h4>
       <div class="grammar-practice">
-        ${topic.practice.map((p, qi) => {
+        ${practice.map((p, qi) => {
           const chosen = answers[qi];
           return `
           <div class="grammar-q" data-grammar-q="${qi}">
@@ -2360,8 +2420,9 @@ function renderGrammarDetail(box, topic) {
         }).join("")}
       </div>
       <p class="grammar-score" id="grammar-score">${practiceDone
-        ? `Practice শেষ! Score: <strong>${bn(score)}/${bn(topic.practice.length)}</strong>${done ? "" : " — এবার নিচে “শেষ করেছি ✓” চাপ দাও।"}`
-        : `উত্তর দিয়েছো ${bn(answered)}/${bn(topic.practice.length)}টা${answered ? ` · ঠিক ${bn(score)}টা` : ""}`}</p>
+        ? `Practice শেষ! Score: <strong>${bn(score)}/${bn(practice.length)}</strong>${done ? "" : " — এবার নিচে “শেষ করেছি ✓” চাপ দাও।"}`
+        : `উত্তর দিয়েছো ${bn(answered)}/${bn(practice.length)}টা${answered ? ` · ঠিক ${bn(score)}টা` : ""}`}</p>
+      <button class="btn btn-ghost grammar-redo-btn" id="grammar-redo-btn" type="button">🔀 নতুন প্রশ্ন দিয়ে আবার practice করো</button>
     </article>
     <div class="grammar-action-bar">
       <button class="btn btn-ghost" id="grammar-list-btn" type="button">← তালিকা</button>
@@ -2373,6 +2434,10 @@ function renderGrammarDetail(box, topic) {
         : `<button class="btn btn-ghost" id="grammar-next-btn" type="button">তালিকায় ফিরে যাও</button>`}
     </div>`;
 
+  $("grammar-redo-btn").addEventListener("click", () => {
+    resetGrammarPractice(topic);
+    preserveScroll(() => renderGrammar());
+  });
   $("grammar-back").addEventListener("click", () => { grammarTopicId = null; renderGrammar(); window.scrollTo(0, 0); });
   $("grammar-list-btn").addEventListener("click", () => { grammarTopicId = null; renderGrammar(); window.scrollTo(0, 0); });
   $("grammar-next-btn").addEventListener("click", () => {
@@ -2395,7 +2460,7 @@ function renderGrammarDetail(box, topic) {
         if (!grammarAnswers[topic.id]) grammarAnswers[topic.id] = {};
         if (grammarAnswers[topic.id][qi] !== undefined) return;
         const oi = Number(b.dataset.grammarOpt);
-        const p = topic.practice[qi];
+        const p = practice[qi];
         grammarAnswers[topic.id][qi] = oi;
         if (oi === p.answer) sfx.correct(); else sfx.wrong();
         // In-place feedback only: re-rendering the whole topic page
@@ -2411,14 +2476,14 @@ function renderGrammarDetail(box, topic) {
         fb.textContent = `${oi === p.answer ? "ঠিক! ✓" : "ভুল হয়েছে।"} ${p.explain}`;
         qEl.appendChild(fb);
         const ans = grammarAnswers[topic.id];
-        const answeredNow = topic.practice.filter((_, k) => ans[k] !== undefined).length;
-        const scoreNow = topic.practice.filter((pp, k) => ans[k] === pp.answer).length;
+        const answeredNow = practice.filter((_, k) => ans[k] !== undefined).length;
+        const scoreNow = practice.filter((pp, k) => ans[k] === pp.answer).length;
         const scoreEl = $("grammar-score");
-        if (scoreEl) scoreEl.innerHTML = answeredNow === topic.practice.length
-          ? `Practice শেষ! Score: <strong>${bn(scoreNow)}/${bn(topic.practice.length)}</strong>${grammarDoneSet().has(topic.id) ? "" : " — এবার নিচে “শেষ করেছি ✓” চাপ দাও।"}`
-          : `উত্তর দিয়েছো ${bn(answeredNow)}/${bn(topic.practice.length)}টা · ঠিক ${bn(scoreNow)}টা`;
+        if (scoreEl) scoreEl.innerHTML = answeredNow === practice.length
+          ? `Practice শেষ! Score: <strong>${bn(scoreNow)}/${bn(practice.length)}</strong>${grammarDoneSet().has(topic.id) ? "" : " — এবার নিচে “শেষ করেছি ✓” চাপ দাও।"}`
+          : `উত্তর দিয়েছো ${bn(answeredNow)}/${bn(practice.length)}টা · ঠিক ${bn(scoreNow)}টা`;
         const doneBtn = $("grammar-done-btn");
-        if (doneBtn && answeredNow === topic.practice.length &&
+        if (doneBtn && answeredNow === practice.length &&
             !grammarDoneSet().has(topic.id))
           doneBtn.classList.add("grammar-suggest");
       }));

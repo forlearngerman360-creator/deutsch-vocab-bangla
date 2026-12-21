@@ -8,7 +8,7 @@
 // keeps working normally; the Ask-Tia panel shows a friendly Bengali note.
 
 const ACTIONS = ["chat", "example", "explain", "check", "dictionary", "sentence"];
-const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice", "mywords", "sentence", "extension"];
+const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice", "mywords", "sentence", "extension", "grammar"];
 const LEVELS = ["A1", "A2", "B1"];
 
 // Best-effort per-IP rate limiting. Serverless instances are ephemeral, so
@@ -49,6 +49,9 @@ function sanitizeContext(raw) {
     source: SOURCES.includes(c.source) ? c.source : "home",
     questionType: cleanStr(c.questionType, 20),
     answered: c.answered === true,
+    grammarId: cleanStr(c.grammarId, 80),
+    grammarTitle: cleanStr(c.grammarTitle, 160),
+    grammarChapter: cleanStr(c.grammarChapter, 120),
     examples: Array.isArray(c.examples) ? c.examples.slice(0, 4).map((ex) => ({
       sense: cleanStr(ex && ex.sense, 80),
       de: cleanStr(ex && ex.de, 200),
@@ -90,6 +93,12 @@ function buildPrompt({ action, message, context }) {
     "উত্তর ছোট রাখো (সাধারণত ৩-৬ লাইন), বন্ধুসুলভ আর উৎসাহমূলক হও।",
     "শুধু জার্মান ভাষা শেখা নিয়ে সাহায্য করো; অন্য বিষয়ে জিজ্ঞেস করলে ভদ্রভাবে জার্মান শেখায় ফিরিয়ে আনো।",
   ];
+
+  if (context.grammarTitle) {
+    lines.push(`শিক্ষার্থী এখন Grammar ${level} topic পড়ছে: "${context.grammarTitle}"` +
+      (context.grammarChapter ? ` (${context.grammarChapter})` : "") +
+      "। প্রশ্ন এই topic নিয়ে হলে সেটাই সহজ বাংলায় বুঝিয়ে দাও, জার্মান example আর বাংলা অনুবাদসহ।");
+  }
 
   if (context.word) {
     lines.push(`এখনকার শব্দ: "${context.word}"` +
@@ -142,13 +151,24 @@ function buildPrompt({ action, message, context }) {
     ].join("\n");
   }
 
-  if (action === "example") {
+  if (action === "example" && context.grammarTitle) {
+    lines.push(
+      "কাজ: এখনকার grammar topic-টা দিয়ে একটা নতুন, সহজ জার্মান example sentence বানাও, " +
+      "তারপর তার বাংলা অনুবাদ দাও আর এক লাইনে বলো topic-এর কোন নিয়মটা এখানে কাজ করেছে। " +
+      "Format: প্রথম লাইনে জার্মান sentence, দ্বিতীয় লাইনে বাংলা অনুবাদ, তৃতীয় লাইনে নিয়মটা। আর কিছু না।"
+    );
+  } else if (action === "example") {
     lines.push(
       "কাজ: এখনকার শব্দটা দিয়ে একটা নতুন, সহজ জার্মান example sentence বানাও " +
       "(আগের example গুলোর থেকে আলাদা), তারপর তার বাংলা অনুবাদ দাও। " +
       "Format: প্রথম লাইনে জার্মান sentence, দ্বিতীয় লাইনে বাংলা অনুবাদ। আর কিছু না।" +
       (context.word && !context.answered
         ? " মনে রেখো, উত্তর ফাঁস হয় এমন কিছু লেখা যাবে না।" : "")
+    );
+  } else if (action === "explain" && context.grammarTitle) {
+    lines.push(
+      "কাজ: এখনকার grammar topic-টা সহজ বাংলায় বুঝিয়ে দাও — নিয়মটা কী, কখন ব্যবহার হয়, " +
+      "কোথায় ভুল হয় বেশি, দুটো ছোট জার্মান example আর তার বাংলা অনুবাদসহ।"
     );
   } else if (action === "explain") {
     lines.push(
@@ -170,8 +190,12 @@ function buildPrompt({ action, message, context }) {
 
 function userTurn({ action, message, context }) {
   if (action === "dictionary") return `শব্দটা: ${message}`;
-  if (action === "example") return `শব্দটা দিয়ে নতুন একটা example দাও: ${context.word || ""}`;
-  if (action === "explain") return `এই শব্দটা বুঝিয়ে দাও: ${context.word || ""}`;
+  if (action === "example") return context.grammarTitle
+    ? `এই grammar topic দিয়ে নতুন একটা example দাও: ${context.grammarTitle}`
+    : `শব্দটা দিয়ে নতুন একটা example দাও: ${context.word || ""}`;
+  if (action === "explain") return context.grammarTitle
+    ? `এই grammar topic-টা বুঝিয়ে দাও: ${context.grammarTitle}`
+    : `এই শব্দটা বুঝিয়ে দাও: ${context.word || ""}`;
   if (action === "check" || action === "sentence") return `আমার sentence টা check করো: ${message}`;
   return message;
 }
