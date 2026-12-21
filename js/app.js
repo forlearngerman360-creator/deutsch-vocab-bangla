@@ -1620,6 +1620,14 @@ function typePill(w) {
   return (t ? ` <span class="type-pill type-${t.replace(" ", "-")}">${typeLabelDe(t)}</span>` : "")
     + separableBadge(w);
 }
+// Verb/noun titles are clickable: opens the inbuilt conjugation /
+// declension chart sheet (wireWordDetail). Other types stay plain text.
+function wordDetailBtn(w) {
+  if (!w || (w.type !== "verb" && w.type !== "noun") ||
+      (w.type === "verb" && !conjugateVerb(w))) return esc(displayWord(w));
+  const label = w.type === "verb" ? "conjugation chart দেখো" : "declension chart দেখো";
+  return `<button class="word-detail-btn" data-word-detail="${w.id}" type="button" title="${label}" aria-label="${esc(w.word)} — ${label}">${esc(displayWord(w))}<span class="word-detail-hint" aria-hidden="true">›</span></button>`;
+}
 function totalXp() {
   const pathDone = progress.path && progress.path.done
     ? Object.keys(progress.path.done).length : 0;
@@ -1794,7 +1802,7 @@ function renderHome() {
     <article class="word-card">
       ${cardTopActions(w, "home")}
       <div class="word-main">
-        <div class="word-title">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
+        <div class="word-title">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}</div>
         <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
         <div class="word-meaning">${esc(w.meaning)}</div>
         ${examplesHtml(w)}
@@ -2029,7 +2037,7 @@ function startSentenceMaking(words) {
       <article class="learn-card sentence-card">
         ${cardTopActions(w, "mywords")}
         <span class="question-label">✍️ এই শব্দ দিয়ে sentence বানাও</span>
-        <div class="learn-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
+        <div class="learn-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}</div>
         <div class="learn-meaning">${esc(w.meaning)}</div>
         ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
       </article>
@@ -2506,7 +2514,7 @@ function libraryWordCard(w, opts = {}) {
     <article class="word-card">
       ${cardTopActions(w, opts.myWords ? "mywords" : "library")}
       <div class="word-main">
-        <div class="word-title">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}${
+        <div class="word-title">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}${
           opts.myWords && weakCount ? ` <span class="weak-badge">↻ weak · ${bn(weakCount)} বার ভুল</span>` : ""}</div>
         <div class="word-meta">${esc(w.level)} · ${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}${
           progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}${
@@ -2618,6 +2626,513 @@ async function runAiDictionary(query) {
     aiDict = { query, status: "error", error: "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!" };
   }
   if (libraryQuery.trim() === query) preserveScroll(() => renderLibrary());
+}
+
+
+// ---------- Built-in conjugation engine (accuracy guard) ----------
+// Conjugation must NOT be wrong (AL). A hardcoded irregular table +
+// regular-verb rules run FIRST and take precedence over AI; AI is only
+// asked for verbs the engine cannot derive, and its answer must pass
+// sanity checks (separable prefix placement, Perfekt auxiliary,
+// Partizip II shape) or the engine form is used instead.
+// Table format: "ich,du,er|Präteritum(er)|aux|Partizip II|Imperativ(du)"
+// wir/sie = infinitive, ihr = stem+t/et unless overridden after ";".
+const IRREGULAR_VERBS = {
+  sein: "bin,bist,ist|war|sein|gewesen|sei;sind,seid",
+  haben: "habe,hast,hat|hatte|haben|gehabt|hab",
+  werden: "werde,wirst,wird|wurde|sein|geworden|werde",
+  können: "kann,kannst,kann|konnte|haben|gekonnt|",
+  müssen: "muss,musst,muss|musste|haben|gemusst|",
+  dürfen: "darf,darfst,darf|durfte|haben|gedurft|",
+  sollen: "soll,sollst,soll|sollte|haben|gesollt|",
+  wollen: "will,willst,will|wollte|haben|gewollt|",
+  mögen: "mag,magst,mag|mochte|haben|gemocht|",
+  möchten: "möchte,möchtest,möchte|mochte|haben|gemocht|",
+  wissen: "weiß,weißt,weiß|wusste|haben|gewusst|wisse",
+  tun: "tue,tust,tut|tat|haben|getan|tu",
+  gehen: "gehe,gehst,geht|ging|sein|gegangen|geh",
+  kommen: "komme,kommst,kommt|kam|sein|gekommen|komm",
+  sehen: "sehe,siehst,sieht|sah|haben|gesehen|sieh",
+  lesen: "lese,liest,liest|las|haben|gelesen|lies",
+  sprechen: "spreche,sprichst,spricht|sprach|haben|gesprochen|sprich",
+  essen: "esse,isst,isst|aß|haben|gegessen|iss",
+  fahren: "fahre,fährst,fährt|fuhr|sein|gefahren|fahr",
+  laufen: "laufe,läufst,läuft|lief|sein|gelaufen|lauf",
+  schlafen: "schlafe,schläfst,schläft|schlief|haben|geschlafen|schlaf",
+  nehmen: "nehme,nimmst,nimmt|nahm|haben|genommen|nimm",
+  geben: "gebe,gibst,gibt|gab|haben|gegeben|gib",
+  helfen: "helfe,hilfst,hilft|half|haben|geholfen|hilf",
+  treffen: "treffe,triffst,trifft|traf|haben|getroffen|triff",
+  vergessen: "vergesse,vergisst,vergisst|vergaß|haben|vergessen|vergiss",
+  fangen: "fange,fängst,fängt|fing|haben|gefangen|fang",
+  heißen: "heiße,heißt,heißt|hieß|haben|geheißen|heiße",
+  bleiben: "bleibe,bleibst,bleibt|blieb|sein|geblieben|bleib",
+  stehen: "stehe,stehst,steht|stand|haben|gestanden|steh",
+  liegen: "liege,liegst,liegt|lag|haben|gelegen|lieg",
+  sitzen: "sitze,sitzt,sitzt|saß|haben|gesessen|sitz",
+  finden: "finde,findest,findet|fand|haben|gefunden|finde",
+  trinken: "trinke,trinkst,trinkt|trank|haben|getrunken|trink",
+  singen: "singe,singst,singt|sang|haben|gesungen|sing",
+  schreiben: "schreibe,schreibst,schreibt|schrieb|haben|geschrieben|schreib",
+  tragen: "trage,trägst,trägt|trug|haben|getragen|trag",
+  waschen: "wasche,wäschst,wäscht|wusch|haben|gewaschen|wasch",
+  wachsen: "wachse,wächst,wächst|wuchs|sein|gewachsen|wachs",
+  fallen: "falle,fällst,fällt|fiel|sein|gefallen|fall",
+  halten: "halte,hältst,hält|hielt|haben|gehalten|halt",
+  lassen: "lasse,lässt,lässt|ließ|haben|gelassen|lass",
+  schlagen: "schlage,schlägst,schlägt|schlug|haben|geschlagen|schlag",
+  raten: "rate,rätst,rät|riet|haben|geraten|rate",
+  braten: "brate,brätst,brät|briet|haben|gebraten|brate",
+  laden: "lade,lädst,lädt|lud|haben|geladen|lade",
+  stoßen: "stoße,stößt,stößt|stieß|haben|gestoßen|stoß",
+  blasen: "blase,bläst,bläst|blies|haben|geblasen|blas",
+  graben: "grabe,gräbst,gräbt|grub|haben|gegraben|grab",
+  backen: "backe,bäckst,bäckt|backte|haben|gebacken|back",
+  empfehlen: "empfehle,empfiehlst,empfiehlt|empfahl|haben|empfohlen|empfiehl",
+  stehlen: "stehle,stiehlst,stiehlt|stahl|haben|gestohlen|stiehl",
+  brechen: "breche,brichst,bricht|brach|haben|gebrochen|brich",
+  werfen: "werfe,wirfst,wirft|warf|haben|geworfen|wirf",
+  sterben: "sterbe,stirbst,stirbt|starb|sein|gestorben|stirb",
+  gelten: "gelte,giltst,gilt|galt|haben|gegolten|gilt",
+  treten: "trete,trittst,tritt|trat|sein|getreten|tritt",
+  messen: "messe,misst,misst|maß|haben|gemessen|miss",
+  fressen: "fresse,frisst,frisst|fraß|haben|gefressen|friss",
+  geschehen: "geschehe,geschiehst,geschieht|geschah|sein|geschehen|",
+  beginnen: "beginne,beginnst,beginnt|begann|haben|begonnen|beginn",
+  gewinnen: "gewinne,gewinnst,gewinnt|gewann|haben|gewonnen|gewinn",
+  schwimmen: "schwimme,schwimmst,schwimmt|schwamm|sein|geschwommen|schwimm",
+  sinken: "sinke,sinkst,sinkt|sank|sein|gesunken|sink",
+  binden: "binde,bindest,bindet|band|haben|gebunden|binde",
+  springen: "springe,springst,springt|sprang|sein|gesprungen|spring",
+  klingen: "klinge,klingst,klingt|klang|haben|geklungen|kling",
+  verschwinden: "verschwinde,verschwindest,verschwindet|verschwand|sein|verschwunden|verschwinde",
+  ziehen: "ziehe,ziehst,zieht|zog|haben|gezogen|zieh",
+  fliegen: "fliege,fliegst,fliegt|flog|sein|geflogen|flieg",
+  fliehen: "fliehe,fliehst,flieht|floh|sein|geflohen|flieh",
+  schieben: "schiebe,schiebst,schiebt|schob|haben|geschoben|schieb",
+  schließen: "schließe,schließt,schließt|schloss|haben|geschlossen|schließ",
+  genießen: "genieße,genießt,genießt|genoss|haben|genossen|genieß",
+  gießen: "gieße,gießt,gießt|goss|haben|gegossen|gieß",
+  schießen: "schieße,schießt,schießt|schoss|haben|geschossen|schieß",
+  verlieren: "verliere,verlierst,verliert|verlor|haben|verloren|verlier",
+  frieren: "friere,frierst,friert|fror|haben|gefroren|frier",
+  lügen: "lüge,lügst,lügt|log|haben|gelogen|lüg",
+  betrügen: "betrüge,betrügst,betrügt|betrog|haben|betrogen|betrüg",
+  bieten: "biete,bietest,bietet|bot|haben|geboten|biete",
+  riechen: "rieche,riechst,riecht|roch|haben|gerochen|riech",
+  wiegen: "wiege,wiegst,wiegt|wog|haben|gewogen|wieg",
+  heben: "hebe,hebst,hebt|hob|haben|gehoben|heb",
+  schmelzen: "schmelze,schmilzt,schmilzt|schmolz|sein|geschmolzen|schmilz",
+  schneiden: "schneide,schneidest,schneidet|schnitt|haben|geschnitten|schneide",
+  leiden: "leide,leidest,leidet|litt|haben|gelitten|leide",
+  streiten: "streite,streitest,streitet|stritt|haben|gestritten|streite",
+  reiten: "reite,reitest,reitet|ritt|sein|geritten|reite",
+  greifen: "greife,greifst,greift|griff|haben|gegriffen|greif",
+  schweigen: "schweige,schweigst,schweigt|schwieg|haben|geschwiegen|schweig",
+  steigen: "steige,steigst,steigt|stieg|sein|gestiegen|steig",
+  treiben: "treibe,treibst,treibt|trieb|haben|getrieben|treib",
+  schreien: "schreie,schreist,schreit|schrie|haben|geschrien|schrei",
+  leihen: "leihe,leihst,leiht|lieh|haben|geliehen|leih",
+  verzeihen: "verzeihe,verzeihst,verzeiht|verzieh|haben|verziehen|verzeih",
+  kennen: "kenne,kennst,kennt|kannte|haben|gekannt|kenn",
+  rennen: "renne,rennst,rennt|rannte|sein|gerannt|renn",
+  brennen: "brenne,brennst,brennt|brannte|haben|gebrannt|brenn",
+  nennen: "nenne,nennst,nennt|nannte|haben|genannt|nenn",
+  denken: "denke,denkst,denkt|dachte|haben|gedacht|denk",
+  bringen: "bringe,bringst,bringt|brachte|haben|gebracht|bring",
+  senden: "sende,sendest,sendet|sandte|haben|gesandt|sende",
+  wenden: "wende,wendest,wendet|wandte|haben|gewandt|wende",
+  biegen: "biege,biegst,biegt|bog|haben|gebogen|bieg",
+  beißen: "beiße,beißt,beißt|biss|haben|gebissen|beiß",
+  bitten: "bitte,bittest,bittet|bat|haben|gebeten|bitte",
+  empfangen: "empfange,empfängst,empfängt|empfing|haben|empfangen|empfang",
+  erfahren: "erfahre,erfährst,erfährt|erfuhr|haben|erfahren|erfahr",
+  erfinden: "erfinde,erfindest,erfindet|erfand|haben|erfunden|erfinde",
+  erhalten: "erhalte,erhältst,erhält|erhielt|haben|erhalten|erhalt",
+  erschrecken: "erschrecke,erschrickst,erschrickt|erschrak|sein|erschrocken|erschrick",
+  gefallen: "gefalle,gefällst,gefällt|gefiel|haben|gefallen|gefall",
+  gelingen: "gelinge,gelingst,gelingt|gelang|sein|gelungen|",
+  hängen: "hänge,hängst,hängt|hing|haben|gehangen|häng",
+  rufen: "rufe,rufst,ruft|rief|haben|gerufen|ruf",
+  schaffen: "schaffe,schaffst,schafft|schuf|haben|geschaffen|schaff",
+  scheiden: "scheide,scheidest,scheidet|schied|haben|geschieden|scheide",
+  scheinen: "scheine,scheinst,scheint|schien|haben|geschienen|schein",
+  stecken: "stecke,steckst,steckt|stak|haben|gesteckt|steck",
+  stechen: "steche,stichst,sticht|stach|haben|gestochen|stich",
+  stinken: "stinke,stinkst,stinkt|stank|haben|gestunken|stink",
+  verbinden: "verbinde,verbindest,verbindet|verband|haben|verbunden|verbinde",
+  verbrennen: "verbrenne,verbrennst,verbrennt|verbrannte|sein|verbrannt|verbrenn",
+  vergleichen: "vergleiche,vergleichst,vergleicht|verglich|haben|verglichen|vergleich",
+  verlassen: "verlasse,verlässt,verlässt|verließ|haben|verlassen|verlass",
+  verraten: "verrate,verrätst,verrät|verriet|haben|verraten|verrate",
+  versprechen: "verspreche,versprichst,verspricht|versprach|haben|versprochen|versprich",
+  verstehen: "verstehe,verstehst,versteht|verstand|haben|verstanden|versteh",
+  vertreten: "vertrete,vertrittst,vertritt|vertrat|haben|vertreten|vertritt",
+  beweisen: "beweise,beweist,beweist|bewies|haben|bewiesen|beweis",
+  entstehen: "entstehe,entstehst,entsteht|entstand|sein|entstanden|entsteh",
+  bestehen: "bestehe,bestehst,besteht|bestand|haben|bestanden|besteh",
+  anerkennen: "erkenne an,erkennst an,erkennt an|erkannte an|haben|anerkannt|erkenne an",
+  anwenden: "wende an,wendest an,wendet an|wandte an|haben|angewandt|wende an",
+  zwingen: "zwinge,zwingst,zwingt|zwang|haben|gezwungen|zwing",
+  bewegen: "bewege,bewegst,bewegt|bewegte|haben|bewegt|bewege",
+  schwören: "schwöre,schwörst,schwört|schwor|haben|geschworen|schwör",
+  saugen: "sauge,saugst,saugt|sog|haben|gesogen|saug",
+  schallen: "schalle,schallst,schallt|scholl|haben|geschollen|schall",
+};
+// Movement/change-of-state verbs taking sein in Perfekt (regular ones).
+const SEIN_VERBS = new Set(("sein werden bleiben gehen kommen fahren laufen fliegen " +
+  "steigen fallen wachsen sterben passieren geschehen gelingen begegnen folgen " +
+  "reisen wandern klettern springen sinken schwimmen tauchen landen starten " +
+  "eilen rennen schmelzen verschwinden entstehen aufwachen einschlafen " +
+  "abbiegen abfahren abfliegen ankommen aussteigen einsteigen umsteigen " +
+  "losfahren wegfahren weggehen zurückkommen vorbeikommen kaputtgehen " +
+  "ausgehen eingehen zugehen weiterfahren weitergehen aufstehen " +
+  "an sein auf sein aus sein weg sein zu sein").split(" "));
+const INSEPARABLE_PREFIXES = ["be", "ge", "er", "ver", "zer", "ent", "emp", "miss", "wider", "hinter", "über", "unter", "durch", "um"];
+function verbStem(inf) {
+  if (inf.endsWith("eln")) return inf.slice(0, -2); // sammeln -> sammel-
+  if (inf.endsWith("ern")) return inf.slice(0, -1); // wandern -> wander-
+  if (inf.endsWith("en")) return inf.slice(0, -2);
+  if (inf.endsWith("n")) return inf.slice(0, -1);
+  return inf;
+}
+function needsE(stem) {
+  // arbeiten/öffnen/atmen: stem ends d/t or consonant+m/n -> -est/-et
+  return /(d|t)$/.test(stem) || (/[^aeiouäöülrh][mn]$/.test(stem) && !/(mm|nn)$/.test(stem));
+}
+function regularPres(inf) {
+  const stem = verbStem(inf);
+  const e = needsE(stem) ? "e" : "";
+  const sibilant = /(s|ß|x|z)$/.test(stem);
+  let ich = stem + "e";
+  if (inf.endsWith("eln")) ich = stem.slice(0, -2) + "le"; // ich sammle
+  return [ich, stem + e + (sibilant ? "t" : "st"), stem + e + "t",
+    inf, stem + e + "t", inf];
+}
+function regularParticiple(inf, separablePrefix) {
+  const stem = verbStem(inf);
+  const ending = needsE(stem) ? "et" : "t";
+  if (separablePrefix) {
+    const base = inf.slice(separablePrefix.length);
+    return separablePrefix + "ge" + verbStem(base) +
+      (needsE(verbStem(base)) ? "et" : "t");
+  }
+  if (inf.endsWith("ieren")) return stem + "t";
+  if (INSEPARABLE_PREFIXES.some((p) => inf.startsWith(p) && inf.length > p.length + 3))
+    return stem + ending;
+  return "ge" + stem + ending;
+}
+function parseIrregular(inf) {
+  const raw = IRREGULAR_VERBS[inf];
+  if (!raw) return null;
+  const [main, override] = raw.split(";");
+  const [pres, pret, aux, part, impDu] = main.split("|");
+  const [ich, du, er] = pres.split(",");
+  let wir = inf, ihr = regularPres(inf)[4];
+  if (override) [wir, ihr] = override.split(",");
+  return { pres: [ich, du, er, wir, ihr, wir], pret, aux, part, impDu };
+}
+// Conjugate one dataset verb. Returns {verbForms, source} or null when
+// the form cannot be derived safely (caller may then ask AI).
+function conjugateVerb(w) {
+  if (!w || w.type !== "verb") return null;
+  if (["willkommen", "geboren", "gestorben", "bisschen", "daneben",
+       "draußen", "gern", "gestern", "hinten", "morgen", "oben", "unten",
+       "zusammen"].includes(w.word.trim())) return null;
+  let inf = w.word.trim();
+  let reflexive = false;
+  if (inf.startsWith("(sich) ")) { reflexive = true; inf = inf.slice(7); }
+  if (inf === "sich kümmern") { reflexive = true; inf = "kümmern"; }
+  if (inf.includes(" ") && !inf.endsWith(" sein") && inf !== "Rad fahren" &&
+      inf !== "spazieren gehen" && inf !== "recht haben" && inf !== "weh tun")
+    return null; // phrase entries: AI/manual only
+  let prefix = w.separable || "";
+  let base = inf;
+  if (inf === "Rad fahren") { base = "fahren"; prefix = ""; }
+  else if (inf === "spazieren gehen") { base = "gehen"; }
+  else if (inf === "recht haben") { base = "haben"; }
+  else if (inf === "weh tun") { base = "tun"; prefix = "weh"; }
+  else if (inf.endsWith(" sein")) { base = "sein"; prefix = inf.slice(0, -5); }
+  else if (prefix && inf.startsWith(prefix)) base = inf.slice(prefix.length);
+  else if (inf.startsWith("(") && inf.includes("-)")) {
+    // (herunter-)fahren: conjugate base, prefix shown separated
+    prefix = inf.slice(1, inf.indexOf("-)"));
+    base = inf.split("-)")[1];
+  }
+  let insepPrefix = "";
+  if (!parseIrregular(inf) && base === inf) {
+    for (const p of INSEPARABLE_PREFIXES) {
+      if (inf.startsWith(p) && parseIrregular(inf.slice(p.length))) {
+        insepPrefix = p; base = inf.slice(p.length); break;
+      }
+    }
+  }
+  const irr = parseIrregular(inf) || (base !== inf ? parseIrregular(base) : null);
+  let pres, pret, aux, part, impDu, source;
+  if (irr && parseIrregular(inf)) {
+    ({ pres, pret, aux, part, impDu } = irr); source = "table";
+    prefix = "";
+  } else if (irr) {
+    pres = [...irr.pres]; pret = irr.pret; aux = irr.aux;
+    part = prefix ? prefix + "ge" + irr.part.replace(/^ge/, "") : irr.part;
+    if (insepPrefix) {
+      pres = pres.map((f) => insepPrefix + f);
+      pret = insepPrefix + pret;
+      part = insepPrefix + irr.part.replace(/^ge/, "");
+      aux = "haben"; // bekommen/verbringen: transitive, not sein
+    }
+    impDu = irr.impDu && insepPrefix ? insepPrefix + irr.impDu : irr.impDu;
+    source = "table";
+    if (inf === "Rad fahren") part = "Rad gefahren";
+    if (inf === "spazieren gehen") part = "spazieren gegangen";
+    if (inf === "recht haben") part = "recht gehabt";
+  } else {
+    if (!/(en|n)$/.test(base)) return null;
+    pres = regularPres(base);
+    const stem = verbStem(base);
+    pret = stem + (needsE(stem) ? "ete" : "te");
+    aux = SEIN_VERBS.has(inf) || SEIN_VERBS.has(base) ? "sein" : "haben";
+    part = regularParticiple(inf, prefix && inf.startsWith(prefix) ? prefix : "");
+    impDu = inf.endsWith("eln") ? verbStem(base).slice(0, -2) + "le"
+      : stem + (needsE(stem) || base.endsWith("ern") ? "e" : "");
+    source = "engine";
+  }
+  if (SEIN_VERBS.has(inf)) aux = "sein";
+  const refl = ["mich", "dich", "sich", "uns", "euch", "sich"];
+  const join = (form, i) => [form, reflexive ? refl[i] : "", prefix]
+    .filter(Boolean).join(" ");
+  const presOut = pres.map((f, i) => join(f, i));
+  const pretOut = "er/sie " + [pret, reflexive ? "sich" : "", prefix]
+    .filter(Boolean).join(" ");
+  const perfectAux = aux === "sein" ? "ist" : "hat";
+  const impIhr = pres[4] + (reflexive ? " euch" : "") + (prefix ? " " + prefix : "");
+  const impSie = (base === "sein" ? "seien Sie" + (prefix ? " " + prefix : "")
+    : inf + " Sie") +
+    (reflexive ? " sich" : "");
+  const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  return {
+    source,
+    verbForms: {
+      ich: presOut[0], du: presOut[1], er: presOut[2],
+      wir: presOut[3], ihr: presOut[4], sie: presOut[5],
+      preterite: pretOut,
+      perfect: `er/sie ${perfectAux} ${part}`,
+      auxiliary: aux, participle: part, separable: prefix,
+      imperative: impDu || source === "engine" ? {
+        du: cap(join(impDu, 1)) + "!",
+        ihr: cap(impIhr) + "!",
+        sie: cap(impSie) + "!",
+      } : null,
+    },
+  };
+}
+// Sanity-check an AI conjugation before trusting it.
+function conjugationSane(w, vf) {
+  if (!vf || !vf.ich || !vf.du || !vf.er || !vf.perfect) return false;
+  const engine = conjugateVerb(w);
+  if (engine) {
+    // Engine/table is authoritative: AI must match it on the checked forms.
+    const e = engine.verbForms;
+    return vf.ich === e.ich && vf.du === e.du && vf.er === e.er &&
+      vf.perfect === e.perfect;
+  }
+  if (w.separable && ![vf.ich, vf.du, vf.er].every((f) =>
+      f.endsWith(" " + w.separable))) return false;
+  if (SEIN_VERBS.has(w.word) && !/\bist\b/.test(vf.perfect)) return false;
+  if (vf.participle && !/(ge|t|en)$/.test(vf.participle)) return false;
+  return true;
+}
+
+// ---------- Word detail sheet: inbuilt conjugation / declension ----------
+// Clicking a verb (or noun) word title opens its full chart inside the
+// site — no verbformen.de trip needed. Data reuses the /api/ai dictionary
+// structured response, cached per word in localStorage; the local word
+// record stays the source for meaning/example.
+let wordDetailScrollY = 0;
+let wordDetailWord = null;
+function wordDetailCache() {
+  try { return JSON.parse(localStorage.getItem("dw-word-detail-v1") || "{}"); }
+  catch (e) { return {}; }
+}
+function wordDetailComplete(w, d) {
+  if (!d || !d.found) return false;
+  if (w.type === "verb")
+    return !!(d.verbForms && d.verbForms.ich && d.verbForms.imperative);
+  if (w.type === "noun") return !!(d.declension && d.declension.nomSg);
+  return true;
+}
+function detailRow(label, value, speakText) {
+  if (!value) return "";
+  return `<div class="detail-row"><span class="detail-label">${esc(label)}</span>
+    <span class="detail-value">${esc(value)}</span>
+    ${speakText ? speakBtn(speakText, "উচ্চারণ শোনো") : ""}</div>`;
+}
+function wordDetailHtml(w, d, error) {
+  const head = `<div class="detail-head">
+      <div class="word-title">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
+      <div class="word-meta">${esc(w.level)} · ${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
+      <div class="word-meaning">${esc(w.meaning)}</div>
+      ${examplesHtml(w)}
+      <div class="detail-speak">${speakBtn(spokenWord(w), "উচ্চারণ শোনো")}<span class="muted">উচ্চারণ শোনো</span></div>
+    </div>`;
+  if (error) {
+    return `${head}<div class="detail-error">
+      <p>${esc(error)}</p>
+      <button class="btn btn-secondary" id="word-detail-retry" type="button">আবার চেষ্টা করো</button>
+      ${externalWordLinks(w.word)}
+    </div>`;
+  }
+  if (!d) return `${head}<p class="muted detail-loading">🦜 Tia chart বানাচ্ছে… একটু অপেক্ষা করো।</p>`;
+  let chart = "";
+  if (w.type === "verb" && d.verbForms) {
+    const vf = d.verbForms;
+    const pres = [["ich", vf.ich], ["du", vf.du], ["er/sie/es", vf.er],
+      ["wir", vf.wir], ["ihr", vf.ihr], ["sie/Sie", vf.sie]];
+    chart += `<h3 class="detail-section">Präsens (এখন)</h3><div class="detail-grid">` +
+      pres.map(([k, v]) => detailRow(k, v, v ? `${k.split("/")[0]} ${v}` : "")).join("") + `</div>`;
+    chart += `<h3 class="detail-section">আরও রূপ</h3><div class="detail-grid">` +
+      detailRow("Präteritum", vf.preterite, vf.preterite) +
+      detailRow("Perfekt", vf.perfect, vf.perfect) +
+      detailRow("Partizip II", vf.participle, vf.participle) +
+      detailRow("সহায়ক verb", vf.auxiliary, "") + `</div>`;
+    const imp = vf.imperative || {};
+    if (imp.du || imp.ihr || imp.sie) {
+      chart += `<h3 class="detail-section">Imperativ (আদেশ)</h3><div class="detail-grid">` +
+        detailRow("du", imp.du, imp.du) + detailRow("ihr", imp.ihr, imp.ihr) +
+        detailRow("Sie", imp.sie, imp.sie) + `</div>`;
+    }
+    const prefix = w.separable || vf.separable;
+    if (prefix) chart += `<p class="detail-note">✂️ এটা <strong>trennbares Verb</strong> —
+      “${esc(prefix)}” অংশটা আলাদা হয়ে বাক্যের শেষে যায়।
+      যেমন Präsens-এ: <strong>${esc(vf.ich || "")}</strong></p>`;
+  } else if (w.type === "noun") {
+    const decl = d.declension || {};
+    const cases = [["Nominativ", decl.nomSg, decl.nomPl],
+      ["Genitiv", decl.genSg, decl.genPl],
+      ["Dativ", decl.datSg, decl.datPl],
+      ["Akkusativ", decl.akkSg, decl.akkPl]];
+    if (cases.some(([, sg, pl]) => sg || pl)) {
+      chart += `<h3 class="detail-section">Deklination (article-এর রূপ)</h3>
+        <div class="detail-table-wrap"><table class="detail-table">
+        <thead><tr><th>Kasus</th><th>Singular</th><th>Plural</th></tr></thead><tbody>` +
+        cases.map(([k, sg, pl]) => `<tr><th>${k}</th>
+          <td>${esc(sg || "—")} ${sg && sg !== "—" ? speakBtn(sg, "উচ্চারণ শোনো") : ""}</td>
+          <td>${esc(pl || "—")} ${pl && pl !== "—" ? speakBtn(pl, "উচ্চারণ শোনো") : ""}</td></tr>`).join("") +
+        `</tbody></table></div>`;
+    } else {
+      chart += `<div class="detail-grid">` +
+        detailRow("Article", w.article, spokenWord(w)) +
+        detailRow("Plural", d.plural || w.plural, d.plural || w.plural) +
+        detailRow("Genitiv", d.genitive, d.genitive) + `</div>`;
+    }
+  }
+  return `${head}${chart}
+    <p class="muted detail-foot">আরও দেখতে চাইলে:</p>${externalWordLinks(w.word)}`;
+}
+function renderWordDetail(d, error) {
+  const body = $("word-detail-body");
+  if (!body || !wordDetailWord) return;
+  body.innerHTML = wordDetailHtml(wordDetailWord, d, error);
+  body.querySelector("#word-detail-retry")?.addEventListener("click",
+    () => loadWordDetail(wordDetailWord, true));
+}
+async function loadWordDetail(w, force = false) {
+  // Accuracy guard: built-in engine/irregular table beats AI and cache.
+  if (w.type === "verb") {
+    const engine = conjugateVerb(w);
+    if (engine) {
+      renderWordDetail({ found: true, word: w.word, label: "verb",
+        verbForms: engine.verbForms, _source: engine.source });
+      return;
+    }
+  }
+  const cache = wordDetailCache();
+  if (!force && wordDetailComplete(w, cache[w.id]) &&
+      (w.type !== "verb" || conjugationSane(w, cache[w.id].verbForms))) {
+    renderWordDetail(cache[w.id]); return;
+  }
+  // Reuse an AI-dictionary result only if it already has the full chart.
+  const dictCached = aiDictCache()[normalizeSearch(w.word)];
+  if (!force && wordDetailComplete(w, dictCached) &&
+      (w.type !== "verb" || conjugationSane(w, dictCached.verbForms))) {
+    cache[w.id] = dictCached;
+    try { localStorage.setItem("dw-word-detail-v1", JSON.stringify(cache)); } catch (e) {}
+    renderWordDetail(dictCached); return;
+  }
+  if (aiCountToday() >= AI_DAILY_LIMIT) {
+    renderWordDetail(null,
+      `আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা), তাই chart এখন বানানো যাচ্ছে না। কাল আবার খুলো — একবার বানালে save হয়ে থাকবে।`);
+    return;
+  }
+  renderWordDetail(null);
+  try {
+    const res = await fetch("/api/ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "dictionary", message: w.word,
+        context: { level: w.level, source: "library", answered: true,
+          word: w.word, article: w.article || "", meaning: w.meaning,
+          plural: w.plural || "", topic: w.topic, type: w.type } }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (wordDetailWord !== w) return; // user already closed/switched
+    if (res.ok && data.dictionary && data.dictionary.found &&
+        w.type === "verb" && !conjugationSane(w, data.dictionary.verbForms)) {
+      bumpAiCount();
+      renderWordDetail(null,
+        "AI-এর chart টা যাচাইয়ে মিললো না, তাই ভুল chart দেখাচ্ছি না। নিচের link-এ দেখো।");
+    } else if (res.ok && data.dictionary && data.dictionary.found) {
+      bumpAiCount();
+      cache[w.id] = data.dictionary;
+      try { localStorage.setItem("dw-word-detail-v1", JSON.stringify(cache)); } catch (e) {}
+      renderWordDetail(data.dictionary);
+    } else if (data.error === "quota" || data.error === "rate_limited") {
+      renderWordDetail(null, "আজ অনেক AI ব্যবহার হয়ে গেছে, একটু পরে আবার চেষ্টা করো।");
+    } else if (data.error === "ai_not_configured") {
+      renderWordDetail(null, "Chart বানানোর AI এখনো চালু হয়নি।");
+    } else {
+      renderWordDetail(null, "Chart বানাতে সমস্যা হলো। আবার চেষ্টা করো।");
+    }
+  } catch (e) {
+    if (wordDetailWord === w)
+      renderWordDetail(null, "Internet-এ সমস্যা হচ্ছে মনে হয়। Connection দেখে আবার চেষ্টা করো!");
+  }
+}
+function openWordDetail(w) {
+  if (!w) return;
+  wordDetailWord = w;
+  wordDetailScrollY = window.scrollY;
+  $("word-detail-title").textContent =
+    w.type === "verb" ? `${displayWord(w)} · Conjugation` : `${displayWord(w)} · Deklination`;
+  $("word-detail-overlay").classList.remove("hidden");
+  document.body.classList.add("detail-open");
+  $("word-detail-close").focus({ preventScroll: true });
+  loadWordDetail(w);
+}
+function closeWordDetail() {
+  $("word-detail-overlay").classList.add("hidden");
+  document.body.classList.remove("detail-open");
+  wordDetailWord = null;
+  if (window.scrollY !== wordDetailScrollY) window.scrollTo(0, wordDetailScrollY);
+}
+function wireWordDetail() {
+  // Capture phase: flashcard click flips the card — opening the chart
+  // must not also flip it.
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-word-detail]");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openWordDetail(wordById(btn.dataset.wordDetail));
+  }, true);
+  $("word-detail-close").addEventListener("click", closeWordDetail);
+  $("word-detail-overlay").addEventListener("click", (e) => {
+    if (e.target === $("word-detail-overlay")) closeWordDetail();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" &&
+        !$("word-detail-overlay").classList.contains("hidden")) closeWordDetail();
+  });
 }
 
 function renderLibrary() {
@@ -3336,7 +3851,7 @@ function startLesson(unit, node) {
         <article class="learn-card">
           ${cardTopActions(w, "library")}
           <span class="question-label">📖 নতুন শব্দ</span>
-          <div class="learn-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
+          <div class="learn-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}</div>
           <div class="learn-meaning">${esc(w.meaning)}</div>
           ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
           ${examplesHtml(w, "learn-example")}
@@ -3491,7 +4006,7 @@ function startLearnNode(unit, node) {
       <article class="learn-card">
         ${cardTopActions(w, "library")}
         <span class="question-label">📖 শেখো · ${esc(unit.title)}</span>
-        <div class="learn-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
+        <div class="learn-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}</div>
         <div class="learn-meaning">${esc(w.meaning)}</div>
         ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
         ${examplesHtml(w, "learn-example")}
@@ -3761,7 +4276,7 @@ function startQuiz(kind, opts = {}) {
             <div class="flash-hint" id="combined-hint">নিচে article আর অর্থ বেছে নাও</div>
           </div>
           <div class="flash-face flash-back-face">
-            <div class="flash-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
+            <div class="flash-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             ${examplesHtml(w, "flash-example")}
@@ -4039,11 +4554,11 @@ function startFlashcards(opts = {}) {
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
             <span class="question-label">Flashcard</span>
-            <div class="flash-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakBtn(spokenWord(w))}</div>
+            <div class="flash-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)} ${speakBtn(spokenWord(w))}</div>
             <div class="flash-hint">অর্থ দেখতে কার্ডে click করো ↻</div>
           </div>
           <div class="flash-face flash-back-face">
-            <div class="flash-back-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
+            <div class="flash-back-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             ${examplesHtml(w, "flash-example")}
@@ -4476,6 +4991,7 @@ wireAuth();
 wireSetup();
 wireApp();
 wireAskTia();
+wireWordDetail();
 ensureIndicators();
 setMascot("auth-mascot", "idle", "Hallo! আমি Tia 🦜");
 

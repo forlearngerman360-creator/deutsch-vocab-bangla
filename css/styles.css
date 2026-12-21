@@ -2385,3 +2385,45 @@ html[data-theme="dark"] .weak-badge { color: #ffb98a; }
 }
 .flash-example.multi-examples { text-align: left; width: 100%; }
 .learn-example.multi-examples, .word-example.multi-examples { text-align: left; }
+
+/* ---------- Word detail sheet: inbuilt conjugation/declension ---------- */
+body.detail-open { overflow: hidden; }
+.word-detail-btn {
+  font: inherit; font-weight: inherit; color: inherit; background: none;
+  border: 0; padding: 0; cursor: pointer; text-align: inherit;
+  border-bottom: 2px dotted var(--primary); border-radius: 2px;
+}
+.word-detail-btn:hover, .word-detail-btn:focus-visible { color: var(--primary-ink); }
+.word-detail-hint { color: var(--primary); font-weight: 900; margin-left: 2px; }
+.word-detail-overlay { z-index: 65; }
+.word-detail-sheet { width: min(640px, 100%); }
+.word-detail-body { overflow-y: auto; margin-top: 14px; padding-right: 2px; }
+.word-detail-body .word-title { padding-right: 0; }
+.detail-head .word-meaning { margin-top: 4px; }
+.detail-speak { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.detail-section { margin: 18px 0 8px; font-size: 1.02rem; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+@media (max-width: 560px) { .detail-grid { grid-template-columns: 1fr; } }
+.detail-row {
+  display: flex; align-items: center; gap: 8px; padding: 7px 12px;
+  background: var(--surface-soft); border-radius: 12px;
+}
+.detail-label { font-weight: 800; opacity: .72; min-width: 86px; }
+.detail-value { font-weight: 700; flex: 1; overflow-wrap: anywhere; }
+.detail-row .speak-btn { width: 28px; height: 28px; font-size: .8rem; flex: none; }
+.detail-note {
+  margin-top: 14px; background: var(--banner-bg); color: var(--banner-ink);
+  border: 1px solid var(--banner-line); border-radius: 14px;
+  padding: 10px 14px; line-height: 1.55;
+}
+.detail-loading { margin-top: 16px; font-weight: 700; }
+.detail-error { margin-top: 16px; display: grid; gap: 10px; justify-items: start; }
+.detail-foot { margin: 16px 0 6px; }
+.detail-table-wrap { overflow-x: auto; }
+.detail-table { width: 100%; border-collapse: collapse; }
+.detail-table th, .detail-table td {
+  text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--glass-border);
+}
+.detail-table thead th { opacity: .72; font-size: .85rem; }
+.detail-table tbody th { font-weight: 800; white-space: nowrap; }
+.detail-table .speak-btn { width: 26px; height: 26px; font-size: .75rem; vertical-align: middle; }

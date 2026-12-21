@@ -132,8 +132,9 @@ function buildPrompt({ action, message, context }) {
       '{"found":true,"word":"Handtuch","label":"noun","article":"das","plural":"die Handtücher","verbForms":null,"meaning":"তোয়ালে","example":"Das Handtuch ist im Bad.","exampleBn":"তোয়ালেটা বাথরুমে আছে।","level":"A1"}',
       "label হবে noun/verb/adjective/adverb/preposition/pronoun/question word/number/conjunction-এর একটা।",
       "noun হলে article (der/die/das) আর plural দাও (plural না থাকলে \"—\"); noun না হলে article/plural খালি string।",
-      "verb হলে verbForms: {\"ich\":\"...\",\"du\":\"...\",\"er\":\"...\",\"wir\":\"...\",\"ihr\":\"...\",\"sie\":\"...\",\"preterite\":\"er/sie ...\",\"perfect\":\"er/sie hat/ist ...\"} (Präsens-এর ছয়টা রূপ শুধু verb form, pronoun ছাড়া); verb না হলে null।",
-      "noun হলে genitive দাও (যেমন \"des Handtuchs\"), না জানলে খালি string; adjective হলে comparative আর superlative দাও (যেমন \"größer\", \"am größten\"), অন্য label-এ খালি string।",
+      "verb হলে verbForms: {\"ich\":\"...\",\"du\":\"...\",\"er\":\"...\",\"wir\":\"...\",\"ihr\":\"...\",\"sie\":\"...\",\"preterite\":\"er/sie ...\",\"perfect\":\"er/sie hat/ist ...\",\"auxiliary\":\"haben/sein\",\"participle\":\"Partizip II\",\"separable\":\"prefix বা খালি\",\"imperative\":{\"du\":\"...!\",\"ihr\":\"...!\",\"sie\":\"... Sie!\"}} (Präsens-এর ছয়টা রূপ শুধু verb form, pronoun ছাড়া); verb না হলে null।",
+      "Conjugation একদম শুদ্ধ হতে হবে, বিশেষ করে irregular verb: heißen (ich heiße, du heißt, er heißt, hieß, hat geheißen), sein/haben/werden, modal verb, vowel-change verb (fahren→fährt, lesen→liest, geben→gibt), আর trennbare Verb-এ Präsens/Imperativ-এ prefix শেষে যাবে (anfangen→ich fange an, Fang an!), Perfekt-এ Partizip II ঠিক রূপ (angefangen)। Imperativ না থাকলে (modal verb) খালি string।",
+      "noun হলে genitive দাও (যেমন \"des Handtuchs\") আর declension: {\"nomSg\":\"das Handtuch\",\"genSg\":\"des Handtuchs\",\"datSg\":\"dem Handtuch\",\"akkSg\":\"das Handtuch\",\"nomPl\":\"die Handtücher\",\"genPl\":\"der Handtücher\",\"datPl\":\"den Handtüchern\",\"akkPl\":\"die Handtücher\"} (plural না থাকলে plural ঘরগুলো \"—\"); noun না হলে declension null। adjective হলে comparative আর superlative দাও (যেমন \"größer\", \"am größten\"), অন্য label-এ খালি string।",
       "meaning সহজ বাংলায়, example সহজ জার্মান sentence + বাংলা অনুবাদ, level আনুমানিক A1/A2/B1/B2।",
       "শব্দটা জার্মান না হলে বা না থাকলে শুধু {\"found\":false} দাও। বানান ঠিক করে মূল রূপ (infinitive/singular) দাও।",
     ].join("\n");
@@ -185,7 +186,7 @@ async function callGemini({ apiKey, model, prompt, history, turn, json }) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: prompt }] },
       contents,
-      generationConfig: { temperature: json ? 0.2 : 0.8, maxOutputTokens: 500,
+      generationConfig: { temperature: json ? 0.2 : 0.8, maxOutputTokens: json ? 1000 : 500,
         ...(json ? { responseMimeType: "application/json" } : {}) },
     }),
   });
@@ -266,6 +267,26 @@ async function handler(req, res) {
         sie: cleanStr(parsed.verbForms.sie, 60),
         preterite: cleanStr(parsed.verbForms.preterite, 80),
         perfect: cleanStr(parsed.verbForms.perfect, 80),
+        auxiliary: ["haben", "sein"].includes(parsed.verbForms.auxiliary)
+          ? parsed.verbForms.auxiliary : "",
+        participle: cleanStr(parsed.verbForms.participle, 60),
+        separable: cleanStr(parsed.verbForms.separable, 30),
+        imperative: parsed.verbForms.imperative &&
+          typeof parsed.verbForms.imperative === "object" ? {
+          du: cleanStr(parsed.verbForms.imperative.du, 60),
+          ihr: cleanStr(parsed.verbForms.imperative.ihr, 60),
+          sie: cleanStr(parsed.verbForms.imperative.sie, 60),
+        } : null,
+      } : null;
+      const decl = parsed.declension && typeof parsed.declension === "object" ? {
+        nomSg: cleanStr(parsed.declension.nomSg, 80),
+        genSg: cleanStr(parsed.declension.genSg, 80),
+        datSg: cleanStr(parsed.declension.datSg, 80),
+        akkSg: cleanStr(parsed.declension.akkSg, 80),
+        nomPl: cleanStr(parsed.declension.nomPl, 80),
+        genPl: cleanStr(parsed.declension.genPl, 80),
+        datPl: cleanStr(parsed.declension.datPl, 80),
+        akkPl: cleanStr(parsed.declension.akkPl, 80),
       } : null;
       return res.status(200).json({ dictionary: {
         found: true,
@@ -279,6 +300,7 @@ async function handler(req, res) {
         exampleBn: cleanStr(parsed.exampleBn, 240),
         level: cleanStr(parsed.level, 4),
         genitive: cleanStr(parsed.genitive, 80),
+        declension: decl,
         comparative: cleanStr(parsed.comparative, 60),
         superlative: cleanStr(parsed.superlative, 60),
       } });
