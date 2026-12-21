@@ -65,8 +65,12 @@ function confusableScore(w, x) {
 }
 // distinctKey: the option text shown ("meaning" or "word") must differ;
 // meaning always differs so no second option is also a correct answer.
+function meaningSenses(m) {
+  return String(m || "").split(/[;,/]/).map((x) => x.trim()).filter(Boolean);
+}
 function confusableDistractors(w, count = 3, distinctKey = "meaning") {
   const seen = new Set([w[distinctKey], w.meaning]);
+  const mySenses = new Set(meaningSenses(w.meaning));
   const ranked = WORDS
     .filter((x) => x.id !== w.id && x.meaning !== w.meaning &&
       x[distinctKey] !== w[distinctKey])
@@ -75,6 +79,9 @@ function confusableDistractors(w, count = 3, distinctKey = "meaning") {
   const picked = [];
   for (const { x } of ranked) {
     if (seen.has(x[distinctKey]) || seen.has(x.meaning)) continue;
+    // A distractor sharing one sense with the answer (Bank = ব্যাংক; বেঞ্চ
+    // vs Sitzbank = বেঞ্চ) would also be arguably correct — skip it.
+    if (meaningSenses(x.meaning).some((sense) => mySenses.has(sense))) continue;
     seen.add(x[distinctKey]); seen.add(x.meaning);
     picked.push(x);
     if (picked.length >= count) break;
@@ -891,6 +898,8 @@ function contextPayload() {
     if (!hideArticle && w.article) payload.article = w.article;
     if (!hideArticle && w.plural) payload.plural = w.plural;
     if (!hideMeaning) payload.meaning = w.meaning;
+    if (!hideMeaning && Array.isArray(w.examples) && w.examples.length)
+      payload.examples = w.examples;
   }
   return payload;
 }
@@ -1532,6 +1541,25 @@ function speakBtns(wordText, exampleText, attrs = "") {
 function speakWordBtns(w, { article = true, sentence = true, attrs = "" } = {}) {
   return speakBtns(spokenWord(w, article), sentence ? w.example : "", attrs);
 }
+
+// Multi-meaning words carry examples: [{sense, de, bn}] — one example
+// per sense. Single-meaning words keep example/exampleBn (backward compat).
+function wordExamples(w) {
+  if (w && Array.isArray(w.examples) && w.examples.length) return w.examples;
+  return w && w.example ? [{ sense: "", de: w.example, bn: w.exampleBn || "" }] : [];
+}
+function examplesHtml(w, cls = "word-example") {
+  const exs = wordExamples(w);
+  if (!exs.length) return "";
+  const multi = exs.length > 1;
+  return `<div class="${cls}${multi ? " multi-examples" : ""}">` + exs.map((ex) => `
+    <div class="example-row">
+      ${multi && ex.sense ? `<span class="sense-label">${esc(ex.sense)}</span>` : ""}
+      <span class="de">${esc(ex.de)}</span> ${speakBtn(ex.de, "বাক্যটা শোনো")}<br>
+      <span class="bn">${esc(ex.bn)}</span>
+    </div>`).join("") + `</div>`;
+}
+
 // Top-right card cluster: 🔊 word, 🔊 বাক্য, Ask Tia — together.
 function cardTopActions(w, source) {
   return `<div class="card-top-actions">${speakWordBtns(w)}${askTiaPill(w, source)}</div>`;
@@ -1739,10 +1767,7 @@ function renderHome() {
         <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
         <div class="word-meaning">${esc(w.meaning)}</div>
-        <div class="word-example">
-          <span class="de">${esc(w.example)}</span><br>
-          <span class="bn">${esc(w.exampleBn)}</span>
-        </div>
+        ${examplesHtml(w)}
       </div>
       <button class="learned-btn ${done ? "done learned-done" : ""}" data-learn="${w.id}" aria-pressed="${done ? "true" : "false"}">
         ${done ? "শিখেছি ✓" : "শিখেছি"}
@@ -2452,10 +2477,7 @@ function libraryWordCard(w, opts = {}) {
           progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}${
           learnedDate ? ` · <span class="learned-date">শিখেছো ${bn(learnedDate)}</span>` : ""}</div>
         <div class="word-meaning">${esc(w.meaning)}</div>
-        <div class="word-example">
-          <span class="de">${esc(w.example)}</span><br>
-          <span class="bn">${esc(w.exampleBn)}</span>
-        </div>
+        ${examplesHtml(w)}
         ${externalWordLinks(w.word)}
       </div>
     </article>`;
@@ -3278,8 +3300,7 @@ function startLesson(unit, node) {
           <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
           <div class="learn-meaning">${esc(w.meaning)}</div>
           ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
-          <div class="learn-example"><span class="de">${esc(w.example)}</span><br>
-          <span class="bn">${esc(w.exampleBn)}</span></div>
+          ${examplesHtml(w, "learn-example")}
         </article>
         <div class="learn-actions">
           <button class="btn btn-ghost" id="lesson-prev" type="button">← আগেরটা</button>
@@ -3434,10 +3455,7 @@ function startLearnNode(unit, node) {
         <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
         <div class="learn-meaning">${esc(w.meaning)}</div>
         ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
-        <div class="learn-example">
-          <span class="de">${esc(w.example)}</span><br>
-          <span class="bn">${esc(w.exampleBn)}</span>
-        </div>
+        ${examplesHtml(w, "learn-example")}
       </article>
       <div class="learn-actions">
         <button class="btn btn-ghost" id="learn-prev" type="button" ${i === 0 ? "disabled" : ""}>← আগেরটা</button>
@@ -3695,7 +3713,7 @@ function startQuiz(kind, opts = {}) {
       i === 0 ? "article আর অর্থ — দুইটাই বেছে নাও!" : "", `
       <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
-      <div class="flashcard combined-card" id="combined-card" role="button" tabindex="0"
+      <div class="flashcard combined-card${wordExamples(w).length > 1 ? " flashcard-multi" : ""}" id="combined-card" role="button" tabindex="0"
            aria-label="উত্তর দেওয়ার পর কার্ড উল্টে details দেখো">
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
@@ -3707,10 +3725,7 @@ function startQuiz(kind, opts = {}) {
             <div class="flash-word">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
-            <div class="flash-example">
-              <span class="de">${esc(w.example)}</span><br>
-              <span class="bn">${esc(w.exampleBn)}</span>
-            </div>
+            ${examplesHtml(w, "flash-example")}
             <div class="flash-hint">আবার click করলে কার্ড উল্টে যাবে ↻</div>
           </div>
         </div>
@@ -3981,7 +3996,7 @@ function startFlashcards(opts = {}) {
       i === 0 ? "কার্ডটা উল্টে দেখো!" : "", `
       <div class="game-progress">কার্ড ${bn(i + 1)}/${bn(cards.length)} · জানি ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / cards.length) * 100)}" style="width:${Math.round((i / cards.length) * 100)}%"></div></div>
-      <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="কার্ড উল্টে অর্থ দেখো">
+      <div class="flashcard${wordExamples(w).length > 1 ? " flashcard-multi" : ""}" id="flashcard" role="button" tabindex="0" aria-label="কার্ড উল্টে অর্থ দেখো">
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
             <span class="question-label">Flashcard</span>
@@ -3992,10 +4007,7 @@ function startFlashcards(opts = {}) {
             <div class="flash-back-word">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
-            <div class="flash-example">
-              <span class="de">${esc(w.example)}</span><br>
-              <span class="bn">${esc(w.exampleBn)}</span>
-            </div>
+            ${examplesHtml(w, "flash-example")}
             <div class="flash-hint">আবার click করলে কার্ড উল্টে যাবে ↻</div>
           </div>
         </div>

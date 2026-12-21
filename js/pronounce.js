@@ -21,7 +21,7 @@
   var toastTimer = null;
 
   function audioUrl(text) {
-    return "/api/pronounce?q=" + encodeURIComponent(text);
+    return "/api/pronounce?v=2&q=" + encodeURIComponent(text); // v2: duration-guarded audio
   }
 
   function showNote(message) {

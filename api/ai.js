@@ -41,7 +41,7 @@ function sanitizeContext(raw) {
     wordId: cleanStr(c.wordId, 60),
     word: cleanStr(c.word, 60),
     article: ["der", "die", "das"].includes(c.article) ? c.article : "",
-    meaning: cleanStr(c.meaning, 120),
+    meaning: cleanStr(c.meaning, 220),
     plural: cleanStr(c.plural, 80),
     topic: cleanStr(c.topic, 80),
     type: cleanStr(c.type, 20),
@@ -49,6 +49,11 @@ function sanitizeContext(raw) {
     source: SOURCES.includes(c.source) ? c.source : "home",
     questionType: cleanStr(c.questionType, 20),
     answered: c.answered === true,
+    examples: Array.isArray(c.examples) ? c.examples.slice(0, 4).map((ex) => ({
+      sense: cleanStr(ex && ex.sense, 80),
+      de: cleanStr(ex && ex.de, 200),
+      bn: cleanStr(ex && ex.bn, 200),
+    })).filter((ex) => ex.de) : [],
   };
 }
 
@@ -90,6 +95,11 @@ function buildPrompt({ action, message, context }) {
       (context.meaning ? `, বাংলা অর্থ: ${context.meaning}` : "") +
       (context.plural ? `, plural: ${context.plural}` : "") +
       (context.topic ? `, topic: ${context.topic}` : "") + "।");
+    if (context.examples && context.examples.length) {
+      lines.push("শব্দটার একাধিক অর্থ আছে, প্রতিটার example: " +
+        context.examples.map((ex) =>
+          `[${ex.sense}] ${ex.de} (${ex.bn})`).join(" | ") + "।");
+    }
   }
 
   if (context.word && !context.answered) {

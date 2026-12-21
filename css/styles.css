@@ -2367,3 +2367,19 @@ html[data-theme="dark"] .weak-badge { color: #ffb98a; }
   .league-row { padding: 8px 10px; gap: 9px; }
   .league-rank { min-width: 28px; }
 }
+
+/* Multi-meaning examples: one row per sense with sense label + speaker */
+.multi-examples { display: flex; flex-direction: column; gap: 10px; }
+.example-row .sense-label {
+  display: inline-block; font-size: .78rem; font-weight: 800;
+  color: var(--primary-ink); background: var(--glass-strong);
+  border: 1px solid var(--glass-border); border-radius: 999px;
+  padding: 2px 10px; margin-bottom: 4px;
+}
+.example-row .speak-btn { width: 26px; height: 26px; font-size: .75rem; vertical-align: middle; }
+.flashcard-multi { height: auto; min-height: 380px; }
+.flashcard-multi .flash-back-face {
+  justify-content: flex-start; overflow-y: auto; padding-top: 24px;
+}
+.flash-example.multi-examples { text-align: left; width: 100%; }
+.learn-example.multi-examples, .word-example.multi-examples { text-align: left; }

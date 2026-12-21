@@ -168,6 +168,102 @@ async function nativeRecording(word) {
   return null;
 }
 
+
+// ---- Duration sanity guard ----
+// Some Commons recordings contain a spoken intro/other content, and
+// Gemini TTS occasionally speaks a preamble before the word. Audio
+// far longer than the text can explain is rejected and the caller
+// falls through to the next (clean) source.
+function wavDuration(buf) {
+  if (buf.length < 44 || buf.toString("ascii", 0, 4) !== "RIFF") return null;
+  const rate = buf.readUInt32LE(24);
+  const dataSize = buf.readUInt32LE(40);
+  return rate ? dataSize / (rate * 2) : null;
+}
+function oggDuration(buf) {
+  // Vorbis id header: sample rate; last OggS page granule = total samples.
+  const idAt = buf.indexOf(Buffer.from([1]) + "vorbis");
+  if (idAt < 0 || idAt + 16 > buf.length) return null;
+  const rate = buf.readUInt32LE(idAt + 12);
+  const lastPage = buf.lastIndexOf("OggS");
+  if (!rate || lastPage < 0 || lastPage + 14 > buf.length) return null;
+  const granule = Number(buf.readBigInt64LE(lastPage + 6));
+  return granule > 0 ? granule / rate : null;
+}
+const MP3_BITRATES_V1 = [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0];
+const MP3_BITRATES_V2 = [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160,0];
+const MP3_RATES = { 3: [44100,48000,32000], 2: [22050,24000,16000],
+  0: [11025,12000,8000] };
+function mp3Duration(buf) {
+  let i = 0, seconds = 0, frames = 0;
+  if (buf.length > 10 && buf.toString("ascii", 0, 3) === "ID3") {
+    i = 10 + ((buf[6] & 0x7f) << 21 | (buf[7] & 0x7f) << 14 |
+      (buf[8] & 0x7f) << 7 | (buf[9] & 0x7f));
+  }
+  while (i + 4 <= buf.length) {
+    if (buf[i] !== 0xff || (buf[i + 1] & 0xe0) !== 0xe0) { i += 1; continue; }
+    const version = (buf[i + 1] >> 3) & 3;      // 3=MPEG1, 2=MPEG2, 0=MPEG2.5
+    const layer = (buf[i + 1] >> 1) & 3;        // 1 = Layer III
+    const brIdx = (buf[i + 2] >> 4) & 15;
+    const srIdx = (buf[i + 2] >> 2) & 3;
+    const pad = (buf[i + 2] >> 1) & 1;
+    const rates = MP3_RATES[version];
+    const bitrate = (version === 3 ? MP3_BITRATES_V1 : MP3_BITRATES_V2)[brIdx];
+    if (!rates || layer !== 1 || !bitrate || srIdx > 2) { i += 1; continue; }
+    const rate = rates[srIdx];
+    const frameLen = Math.floor((version === 3 ? 144 : 72) *
+      bitrate * 1000 / rate) + pad;
+    if (frameLen < 4) { i += 1; continue; }
+    seconds += (version === 3 ? 1152 : 576) / rate;
+    frames += 1;
+    i += frameLen;
+  }
+  return frames ? seconds : null;
+}
+function audioDuration(result) {
+  if (!result || !result.audio) return null;
+  const type = String(result.type || "");
+  try {
+    if (type.includes("wav")) return wavDuration(result.audio);
+    if (type.includes("ogg")) return oggDuration(result.audio);
+    if (type.includes("mpeg") || type.includes("mp3")) return mp3Duration(result.audio);
+  } catch (e) { return null; }
+  return null;
+}
+// Plausible max: single word ~4s; sentences scale with length
+// (slow clear German ~7 chars/sec + slack).
+function maxSeconds(text, word) {
+  return word ? 4 : 2.5 + text.length / 6;
+}
+function durationOk(result, text, word) {
+  const d = audioDuration(result);
+  if (d === null) {
+    // Unknown format: coarse size guard for single words only.
+    return !(word && result.audio.length > 160000);
+  }
+  return d <= maxSeconds(text, word);
+}
+// Trim leading/trailing silence and fade the tail: kills the click
+// some Gemini generations leave at the very end.
+function trimPcm(pcm, sampleRate) {
+  const n = Math.floor(pcm.length / 2);
+  const amp = (i) => Math.abs(pcm.readInt16LE(i * 2));
+  let first = 0, last = n - 1;
+  while (first < n && amp(first) < 300) first += 1;
+  while (last > first && amp(last) < 300) last -= 1;
+  if (first >= last) return pcm;
+  const pad = Math.floor(sampleRate * 0.05);
+  first = Math.max(0, first - pad);
+  last = Math.min(n - 1, last + pad);
+  const out = Buffer.from(pcm.subarray(first * 2, (last + 1) * 2));
+  const fade = Math.min(Math.floor(sampleRate * 0.03), Math.floor(out.length / 2));
+  for (let i = 0; i < fade; i++) {
+    const idx = out.length - (fade - i) * 2;
+    out.writeInt16LE(Math.round(out.readInt16LE(idx) * (i / fade)), idx);
+  }
+  return out;
+}
+
 // Gemini TTS returns raw PCM (audio/L16;rate=24000, mono 16-bit).
 // Wrap it in a WAV header so browsers can play it directly.
 function pcmToWav(pcm, sampleRate) {
@@ -199,10 +295,12 @@ async function geminiTts(text) {
     "gemini-3.8-flash-lite-tts",
   ];
   const voice = process.env.GEMINI_TTS_VOICE || "Aoede";
-  const prompt = "Sprich den folgenden deutschen Text natürlich, " +
-    "deutlich und in normalem Tempo aus, wie eine deutsche " +
-    "Muttersprachlerin. Sprich nur den Text, nichts anderes: \"" +
-    text + "\"";
+  // Style goes in systemInstruction; the content is ONLY the text.
+  // A long spoken-style instruction in the content made the model
+  // sometimes speak a German preamble before the actual word.
+  const systemInstruction = "You are a German text-to-speech voice. " +
+    "Say only the exact German text given, nothing before or after it. " +
+    "Natural native pronunciation, clear, normal tempo.";
   for (const model of models) {
     try {
       const res = await fetch(
@@ -215,7 +313,8 @@ async function geminiTts(text) {
             "x-goog-api-key": apiKey,
           },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ parts: [{ text }] }],
             generationConfig: {
               responseModalities: ["AUDIO"],
               speechConfig: {
@@ -239,7 +338,8 @@ async function geminiTts(text) {
       const mime = String(inline.mimeType || inline.mime_type || "");
       const rateMatch = mime.match(/rate=(\d+)/);
       const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
-      return { audio: pcmToWav(pcm, sampleRate), type: "audio/wav" };
+      return { audio: pcmToWav(trimPcm(pcm, sampleRate), sampleRate),
+        type: "audio/wav" };
     } catch (e) { /* try next model, then Google TTS fallback */ }
   }
   return null;
@@ -274,11 +374,13 @@ async function handler(req, res) {
   const word = singleWord(text);
   if (word) {
     try { result = await nativeRecording(word); } catch (e) { result = null; }
+    if (result && !durationOk(result, text, word)) result = null; // intro junk
     if (result) source = "native";
   }
   // 2) Gemini natural German TTS (sentences + unrecorded words).
   if (!result) {
     try { result = await geminiTts(text); } catch (e) { result = null; }
+    if (result && !durationOk(result, text, word)) result = null; // preamble
     if (result) source = "gemini";
   }
   // 3) Google German TTS if Gemini unavailable/quota.
@@ -299,6 +401,6 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports._test = {
   cleanText, upstreamUrl, rateLimited, singleWord, commonsCandidates,
-  pcmToWav, geminiTts,
+  pcmToWav, geminiTts, audioDuration, durationOk, trimPcm,
   resetRateLimit: () => hits.clear(),
 };
