@@ -72,8 +72,8 @@ function confusableDistractors(w, count = 3, distinctKey = "meaning") {
   const seen = new Set([w[distinctKey], w.meaning]);
   const mySenses = new Set(meaningSenses(w.meaning));
   const ranked = WORDS
-    .filter((x) => x.id !== w.id && x.meaning !== w.meaning &&
-      x[distinctKey] !== w[distinctKey])
+    .filter((x) => x.level === w.level && x.id !== w.id &&
+      x.meaning !== w.meaning && x[distinctKey] !== w[distinctKey])
     .map((x) => ({ x, score: confusableScore(w, x) }))
     .sort((p, q) => q.score - p.score);
   const picked = [];
@@ -1157,8 +1157,9 @@ let setupChoice = { level: "A1", dailyTarget: 10 };
 
 function defaultProgress() {
   return {
-    setupDone: false, level: "A1", dailyTarget: 10, name: "",
-    learned: [], learnedAt: {}, weak: {}, today: null,
+    setupDone: false, level: "A1", dailyTarget: 10,
+    dailyTargets: { A1: 10, A2: 10, B1: 10 }, name: "",
+    learned: [], learnedAt: {}, weak: {}, today: null, todayByLevel: {},
     streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
     grammar: { done: [] }, stars: {}, dailyStars: {},
     weeklyXp: { weekKey: "", xp: 0, lastTotal: 0 },
@@ -1185,12 +1186,66 @@ function sanitizeProgress(raw) {
     ? Object.fromEntries(Object.entries(p.learnedAt)
         .filter(([id, d]) => validIds.has(id) && p.learned.includes(id) &&
           typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))) : {};
-  if (p.today && typeof p.today === "object" && Array.isArray(p.today.ids)) {
-    const ids = [...new Set(p.today.ids.filter((id) => validIds.has(id)))];
-    p.today = ids.length ? { date: p.today.date, ids } : null;
-  } else {
-    p.today = null;
+  // Per-level daily targets (A1 revision and A2 can run side by side).
+  // NB: read from raw, not p — defaultProgress targets would otherwise
+  // override a legacy user's single dailyTarget (e.g. 20 -> 10).
+  const rawTargets = raw && raw.dailyTargets &&
+    typeof raw.dailyTargets === "object" ? raw.dailyTargets : {};
+  p.dailyTargets = Object.fromEntries(LEVELS.map((l) => [
+    l.id, validCustomTarget(rawTargets[l.id]) || p.dailyTarget]));
+  p.dailyTarget = p.dailyTargets[p.level];
+  // Per-level today's sets. Each entry: { date, ids, batches:[{ids}] } —
+  // ids is every batch taken today, batches keep next-batch boundaries.
+  const cleanDaySet = (entry, level) => {
+    if (!entry || typeof entry !== "object") return null;
+    const okId = (id) => validIds.has(id) && wordById(id).level === level;
+    let batches = Array.isArray(entry.batches)
+      ? entry.batches.map((b) => ({
+          ids: [...new Set((b && Array.isArray(b.ids) ? b.ids : []).filter(okId))],
+        })).filter((b) => b.ids.length)
+      : [];
+    let ids = [...new Set((Array.isArray(entry.ids) ? entry.ids : []).filter(okId))];
+    if (!ids.length && batches.length) ids = [...new Set(batches.flatMap((b) => b.ids))];
+    if (!batches.length && ids.length) batches = [{ ids: [...ids] }];
+    // Keep ids/batches consistent even if an older save only had one.
+    const inBatches = new Set(batches.flatMap((b) => b.ids));
+    const missing = ids.filter((id) => !inBatches.has(id));
+    if (missing.length) batches.push({ ids: missing });
+    ids = [...new Set(batches.flatMap((b) => b.ids))];
+    const date = typeof entry.date === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(entry.date) ? entry.date : null;
+    return date && ids.length ? { date, ids, batches } : null;
+  };
+  const rawByLevel = p.todayByLevel && typeof p.todayByLevel === "object"
+    ? p.todayByLevel : {};
+  p.todayByLevel = {};
+  for (const l of LEVELS) {
+    const entry = cleanDaySet(rawByLevel[l.id], l.id);
+    if (entry) p.todayByLevel[l.id] = entry;
   }
+  // Migration: the old single progress.today becomes its own level's set
+  // (level inferred from its words), merged if that level already has one.
+  if (p.today && typeof p.today === "object" && Array.isArray(p.today.ids)) {
+    const legacyIds = [...new Set(p.today.ids.filter((id) => validIds.has(id)))];
+    const legacyLevel = legacyIds.length ? wordById(legacyIds[0]).level : p.level;
+    const legacy = cleanDaySet(
+      { date: p.today.date, ids: legacyIds }, legacyLevel);
+    if (legacy) {
+      const existing = p.todayByLevel[legacyLevel];
+      if (!existing || legacy.date > existing.date) {
+        p.todayByLevel[legacyLevel] = legacy;
+      } else if (legacy.date === existing.date) {
+        const extra = legacy.ids.filter((id) => !existing.ids.includes(id));
+        if (extra.length) {
+          existing.batches.push({ ids: extra });
+          existing.ids = [...existing.ids, ...extra];
+        }
+      }
+    }
+  }
+  const activeEntry = p.todayByLevel[p.level];
+  p.today = activeEntry
+    ? { date: activeEntry.date, ids: [...activeEntry.ids] } : null;
   p.history = p.history && typeof p.history === "object" && !Array.isArray(p.history) ? p.history : {};
   p.chests = Array.isArray(p.chests) ? p.chests : [];
   if (!p.path || typeof p.path !== "object") p.path = { done: {}, scores: {} };
@@ -1285,15 +1340,23 @@ function resultStarsHtml(award, score, total) {
 function renderGameStars() {
   if (!progress) return;
   document.querySelectorAll("[data-game-stars]").forEach((el) => {
-    const key = el.dataset.gameStars;
+    // Practice stars are per level; old un-namespaced best still shows.
+    const base = el.dataset.gameStars;
+    const key = `${base}-${progress.level}`;
+    const best = Math.max(bestStars(key), bestStars(base));
     const today = todayStars(key);
-    el.innerHTML = `${starHtml(bestStars(key), { small: true })}<span class="game-stars-note">${bestStars(key) ? "সেরা" : "star জেতো!"}${today ? ` · আজ ${bn(today)}★` : ""}</span>`;
+    el.innerHTML = `${starHtml(best, { small: true })}<span class="game-stars-note">${progress.level} ${best ? "সেরা" : "star জেতো!"}${today ? ` · আজ ${bn(today)}★` : ""}</span>`;
   });
   document.querySelectorAll("[data-my-stars]").forEach((el) => {
-    el.innerHTML = starHtml(bestStars(el.dataset.myStars), { small: true });
+    const kind = el.dataset.myStars.replace("mywords-", "");
+    const key = `mywords-${myWordsLevel()}-${kind}`;
+    el.innerHTML = starHtml(
+      Math.max(bestStars(key), bestStars(el.dataset.myStars)), { small: true });
   });
   const weak = $("weak-stars");
-  if (weak) weak.innerHTML = starHtml(bestStars("weak"), { small: true });
+  if (weak) weak.innerHTML = starHtml(
+    Math.max(bestStars(`weak-${progress.level}`), bestStars("weak")),
+    { small: true });
 }
 
 async function persist() {
@@ -1403,15 +1466,197 @@ function touchStreak() {
   return true; // streak just advanced (new day)
 }
 
-// ---------- Today's set ----------
-function ensureTodaySet() {
-  const today = todayStr();
-  if (progress.today && progress.today.date === today &&
-      Array.isArray(progress.today.ids) &&
-      progress.today.ids.every((id) => wordById(id))) return;
-  const pool = WORDS.filter((w) => w.level === progress.level && !progress.learned.includes(w.id));
-  progress.today = { date: today, ids: pool.slice(0, progress.dailyTarget).map((w) => w.id) };
+// ---------- Today's sets (per level) ----------
+// A1 revision and A2 new words run side by side: each level keeps its
+// own set for today, switching level never loses the other level's set.
+// After the target is fulfilled, "আরও শব্দ নাও" adds another batch of
+// new words the same day, as many times as the user wants.
+function dailyTargetFor(level = progress.level) {
+  return (progress.dailyTargets && progress.dailyTargets[level]) ||
+    progress.dailyTarget || 10;
+}
+function syncLegacyToday() {
+  const entry = progress.todayByLevel && progress.todayByLevel[progress.level];
+  progress.today = entry ? { date: entry.date, ids: [...entry.ids] } : null;
+}
+function freshDaySet(level) {
+  const pool = WORDS.filter((w) => w.level === level &&
+    !progress.learned.includes(w.id));
+  const ids = pool.slice(0, dailyTargetFor(level)).map((w) => w.id);
+  return { date: todayStr(), ids, batches: ids.length ? [{ ids: [...ids] }] : [] };
+}
+function ensureTodaySet(level = progress.level) {
+  if (!progress.todayByLevel || typeof progress.todayByLevel !== "object")
+    progress.todayByLevel = {};
+  const entry = progress.todayByLevel[level];
+  if (entry && entry.date === todayStr() && Array.isArray(entry.ids) &&
+      entry.ids.every((id) => wordById(id) && wordById(id).level === level)) {
+    if (level === progress.level) syncLegacyToday();
+    return entry;
+  }
+  const fresh = freshDaySet(level);
+  progress.todayByLevel[level] = fresh;
+  if (level === progress.level) syncLegacyToday();
   persist();
+  return fresh;
+}
+function todayState(level = progress.level) {
+  const entry = ensureTodaySet(level);
+  const batches = entry.batches && entry.batches.length
+    ? entry.batches : (entry.ids.length ? [{ ids: entry.ids }] : []);
+  const currentBatch = batches[batches.length - 1] || { ids: [] };
+  const done = entry.ids.filter((id) => progress.learned.includes(id)).length;
+  const batchDone = currentBatch.ids.filter(
+    (id) => progress.learned.includes(id)).length;
+  const remaining = WORDS.filter((w) => w.level === level &&
+    !progress.learned.includes(w.id) && !entry.ids.includes(w.id)).length;
+  return { entry, batches, currentBatch, done, batchDone,
+    batchComplete: currentBatch.ids.length > 0 &&
+      batchDone >= currentBatch.ids.length,
+    remaining };
+}
+// Per-level personal data: learned/weak belong to the word's own level,
+// so A2 words never inflate the A1 count (and vice versa). Overall
+// totals are the sum, shown separately.
+function levelStats(level) {
+  const learned = progress.learned.filter(
+    (id) => wordById(id) && wordById(id).level === level).length;
+  const weak = Object.keys(progress.weak).filter(
+    (id) => wordById(id) && wordById(id).level === level).length;
+  const total = WORDS.filter((w) => w.level === level).length;
+  const entry = progress.todayByLevel && progress.todayByLevel[level];
+  const isToday = entry && entry.date === todayStr();
+  return { level, learned, weak, total,
+    pct: total ? Math.round((learned / total) * 100) : 0,
+    target: dailyTargetFor(level),
+    todayDone: isToday
+      ? entry.ids.filter((id) => progress.learned.includes(id)).length : 0,
+    todayTotal: isToday ? entry.ids.length : 0 };
+}
+function renderHomeLevelCounts() {
+  const el = $("stat-level-counts");
+  if (!el || !progress) return;
+  const st = levelStats(progress.level);
+  el.textContent = `${progress.level}: ${bn(st.learned)}টা শেখা · ${bn(st.weak)}টা weak · সব level মিলিয়ে ${bn(progress.learned.length)}টা`;
+}
+// Add another batch of new words today (target already fulfilled).
+// Never repeats learned or already-taken-today words.
+async function addNextBatch(level, amount) {
+  const n = validCustomTarget(amount) || dailyTargetFor(level);
+  const state = todayState(level);
+  if (!state.batchComplete) return 0;
+  const pool = WORDS.filter((w) => w.level === level &&
+    !progress.learned.includes(w.id) && !state.entry.ids.includes(w.id));
+  const ids = pool.slice(0, n).map((w) => w.id);
+  if (!ids.length) return 0;
+  state.entry.batches.push({ ids });
+  state.entry.ids = [...state.entry.ids, ...ids];
+  if (level === progress.level) syncLegacyToday();
+  touchStreak();
+  await persist();
+  return ids.length;
+}
+async function switchDailyLevel(level) {
+  if (!LEVELS.some((l) => l.id === level && l.available)) return;
+  if (activeGame) exitGame();
+  progress.level = level;
+  progress.dailyTarget = dailyTargetFor(level);
+  ensureTodaySet(level);
+  syncLegacyToday();
+  await persist();
+  preserveScroll(() => renderAll());
+  showToast(`${level}-এর আজকের শব্দ দেখাচ্ছি 📚`);
+}
+
+// Level selector + next-batch panel, shown on Home and Practice.
+const batchAmountChoice = {}; // source -> chosen amount
+function dailyControlsHtml(source) {
+  const level = progress.level;
+  const state = todayState(level);
+  const chosen = batchAmountChoice[source] || dailyTargetFor(level);
+  const levelBtns = LEVELS.filter((l) => l.available).map((l) => {
+    const entry = progress.todayByLevel && progress.todayByLevel[l.id];
+    const isToday = entry && entry.date === todayStr();
+    const done = isToday
+      ? entry.ids.filter((id) => progress.learned.includes(id)).length : 0;
+    const label = isToday && entry.ids.length
+      ? `আজ ${bn(done)}/${bn(entry.ids.length)}`
+      : "শুরু করো";
+    return `<button class="grammar-level-btn daily-level-btn${l.id === level ? " active" : ""}"
+      data-daily-level="${l.id}" type="button" aria-pressed="${l.id === level}">
+      ${l.id}<span class="grammar-level-count">${label}</span></button>`;
+  }).join("");
+  let batchHtml = "";
+  if (state.batchComplete && state.remaining > 0) {
+    batchHtml = `<div class="next-batch-box">
+      <p class="next-batch-title">🎉 আজকের ${level} target শেষ! আরও শিখতে চাইলে নতুন batch নাও:</p>
+      <div class="next-batch-row" role="group" aria-label="কয়টা নতুন শব্দ নেবে">
+        ${[5, 10, 15, 20].map((n) => `<button class="option next-batch-amount${chosen === n ? " selected" : ""}"
+          data-batch-amount="${n}" type="button">${bn(n)}টা</button>`).join("")}
+        <input class="next-batch-custom" type="number" min="1" max="100"
+          placeholder="নিজের সংখ্যা" aria-label="নিজের মতো সংখ্যা (১–১০০)"
+          value="${[5, 10, 15, 20].includes(chosen) ? "" : chosen}">
+      </div>
+      <button class="btn btn-primary next-batch-btn" data-next-batch type="button">
+        আরও শব্দ নাও / next batch →</button>
+      <p class="muted next-batch-note">${level}-এ আরও ${bn(state.remaining)}টা নতুন শব্দ বাকি আছে। যতবার খুশি batch নেওয়া যাবে।</p>
+    </div>`;
+  } else if (state.batchComplete) {
+    batchHtml = `<p class="muted next-batch-note">🎉 ${level}-এর সব নতুন শব্দ শেষ! এখন revision practice করো।</p>`;
+  } else if (state.entry.ids.length) {
+    batchHtml = `<p class="muted next-batch-note">Target শেষ হলেই এখান থেকে আরও শব্দের next batch নেওয়া যাবে।</p>`;
+  }
+  return `<div class="daily-controls-card">
+    <p class="daily-controls-title">আজ কোন level-এর শব্দ শিখবে?</p>
+    <div class="grammar-levels daily-levels" role="group" aria-label="আজকের শব্দের level">${levelBtns}</div>
+    <p class="muted daily-controls-note">প্রতিটা level-এর আজকের set আলাদা — A1 শেষ করে A2-তে গেলেও A1-এর set হারাবে না, আবার ফিরে আসা যাবে। Practice-এ শুধু বেছে নেওয়া level-এর শব্দই আসবে।</p>
+    ${batchHtml}
+  </div>`;
+}
+function renderDailyControls() {
+  if (!progress || !progress.setupDone) return;
+  for (const [id, source] of [["daily-controls-home", "home"],
+                              ["daily-controls-practice", "practice"]]) {
+    const box = $(id);
+    if (!box) continue;
+    box.innerHTML = dailyControlsHtml(source);
+    box.querySelectorAll("[data-daily-level]").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (b.dataset.dailyLevel !== progress.level)
+          switchDailyLevel(b.dataset.dailyLevel);
+      }));
+    box.querySelectorAll("[data-batch-amount]").forEach((b) =>
+      b.addEventListener("click", () => {
+        batchAmountChoice[source] = Number(b.dataset.batchAmount);
+        renderDailyControls();
+      }));
+    const custom = box.querySelector(".next-batch-custom");
+    if (custom) custom.addEventListener("change", () => {
+      const n = validCustomTarget(custom.value);
+      if (n) { batchAmountChoice[source] = n; renderDailyControls(); }
+    });
+    const nextBtn = box.querySelector("[data-next-batch]");
+    if (nextBtn) nextBtn.addEventListener("click", async () => {
+      const customN = custom ? validCustomTarget(custom.value) : null;
+      const amount = customN || batchAmountChoice[source] ||
+        dailyTargetFor(progress.level);
+      nextBtn.disabled = true;
+      const added = await addNextBatch(progress.level, amount);
+      if (added) {
+        sfx.goal();
+        showToast(`নতুন ${bn(added)}টা ${progress.level} শব্দ যোগ হয়েছে! 📚`);
+        preserveScroll(() => { renderHome(); renderProgress(); });
+        if (source === "practice") {
+          const area = $("game-area");
+          if (area) area.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+        }
+      } else {
+        nextBtn.disabled = false;
+        showToast("আর নতুন শব্দ বাকি নেই এই level-এ।");
+        renderDailyControls();
+      }
+    });
+  }
 }
 
 // ---------- Views + smooth tab transitions ----------
@@ -1768,8 +2013,7 @@ function renderHome() {
     : HOME_LINES[dayIndex % HOME_LINES.length];
   setMascot("home-mascot", "idle", bubble, "mascot-home");
   $("stat-streak").textContent = bn(progress.streak);
-  $("stat-learned").textContent = bn(progress.learned.length);
-  $("stat-weak").textContent = bn(Object.keys(progress.weak).length);
+  renderHomeLevelCounts();
 
   // Premium home: greeting, streak pill, week circles, XP bars, featured.
   const greet = name
@@ -1796,19 +2040,25 @@ function renderHome() {
     <span class="xp-bar-wrap"><span class="xp-bar" style="height:${Math.max(12, Math.round((x.count / maxCount) * 100))}%"></span>
     <small>${dayNames[x.d.getDay()]}</small></span>`).join("");
 
-  const ids = progress.today.ids;
-  const doneCount = ids.filter((id) => progress.learned.includes(id)).length;
+  const state = todayState(progress.level);
+  const ids = state.entry.ids;
+  const doneCount = state.done;
+  renderDailyControls();
   $("today-title").textContent = `আজকের শব্দ (${progress.level})`;
   $("today-note").textContent = ids.length === 0
     ? "এই level-এর সব শব্দ শেখা শেষ! Practice tab-এ revision করো।"
-    : `আজ ${bn(ids.length)}টা শব্দের মধ্যে ${bn(doneCount)}টা শেখা হয়েছে। প্রতিটা পড়ে "শিখেছি" চাপ দাও।`;
+    : state.batchComplete
+      ? `🎉 আজকের ${progress.level} target শেষ — মোট ${bn(doneCount)}টা শেখা হয়েছে। উপরে থেকে আরও শব্দের next batch নিতে পারো!`
+      : `আজ ${bn(ids.length)}টা শব্দের মধ্যে ${bn(doneCount)}টা শেখা হয়েছে${state.batches.length > 1 ? ` (batch ${bn(state.batches.length)})` : ""}। প্রতিটা পড়ে "শিখেছি" চাপ দাও।`;
   // Dashboard: XP / level stat cards, continue-learning, today's goal.
   if ($("stat-xp")) $("stat-xp").textContent = bn(xp);
   const levelTotal = WORDS.filter((w) => w.level === progress.level).length;
-  const levelPct = levelTotal ? Math.round((progress.learned.length / levelTotal) * 100) : 0;
+  const levelLearned = progress.learned
+    .filter((id) => wordById(id) && wordById(id).level === progress.level).length;
+  const levelPct = levelTotal ? Math.round((levelLearned / levelTotal) * 100) : 0;
   if ($("stat-level")) $("stat-level").textContent = progress.level;
   if ($("stat-level-note")) $("stat-level-note").textContent =
-    `${bn(levelPct)}% শেষ · ${bn(progress.learned.length)}/${bn(levelTotal)} শব্দ`;
+    `${bn(levelPct)}% শেষ · ${bn(levelLearned)}/${bn(levelTotal)} শব্দ`;
   const step = nextPathStep();
   const unit = step ? step.unit : currentPathUnit();
   if ($("featured-title")) $("featured-title").textContent = step
@@ -1819,13 +2069,13 @@ function renderHome() {
   if ($("featured-progress-fill")) $("featured-progress-fill").style.width =
     `${unit ? Math.round(unit.nodeRatio * 100) : 100}%`;
   if ($("goal-text")) $("goal-text").textContent =
-    `আজ ${bn(progress.dailyTarget)}টা শব্দ শেখো · ${bn(doneCount)}/${bn(ids.length)} হয়ে গেছে`;
+    `আজ ${progress.level}-এর ${bn(ids.length)}টা শব্দ শেখো · ${bn(doneCount)}/${bn(ids.length)} হয়ে গেছে`;
   if ($("goal-fill")) $("goal-fill").style.width =
     `${ids.length ? Math.round((doneCount / ids.length) * 100) : 100}%`;
   if ($("goal-gift")) $("goal-gift").textContent =
-    ids.length && doneCount >= ids.length ? "🎁 Goal শেষ! +২০ XP" : "🎁 +২০ XP";
+    state.batchComplete ? "🎁 Goal শেষ! আরও নাও →" : "🎁 +২০ XP";
 
-  $("word-list").innerHTML = ids.map((id) => {
+  const wordCard = (id) => {
     const w = wordById(id);
     if (!w) return "";
     const done = progress.learned.includes(id);
@@ -1842,7 +2092,12 @@ function renderHome() {
         ${done ? "শিখেছি ✓" : "শিখেছি"}
       </button>
     </article>`;
-  }).join("");
+  };
+  $("word-list").innerHTML = state.batches.map((batch, bi) => `
+    ${state.batches.length > 1
+      ? `<h3 class="batch-head">${bi === 0 ? "Batch ১ · আজকের প্রথম target" : `Batch ${bn(bi + 1)} · আরও শব্দ`} <span class="muted">(${bn(batch.ids.filter((id) => progress.learned.includes(id)).length)}/${bn(batch.ids.length)} শেখা)</span></h3>`
+      : ""}
+    ${batch.ids.map(wordCard).join("")}`).join("");
 
   document.querySelectorAll("[data-learn]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -1866,24 +2121,28 @@ function renderHome() {
       await persist();
       renderProgress();
       // Refresh home counters without touching the word list/scroll.
-      const todayIds = progress.today ? progress.today.ids : [];
-      const doneNow = todayIds.filter((x) => progress.learned.includes(x)).length;
-      if ($("stat-learned")) $("stat-learned").textContent = bn(progress.learned.length);
+      const nowState = todayState(progress.level);
+      const todayIds = nowState.entry.ids;
+      const doneNow = nowState.done;
+      renderDailyControls(); // next-batch panel appears when target done
+      renderHomeLevelCounts();
       if ($("stat-streak")) $("stat-streak").textContent = bn(progress.streak);
       if ($("hero-streak")) $("hero-streak").textContent = bn(progress.streak);
       if ($("today-note") && todayIds.length) $("today-note").textContent =
-        `আজ ${bn(todayIds.length)}টা শব্দের মধ্যে ${bn(doneNow)}টা শেখা হয়েছে। প্রতিটা পড়ে "শিখেছি" চাপ দাও।`;
+        nowState.batchComplete
+          ? `🎉 আজকের ${progress.level} target শেষ — মোট ${bn(doneNow)}টা শেখা হয়েছে। উপরে থেকে আরও শব্দের next batch নিতে পারো!`
+          : `আজ ${bn(todayIds.length)}টা শব্দের মধ্যে ${bn(doneNow)}টা শেখা হয়েছে। প্রতিটা পড়ে "শিখেছি" চাপ দাও।`;
       if ($("goal-text")) $("goal-text").textContent =
-        `আজ ${bn(progress.dailyTarget)}টা শব্দ শেখো · ${bn(doneNow)}/${bn(todayIds.length)} হয়ে গেছে`;
+        `আজ ${progress.level}-এর ${bn(todayIds.length)}টা শব্দ শেখো · ${bn(doneNow)}/${bn(todayIds.length)} হয়ে গেছে`;
       if ($("goal-fill")) $("goal-fill").style.width =
         `${todayIds.length ? Math.round((doneNow / todayIds.length) * 100) : 100}%`;
       if ($("goal-gift")) $("goal-gift").textContent =
-        todayIds.length && doneNow >= todayIds.length ? "🎁 Goal শেষ! +২০ XP" : "🎁 +২০ XP";
+        nowState.batchComplete ? "🎁 Goal শেষ! আরও নাও →" : "🎁 +২০ XP";
       const xpNow = totalXp();
       if ($("stat-xp")) $("stat-xp").textContent = bn(xpNow);
       if ($("xp-total")) $("xp-total").textContent = `${bn(xpNow)} XP`;
       if (justLearned) {
-        const goalDone = todayIds.length > 0 && doneNow >= todayIds.length;
+        const goalDone = nowState.batchComplete;
         if (goalDone) sfx.goal();
         else {
           sfx.correct();
@@ -1903,6 +2162,10 @@ function renderHome() {
 // own. Mistakes go to the weak list via recordAnswer; correct weak
 // answers bring the weak count down until the word leaves the list.
 let myWordsQuery = "";
+let myWordsLevelChoice = null; // null = follow active daily level
+function myWordsLevel() {
+  return myWordsLevelChoice || (progress && progress.level) || "A1";
+}
 
 function myWords() {
   return progress.learned.map(wordById).filter(Boolean);
@@ -1913,17 +2176,41 @@ function renderMyWords() {
   if (!list || !progress) return;
   const words = myWords();
   const countEl = $("my-words-count");
-  if (countEl) countEl.textContent = words.length ? `· মোট ${bn(words.length)}টা` : "";
-  const nounCount = words.filter((w) => w.type === "noun").length;
+  if (countEl) countEl.textContent = words.length
+    ? `· সব মিলিয়ে ${bn(words.length)}টা (${["A1", "A2", "B1"].map((lv) => `${lv} ${bn(levelStats(lv).learned)}`).join(" · ")})`
+    : "";
+  // My Words practice is per level too: pick a level, only its learned
+  // words are practiced, stars/weak stay in that level.
+  const mwLevel = myWordsLevel();
+  const levelWords = words.filter((w) => w.level === mwLevel);
+  const selector = $("my-words-levels");
+  if (selector) {
+    selector.innerHTML = ["A1", "A2", "B1"].map((lv) => {
+      const st = levelStats(lv);
+      return `<button class="grammar-level-btn daily-level-btn${lv === mwLevel ? " active" : ""}"
+        data-my-words-level="${lv}" type="button" aria-pressed="${lv === mwLevel}">
+        ${lv}<span class="grammar-level-count">শেখা ${bn(st.learned)} · weak ${bn(st.weak)}</span></button>`;
+    }).join("");
+    selector.querySelectorAll("[data-my-words-level]").forEach((b) =>
+      b.addEventListener("click", () => {
+        myWordsLevelChoice = b.dataset.myWordsLevel;
+        preserveScroll(() => renderMyWords());
+      }));
+  }
+  const nounCount = levelWords.filter((w) => w.type === "noun").length;
   document.querySelectorAll("[data-my-practice]").forEach((b) => {
-    b.disabled = !words.length ||
+    b.disabled = !levelWords.length ||
       (b.dataset.myPractice === "article" && !nounCount);
-    b.title = !words.length ? "আগে কিছু শব্দ শেখো"
+    b.title = !levelWords.length ? `${mwLevel}-এ আগে কিছু শব্দ শেখো`
       : b.dataset.myPractice === "article" && !nounCount
-        ? "আমার শব্দে এখনো কোনো noun নেই" : "";
+        ? `${mwLevel}-এর আমার শব্দে এখনো কোনো noun নেই` : "";
   });
   const weakBtn = $("weak-practice-btn");
-  if (weakBtn) weakBtn.disabled = !Object.keys(progress.weak).length;
+  if (weakBtn) {
+    const st = levelStats(progress.level);
+    weakBtn.disabled = !st.weak;
+    weakBtn.innerHTML = `↻ ${progress.level} Weak শব্দ practice করো (${bn(st.weak)}টা) <span id="weak-stars"></span>`;
+  }
   renderGameStars();
 
   if (!words.length) {
@@ -1962,7 +2249,8 @@ function renderMyWords() {
   for (const level of ["A1", "A2", "B1"]) {
     const inLevel = shown.filter((w) => w.level === level);
     if (!inLevel.length) continue;
-    html += `<h3 class="library-topic my-words-level">${level} <span class="muted">(${bn(inLevel.length)}টা)</span></h3>`;
+    const st = levelStats(level);
+    html += `<h3 class="library-topic my-words-level">${level} <span class="muted">শেখা ${bn(st.learned)}/${bn(st.total)}টা · weak ${bn(st.weak)}টা${inLevel.length !== st.learned ? ` · search-এ ${bn(inLevel.length)}টা` : ""}</span></h3>`;
     for (const topic of [...new Set(inLevel.map((w) => w.topic))]) {
       const inTopic = inLevel.filter((w) => w.topic === topic).sort(byDate);
       html += `<h4 class="my-words-topic">${esc(topic)} <span class="muted">(${bn(inTopic.length)}টা)</span></h4>
@@ -2003,21 +2291,24 @@ function wireMyNextStep(container, kind) {
 }
 
 function startMyWordsPractice(kind) {
-  const words = myWords();
+  const level = myWordsLevel();
+  const words = myWords().filter((w) => w.level === level);
   if (!words.length) { renderMyWords(); return; }
   const area = $("my-words-game");
   const titles = {
-    flashcard: "আমার শব্দ · Flashcard",
-    article: "আমার শব্দ · Article + অর্থ",
-    meaning: "আমার শব্দ · অর্থ game",
+    flashcard: `আমার শব্দ ${level} · Flashcard`,
+    article: `আমার শব্দ ${level} · Article + অর্থ`,
+    meaning: `আমার শব্দ ${level} · অর্থ game`,
   };
   if (kind === "sentence") { startSentenceMaking(words); return; }
   if (kind === "flashcard") {
     startFlashcards({ pool: words, containerId: "my-words-game", myStep: kind,
+      starKey: `mywords-${level}-flashcard`,
       mascotId: "my-words-mascot", title: titles.flashcard,
       onReturn: closeMyWordsGame, returnLabel: "← আমার শব্দে ফিরো" });
   } else {
     startQuiz(kind, { pool: words, containerId: "my-words-game", myStep: kind,
+      starKey: `mywords-${level}-${kind}`,
       mascotId: "my-words-mascot", title: titles[kind],
       onReturn: closeMyWordsGame, returnLabel: "← আমার শব্দে ফিরো" });
   }
@@ -2036,7 +2327,9 @@ function startSentenceMaking(words) {
 
   async function finish() {
     setContext(null, "sentence", true);
-    const award = await awardStars("mywords-sentence", score, cards.length);
+    const award = await awardStars(
+      `mywords-${cards[0] ? cards[0].level : myWordsLevel()}-sentence`,
+      score, cards.length);
     myWordsShell("আমার শব্দ · Sentence বানাও", stage(
       award.earned === 3 ? "celebrate" : award.earned ? "happy" : "sad",
       award.earned === 3 ? "হুররে! 🎉" : award.earned === 1 ? "আবার খেলো, আরও star আসবে! 💪" : "ভালো হচ্ছে! 💪", `
@@ -2053,7 +2346,8 @@ function startSentenceMaking(words) {
     if (award.earned === 3) { sfx.fanfare(); setTimeout(() => sfx.hurray(), 650); }
     area.querySelector("#sentence-return").addEventListener("click", closeMyWordsGame);
     area.querySelector("#sentence-again").addEventListener("click",
-      () => startSentenceMaking(myWords()));
+      () => startSentenceMaking(
+        myWords().filter((w) => w.level === myWordsLevel())));
   }
 
   function show() {
@@ -2170,18 +2464,33 @@ function startSentenceMaking(words) {
 
 function renderProgress() {
   const total = WORDS.filter((w) => w.level === progress.level).length;
-  const pct = total ? Math.round((progress.learned.length / total) * 100) : 0;
+  const levelLearned = progress.learned
+    .filter((id) => wordById(id) && wordById(id).level === progress.level).length;
+  const pct = total ? Math.round((levelLearned / total) * 100) : 0;
+  const perLevel = ["A1", "A2", "B1"].map((lv) => levelStats(lv));
   $("progress-summary").innerHTML = `
-    <p class="progress-summary-line">Level <strong>${progress.level}</strong> · প্রতিদিন <strong>${bn(progress.dailyTarget)}টা</strong> শব্দ ·
-    মোট শেখা <strong>${bn(progress.learned.length)}/${bn(total)}</strong> (${bn(pct)}%) ·
+    <p class="progress-summary-line">এখন <strong>${progress.level}</strong> চলছে · সব level মিলিয়ে মোট শেখা <strong>${bn(progress.learned.length)}টা</strong> ·
     Grammar <strong>${["A1", "A2", "B1"].map((lv) => GRAMMAR_LEVELS[lv].length ? `${lv} ${bn(GRAMMAR_LEVELS[lv].filter((t) => progress.grammar && progress.grammar.done.includes(t.id)).length)}/${bn(GRAMMAR_LEVELS[lv].length)}` : `${lv} শীঘ্রই`).join(" · ")}</strong> ·
     Streak <strong>${bn(progress.streak)} দিন</strong> 🔥</p>
-    <div class="progress-track progress-track-wide"><div class="progress-fill" style="width:${pct}%"></div></div>`;
+    <div class="level-stats-grid">${perLevel.map((st) => `
+      <div class="level-stat-card${st.level === progress.level ? " active" : ""}">
+        <strong>${st.level}${st.level === progress.level ? " · এখন চলছে" : ""}</strong>
+        <span>শেখা ${bn(st.learned)}/${bn(st.total)} (${bn(st.pct)}%)</span>
+        <span>Weak ${bn(st.weak)}টা · প্রতিদিন ${bn(st.target)}টা</span>
+        <span>${st.todayTotal ? `আজ ${bn(st.todayDone)}/${bn(st.todayTotal)} হয়ে গেছে` : "আজকের set এখনো শুরু হয়নি"}</span>
+        <div class="progress-track"><div class="progress-fill" style="width:${st.pct}%"></div></div>
+      </div>`).join("")}
+    </div>`;
   renderLeague();
   renderMyWords();
   const weakIds = Object.keys(progress.weak);
   $("weak-list").innerHTML = weakIds.length
-    ? weakIds.map((id) => { const w = wordById(id); return w ? `<span class="chip weak">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakBtn(spokenWord(w))} (${bn(progress.weak[id])} বার ভুল)</span>` : ""; }).join("")
+    ? ["A1", "A2", "B1"].map((lv) => {
+        const ids = weakIds.filter((id) => wordById(id) && wordById(id).level === lv);
+        if (!ids.length) return "";
+        return `<div class="weak-level-group"><h4 class="my-words-topic">${lv} weak (${bn(ids.length)}টা)</h4>
+          <div class="chip-list">${ids.map((id) => { const w = wordById(id); return `<span class="chip weak">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakBtn(spokenWord(w))} (${bn(progress.weak[id])} বার ভুল)</span>`; }).join("")}</div></div>`;
+      }).join("")
     : `<span class="muted">কোনো weak শব্দ নেই। দারুণ!</span>`;
 }
 
@@ -2199,20 +2508,16 @@ function renderSettings() {
     <button class="option ${progress.level === l.id ? "selected" : ""}" data-level="${l.id}" ${l.available ? "" : "disabled"}>
       ${l.label}${l.available ? "" : " (শীঘ্রই আসছে)"}
     </button>`).join("");
+  const levelTarget = dailyTargetFor(progress.level);
   document.querySelectorAll("#settings-targets .option").forEach((b) => {
-    b.classList.toggle("selected", Number(b.dataset.target) === progress.dailyTarget);
+    b.classList.toggle("selected", Number(b.dataset.target) === levelTarget);
   });
   const customInput = $("settings-custom-target");
   if (customInput && document.activeElement !== customInput) {
-    customInput.value = [5, 10, 15, 20].includes(progress.dailyTarget) ? "" : progress.dailyTarget;
+    customInput.value = [5, 10, 15, 20].includes(levelTarget) ? "" : levelTarget;
   }
   document.querySelectorAll("#settings-levels .option").forEach((b) => {
-    b.addEventListener("click", async () => {
-      progress.level = b.dataset.level;
-      progress.today = null;
-      await persist();
-      renderAll();
-    });
+    b.addEventListener("click", () => switchDailyLevel(b.dataset.level));
   });
 }
 
@@ -4113,8 +4418,12 @@ function startLearnNode(unit, node) {
 
 // ---------- Practice games ----------
 function practicePool() {
-  ensureTodaySet();
-  const ids = [...new Set([...progress.today.ids, ...progress.learned])];
+  // Only the chosen level: today's set (all batches) + learned words
+  // of that same level. A1 practice never mixes A2 words and vice versa.
+  const entry = ensureTodaySet(progress.level);
+  const learnedIds = progress.learned.filter(
+    (id) => wordById(id) && wordById(id).level === progress.level);
+  const ids = [...new Set([...entry.ids, ...learnedIds])];
   return ids.map(wordById).filter(Boolean);
 }
 
@@ -4132,10 +4441,11 @@ async function recordAnswer(word, correct) {
   }
   touchStreak();
   await persist();
-  $("stat-weak").textContent = bn(Object.keys(progress.weak).length);
+  renderHomeLevelCounts();
   // My Words games live in the Progress tab: re-rendering the list
   // there must not shift the game the user is answering in.
   preserveScroll(() => renderProgress());
+  renderDailyControls(); // batch may have just completed in practice
 }
 
 let lastGameProgress = 0;
@@ -4243,7 +4553,8 @@ function startQuiz(kind, opts = {}) {
   let pool;
   if (opts.pool) pool = opts.pool.filter((w) => kind !== "article" || w.type === "noun");
   else if (kind === "article") pool = practicePool().filter((w) => w.type === "noun");
-  else if (kind === "weak") pool = Object.keys(progress.weak).map(wordById).filter(Boolean);
+  else if (kind === "weak") pool = Object.keys(progress.weak).map(wordById)
+    .filter((w) => w && w.level === progress.level);
   else pool = practicePool();
 
   if (pool.length === 0) {
@@ -4282,7 +4593,8 @@ function startQuiz(kind, opts = {}) {
     const ratio = questions.length ? score / questions.length : 0;
     const passRatio = opts.passRatio ?? .6;
     const goodScore = ratio >= passRatio;
-    const starKey = opts.starKey || (opts.pool ? `mywords-${kind}` : kind);
+    const starKey = opts.starKey || (opts.pool
+      ? `mywords-${myWordsLevel()}-${kind}` : `${kind}-${progress.level}`);
     const award = await awardStars(starKey, score, questions.length,
       { daily: !opts.pool && !opts.onComplete });
     const completionAction = opts.onComplete
@@ -4585,7 +4897,8 @@ function startFlashcards(opts = {}) {
   async function next() {
     if (i >= cards.length) {
       setContext(null, "flashcard", true);
-      const starKey = opts.starKey || (opts.pool ? "mywords-flashcard" : "flashcard");
+      const starKey = opts.starKey || (opts.pool
+        ? `mywords-${myWordsLevel()}-flashcard` : `flashcard-${progress.level}`);
       const award = await awardStars(starKey, score, cards.length,
         { daily: !opts.pool });
       shell(title, stage(award.earned === 3 ? "celebrate" : award.earned ? "happy" : "sad",
@@ -4872,8 +5185,11 @@ function wireSetup() {
   $("setup-done").addEventListener("click", async () => {
     progress.level = setupChoice.level;
     progress.dailyTarget = setupChoice.dailyTarget;
+    if (!progress.dailyTargets) progress.dailyTargets = {};
+    progress.dailyTargets[setupChoice.level] = setupChoice.dailyTarget;
     progress.setupDone = true;
-    progress.today = null;
+    ensureTodaySet(setupChoice.level);
+    syncLegacyToday();
     await persist();
     show("app-view");
     renderAll();
@@ -4955,9 +5271,12 @@ function wireApp() {
   document.querySelectorAll("#settings-targets .option").forEach((b) => {
     b.addEventListener("click", async () => {
       progress.dailyTarget = Number(b.dataset.target);
+      if (!progress.dailyTargets) progress.dailyTargets = {};
+      progress.dailyTargets[progress.level] = progress.dailyTarget;
       await persist();
       renderSettings();
       renderProgress();
+      renderDailyControls();
     });
   });
   $("settings-name-btn").addEventListener("click", async () => {
@@ -4982,9 +5301,12 @@ function wireApp() {
     const n = validCustomTarget($("settings-custom-target").value);
     if (!n) { $("settings-custom-target").focus(); return; }
     progress.dailyTarget = n;
+    if (!progress.dailyTargets) progress.dailyTargets = {};
+    progress.dailyTargets[progress.level] = n;
     await persist();
     renderSettings();
     renderProgress();
+    renderDailyControls();
   });
   $("library-btn").addEventListener("click", openLibrary);
   const searchInput = $("vocab-search-input");
@@ -5069,6 +5391,7 @@ initAuth(async (u) => {
     return;
   }
   progress = sanitizeProgress(await loadProgress(u.uid));
+  persist(); // save migrated shape (per-level sets/targets) right away
   renderHeaderName();
   if (!progress.setupDone) {
     show("setup-view");

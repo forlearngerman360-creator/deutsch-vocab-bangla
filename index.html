@@ -323,7 +323,7 @@
           <span class="dash-stat-icon xp" aria-hidden="true">⭐</span>
           <span class="dash-stat-label">XP</span>
           <strong><span id="stat-xp">০</span> XP</strong>
-          <small><span id="stat-learned">০</span>টা শব্দ শেখা · <span id="stat-weak">০</span>টা weak</small>
+          <small id="stat-level-counts">শেখা শব্দের হিসাব</small>
         </div>
         <div class="dash-stat">
           <span class="dash-stat-icon level" aria-hidden="true">🏅</span>
@@ -359,6 +359,7 @@
         <button class="quick-tile" data-quick-game="weak" type="button"><span class="quick-icon qi-weak">↻</span><strong>Weak</strong><small>ভুলগুলো আবার</small><span class="quick-stars" data-game-stars="weak"></span></button>
       </div>
 
+      <div id="daily-controls-home"></div>
       <div class="section-head">
         <h2 id="today-title">আজকের শব্দ</h2>
         <p id="today-note" class="muted"></p>
@@ -380,6 +381,7 @@
         <h2>Practice</h2>
         <p class="muted">ধাপে ধাপে খেলো: ১ অর্থ → ২ Flashcard → ৩ Article → ৪ Weak। ৩ star জেতার চেষ্টা করো! ভুল হলে শব্দটা weak list-এ যাবে, পরে আবার revision হবে।</p>
       </div>
+      <div id="daily-controls-practice"></div>
       <!-- Thin bar shown while a game is running (big cards collapse) -->
       <div id="practice-bar" class="practice-bar hidden" role="navigation" aria-label="Game বেছে নাও">
         <button id="game-back" class="game-back" type="button" aria-label="সব game-এ ফিরে যাও">← Back</button>
@@ -437,7 +439,8 @@
             <p class="muted">যা যা শিখেছো সব এখানে তোমার নামে জমা আছে। এগুলো দিয়েই আবার practice করো — ভুল হলে weak list-এ যাবে।</p>
           </div>
         </div>
-        <p class="muted my-words-sequence-note">ধাপে ধাপে practice করো: ১ অর্থ → ২ der/die/das → ৩ Flashcard → ৪ Sentence</p>
+        <p class="muted my-words-sequence-note">প্রতিটা level-এর শেখা শব্দ আলাদা — practice-এর জন্য level বেছে নাও, শুধু ওই level-এর শব্দই আসবে। ধাপে ধাপে: ১ অর্থ → ২ der/die/das → ৩ Flashcard → ৪ Sentence</p>
+        <div class="grammar-levels daily-levels" id="my-words-levels" role="group" aria-label="আমার শব্দ practice-এর level"></div>
         <div class="my-words-actions" role="group" aria-label="আমার শব্দ দিয়ে practice, ধাপ অনুযায়ী">
           <button class="btn btn-secondary" type="button" data-my-practice="meaning">১. অর্থ game <span data-my-stars="mywords-meaning"></span></button>
           <button class="btn btn-secondary" type="button" data-my-practice="article">২. der/die/das <span data-my-stars="mywords-article"></span></button>
@@ -458,7 +461,7 @@
         <h3>Weak শব্দ <span class="muted">(আরও practice দরকার)</span></h3>
         <div id="weak-list" class="chip-list"></div>
         <button class="btn btn-secondary weak-practice-btn" id="weak-practice-btn" type="button">↻ Weak শব্দ practice করো <span id="weak-stars"></span></button>
-        <p class="muted weak-note">Weak practice-এ ঠিক উত্তর দিলে শব্দটা আস্তে আস্তে weak list থেকে বের হয়ে যাবে।</p>
+        <p class="muted weak-note">Weak শব্দও level অনুযায়ী আলাদা। Practice button-এ এখনকার level-এর weak আসবে; অন্য level-এর weak পেতে উপরে level বদলাও। ঠিক উত্তর দিলে শব্দটা আস্তে আস্তে weak list থেকে বের হয়ে যাবে।</p>
       </div>
     </div>
 
@@ -494,7 +497,7 @@
             <input id="settings-custom-target" type="number" min="1" max="100" placeholder="৩০">
             <button id="settings-custom-target-btn" class="btn btn-ghost" type="button">এই সংখ্যাটাই নাও</button>
           </div>
-          <p class="muted">Target বদলালে আগামীকাল থেকে নতুন হিসাবে শব্দ আসবে। আজকের set বদলাবে না।</p>
+          <p class="muted">এই target শুধু বেছে নেওয়া level-এর জন্য (প্রতিটা level-এর আলাদা target রাখা যায়)। Target বদলালে আগামীকাল থেকে নতুন হিসাবে শব্দ আসবে; আজকের set বদলাবে না, তবে আজকের target শেষ হলে Home/Practice থেকে আরও শব্দের next batch নেওয়া যাবে।</p>
         </div>
         <div class="setup-step" id="install-card">
           <h3>📱 App হিসাবে install করো</h3>

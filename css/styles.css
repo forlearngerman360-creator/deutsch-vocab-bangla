@@ -2440,3 +2440,44 @@ body.detail-open { overflow: hidden; }
 .detail-table thead th { opacity: .72; font-size: .85rem; }
 .detail-table tbody th { font-weight: 800; white-space: nowrap; }
 .detail-table .speak-btn { width: 26px; height: 26px; font-size: .75rem; vertical-align: middle; }
+
+/* ---------- Daily level selector + next batch ---------- */
+.daily-controls-card {
+  background: var(--glass); border: 1px solid var(--glass-border);
+  border-radius: 24px; box-shadow: var(--glass-highlight), var(--shadow-sm);
+  backdrop-filter: blur(6px) saturate(1.7); -webkit-backdrop-filter: blur(6px) saturate(1.7);
+  padding: 16px 20px; margin: 18px 0 4px;
+}
+.daily-controls-title { font-weight: 800; margin: 0 0 10px; color: var(--headline); }
+.daily-levels { margin-bottom: 8px; }
+.daily-controls-note { margin: 0; font-size: .92rem; }
+.next-batch-box {
+  margin-top: 14px; padding: 14px 16px; border-radius: 18px;
+  background: var(--primary-soft); border: 1px solid var(--glass-line);
+}
+.next-batch-title { font-weight: 800; margin: 0 0 10px; }
+.next-batch-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.next-batch-amount { padding: 9px 16px; }
+.next-batch-custom {
+  width: 130px; padding: 10px 12px; border-radius: 14px; font: inherit;
+  border: 1px solid var(--glass-border); background: var(--surface);
+  color: var(--ink);
+}
+.next-batch-btn { margin-top: 12px; }
+.next-batch-note { margin: 10px 0 0; font-size: .92rem; }
+.batch-head { margin: 22px 0 10px; color: var(--headline); }
+body.game-active #daily-controls-practice { display: none; }
+@media (max-width: 560px) {
+  .daily-controls-card { padding: 14px 14px; }
+  .next-batch-custom { width: 118px; }
+  .next-batch-btn { width: 100%; }
+}
+.level-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+.level-stat-card { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px;
+  border-radius: 18px; border: 1px solid var(--glass-border); background: var(--glass);
+  font-weight: 650; color: var(--muted); }
+.level-stat-card strong { color: var(--headline); font-size: 1.05rem; }
+.level-stat-card.active { border-color: var(--accent); box-shadow: var(--glass-highlight), var(--shadow-sm); }
+.level-stat-card .progress-track { margin-top: 8px; }
+.weak-level-group { width: 100%; }
+@media (max-width: 640px) { .level-stats-grid { grid-template-columns: 1fr; } }
