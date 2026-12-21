@@ -15,7 +15,7 @@ A2 শব্দ এসেছে Goethe-Zertifikat A2 Wortliste থেকে
 শুধু A1-এ নেই এমন নতুন শব্দ, যাতে level গুলোর মধ্যে double না হয়।
 B1 শব্দ এসেছে Goethe-Zertifikat B1 Wortliste থেকে
 (https://www.goethe.de/pro/relaunch/prf/de/Goethe-Zertifikat_B1_Wortliste.pdf) —
-শুধু A1/A2-তে নেই এমন নতুন শব্দ। মোট শব্দ: A1 ৮৩৭ + A2 ৭২৪ + B1 ১৯২৬ = ৩৪৮৭।
+শুধু A1/A2-তে নেই এমন নতুন শব্দ। মোট শব্দ: A1 ৮৪১ + A2 ৭৩০ + B1 ১৯২৬ = ৩৪৯৭ (Trennbare Verben ১৬৮টা mark করা, Library-তে আলাদা filter)।
 
 ## Features
 

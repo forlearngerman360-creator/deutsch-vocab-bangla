@@ -1626,15 +1626,17 @@ body.game-active .tab { padding: 8px 14px; }
   .flash-inner { transition: none !important; }
 }
 
-/* ---------- Word-type pill (noun/verb/adjective/...) ---------- */
+/* ---------- Word-type pill (Substantiv/Verb/Adjektiv/...) ---------- */
 .type-pill {
   display: inline-block; vertical-align: middle; margin-left: 6px;
-  font-size: .62rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+  font-size: .66rem; font-weight: 800; letter-spacing: .02em;
   padding: 2.5px 8px; border-radius: 999px; line-height: 1.35; white-space: nowrap;
   background: var(--primary-soft); color: var(--primary-ink);
   border: 1px solid var(--glass-line);
 }
 .type-verb { background: var(--gold-soft); color: var(--gold-ink); }
+.type-separable { background: #ffe9d6; color: #9a4a00; border-color: #f3c48f; }
+html[data-theme="dark"] .type-separable { background: #4a2c10; color: #ffc98a; border-color: #7a4a1c; }
 .type-adjective { background: #f3e8fd; color: #6d28a8; }
 .type-adverb { background: #e2eefc; color: #1d4e89; }
 .type-preposition { background: #fde8e8; color: #9b2226; }

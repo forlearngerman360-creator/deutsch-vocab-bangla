@@ -910,8 +910,9 @@ function contextChipText() {
   const w = c.word;
   const showArticle = c.answered || c.questionType === "meaning";
   const showMeaning = c.answered || c.questionType === "article";
-  return "এখন: " + (showArticle && w.article ? `${w.article} ` : "") + w.word +
-    ` (${wordType(w)})` + (showMeaning ? ` — ${w.meaning}` : "");
+  return "এখন: " + (showArticle && w.article ? `${w.article} ` : "") + displayWord(w) +
+    ` (${typeLabelDe(wordType(w))}${w.separable ? ", trennbar" : ""})` +
+    (showMeaning ? ` — ${w.meaning}` : "");
 }
 
 function updateAskChip() {
@@ -1565,9 +1566,37 @@ function cardTopActions(w, source) {
   return `<div class="card-top-actions">${speakWordBtns(w)}${askTiaPill(w, source)}</div>`;
 }
 
-// Word-type label (AL: every word shows noun/verb/adjective/... beside it).
+// Word-type label (AL: every word shows its type beside it, in GERMAN:
+// Substantiv/Verb/Adjektiv/... — internal keys stay English).
 // data.js only has noun/verb/other, so "other" is mapped to the specific
-// grammar term by word lists; grammar terms stay in English as AL prefers.
+// grammar term by word lists.
+const TYPE_LABELS_DE = {
+  noun: "Substantiv", verb: "Verb", adjective: "Adjektiv",
+  adverb: "Adverb", pronoun: "Pronomen", preposition: "Präposition",
+  conjunction: "Konjunktion", number: "Zahl",
+  "question word": "Fragewort", separable: "Trennbare Verben",
+};
+function typeLabelDe(t) { return TYPE_LABELS_DE[t] || t || ""; }
+// Trennbare Verben: data.js marks separable:"<prefix>"; display with dot
+// notation (auf·stehen) and a "trennbar" badge on the card.
+function displayWord(w) {
+  if (!w || !w.separable) return w ? w.word : "";
+  const word = w.word, prefix = w.separable;
+  if (word.startsWith("(sich) ")) {
+    const rest = word.slice(7);
+    return rest.startsWith(prefix) ? `(sich) ${prefix}·${rest.slice(prefix.length)}` : word;
+  }
+  if (word.startsWith("(") && word.includes("-)"))
+    return `${prefix}·${word.split("-)")[1]}`;
+  if (word.startsWith(prefix))
+    return `${prefix}·${word.slice(prefix.length).trim()}`;
+  return word;
+}
+function separableBadge(w) {
+  return w && w.separable
+    ? ` <span class="type-pill type-separable" title="Trennbares Verb: ${esc(w.separable)} আলাদা হয়ে বাক্যের শেষে যায়">trennbar</span>`
+    : "";
+}
 const TYPE_SETS = {
   adjective: new Set(("gut groß klein neu alt schön wichtig müde jung schnell langsam leicht schwer " +
     "interessant langweilig glücklich traurig freundlich richtig falsch einfach schwierig verheiratet " +
@@ -1588,7 +1617,8 @@ function wordType(w) {
 }
 function typePill(w) {
   const t = wordType(w);
-  return t ? ` <span class="type-pill type-${t.replace(" ", "-")}">${t}</span>` : "";
+  return (t ? ` <span class="type-pill type-${t.replace(" ", "-")}">${typeLabelDe(t)}</span>` : "")
+    + separableBadge(w);
 }
 function totalXp() {
   const pathDone = progress.path && progress.path.done
@@ -1764,7 +1794,7 @@ function renderHome() {
     <article class="word-card">
       ${cardTopActions(w, "home")}
       <div class="word-main">
-        <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+        <div class="word-title">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
         <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
         <div class="word-meaning">${esc(w.meaning)}</div>
         ${examplesHtml(w)}
@@ -1869,8 +1899,9 @@ function renderMyWords() {
   const q = normalizeSearch(myWordsQuery);
   const qExpanded = expandedSearch(myWordsQuery);
   const filtered = !q ? words : words.filter((w) => {
-    const fields = [w.word, `${w.article || ""} ${w.word}`, w.meaning, w.example,
-      w.exampleBn, w.topic, w.level, w.plural || "", wordType(w)];
+    const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`, w.meaning, w.example,
+      w.exampleBn, w.topic, w.level, w.plural || "", wordType(w), typeLabelDe(wordType(w)),
+      w.separable ? "trennbar trennbare verben separable" : ""];
     return fields.map(normalizeSearch).join(" | ").includes(q) ||
       fields.map(expandedSearch).join(" | ").includes(qExpanded);
   });
@@ -1998,7 +2029,7 @@ function startSentenceMaking(words) {
       <article class="learn-card sentence-card">
         ${cardTopActions(w, "mywords")}
         <span class="question-label">✍️ এই শব্দ দিয়ে sentence বানাও</span>
-        <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+        <div class="learn-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
         <div class="learn-meaning">${esc(w.meaning)}</div>
         ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
       </article>
@@ -2111,7 +2142,7 @@ function renderProgress() {
   renderMyWords();
   const weakIds = Object.keys(progress.weak);
   $("weak-list").innerHTML = weakIds.length
-    ? weakIds.map((id) => { const w = wordById(id); return w ? `<span class="chip weak">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakBtn(spokenWord(w))} (${bn(progress.weak[id])} বার ভুল)</span>` : ""; }).join("")
+    ? weakIds.map((id) => { const w = wordById(id); return w ? `<span class="chip weak">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakBtn(spokenWord(w))} (${bn(progress.weak[id])} বার ভুল)</span>` : ""; }).join("")
     : `<span class="muted">কোনো weak শব্দ নেই। দারুণ!</span>`;
 }
 
@@ -2390,25 +2421,28 @@ function renderGrammarDetail(box, topic) {
 let libraryLevel = null; // null = level list, otherwise a level id like "A1"
 let libraryQuery = "";
 let libraryType = "all"; // word-type filter inside a level / search results
-const LIBRARY_TYPE_ORDER = ["noun", "verb", "adjective", "adverb", "preposition",
-  "pronoun", "question word", "number", "conjunction"];
+const LIBRARY_TYPE_ORDER = ["noun", "verb", "separable", "adjective", "adverb",
+  "preposition", "pronoun", "question word", "number", "conjunction"];
 function libraryTypeChips(words) {
   const counts = {};
-  words.forEach((w) => { const t = wordType(w); counts[t] = (counts[t] || 0) + 1; });
+  words.forEach((w) => { const t = wordType(w); counts[t] = (counts[t] || 0) + 1;
+    if (w.separable) counts.separable = (counts.separable || 0) + 1; });
   const types = LIBRARY_TYPE_ORDER.filter((t) => counts[t]);
   if (!types.length) return "";
   const chip = (value, label, count) =>
     `<button class="lib-type-chip${libraryType === value ? " active" : ""}" data-library-type="${value}" type="button" aria-pressed="${libraryType === value}">${label} <span class="lib-type-count">${bn(count)}</span></button>`;
-  return `<div class="lib-type-filter" role="group" aria-label="Word type filter">${
-    chip("all", "All", words.length)}${types.map((t) =>
-      chip(t, t.charAt(0).toUpperCase() + t.slice(1), counts[t])).join("")}</div>`;
+  return `<div class="lib-type-filter" role="group" aria-label="Wortart filter">${
+    chip("all", "Alle", words.length)}${types.map((t) =>
+      chip(t, typeLabelDe(t), counts[t])).join("")}</div>`;
 }
 function wireLibraryTypeChips(box) {
   box.querySelectorAll("[data-library-type]").forEach((b) =>
     b.addEventListener("click", () => { libraryType = b.dataset.libraryType; preserveScroll(() => renderLibrary()); }));
 }
 function filterByLibraryType(words) {
-  return libraryType === "all" ? words : words.filter((w) => wordType(w) === libraryType);
+  if (libraryType === "all") return words;
+  if (libraryType === "separable") return words.filter((w) => w.separable);
+  return words.filter((w) => wordType(w) === libraryType);
 }
 
 function normalizeSearch(value) {
@@ -2432,8 +2466,9 @@ function searchWords(query) {
   if (!q) return [];
   const scored = [];
   for (const w of WORDS) {
-    const fields = [w.word, `${w.article || ""} ${w.word}`, w.meaning, w.example,
-      w.exampleBn, w.topic, w.level, w.plural || "", wordType(w)];
+    const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`, w.meaning, w.example,
+      w.exampleBn, w.topic, w.level, w.plural || "", wordType(w), typeLabelDe(wordType(w)),
+      w.separable ? "trennbar trennbare verben separable" : ""];
     const hay = fields.map(normalizeSearch).join(" | ");
     const hayExpanded = fields.map(expandedSearch).join(" | ");
     if (!hay.includes(q) && !hayExpanded.includes(qExpanded)) continue;
@@ -2471,7 +2506,7 @@ function libraryWordCard(w, opts = {}) {
     <article class="word-card">
       ${cardTopActions(w, opts.myWords ? "mywords" : "library")}
       <div class="word-main">
-        <div class="word-title">${articleChip(w)}${esc(w.word)}${typePill(w)}${
+        <div class="word-title">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}${
           opts.myWords && weakCount ? ` <span class="weak-badge">↻ weak · ${bn(weakCount)} বার ভুল</span>` : ""}</div>
         <div class="word-meta">${esc(w.level)} · ${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}${
           progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}${
@@ -2490,6 +2525,10 @@ let aiDict = null; // { query, status: loading|done|error, result, error }
 function aiDictCache() {
   try { return JSON.parse(localStorage.getItem("dw-ai-dict-v2") || "{}"); }
   catch (e) { return {}; }
+}
+function knownWord(word) {
+  const bare = String(word || "").replace(/^\(sich\) /, "").toLowerCase();
+  return WORDS.find((w) => w.word.replace(/^\(sich\) /, "").toLowerCase() === bare) || null;
 }
 function aiDictCard(d) {
   const rows = [];
@@ -2517,7 +2556,7 @@ function aiDictCard(d) {
       <div class="card-top-actions">${speakBtns(d.article ? `${d.article} ${d.word}` : d.word, d.example)}
       <button class="ask-tia-pill" data-ai-ask type="button" title="Tia-কে জিজ্ঞেস করো" aria-label="Ask Tia about ${esc(d.word)}"><img src="${TIA_ASSETS.logo}" alt="" aria-hidden="true">Ask Tia</button></div>
       <div class="word-main">
-        <div class="word-title">${d.article ? `<span class="art ${esc(d.article)}">${esc(d.article)}</span> ` : ""}${esc(d.word)}${d.label ? ` <span class="type-pill type-${esc(d.label.replace(" ", "-"))}">${esc(d.label)}</span>` : ""} <span class="ai-answer-badge">AI উত্তর</span></div>
+        <div class="word-title">${d.article ? `<span class="art ${esc(d.article)}">${esc(d.article)}</span> ` : ""}${esc(displayWord(knownWord(d.word) || d))}${d.label ? ` <span class="type-pill type-${esc(d.label.replace(" ", "-"))}">${esc(typeLabelDe(d.label))}</span>` : ""}${separableBadge(knownWord(d.word))} <span class="ai-answer-badge">AI উত্তর</span></div>
         <div class="word-meta">${d.level ? `${esc(d.level)} (আনুমানিক)` : "AI dictionary"}${d.plural ? ` · Plural: ${esc(d.plural)}` : ""}</div>
         <div class="word-meaning">${esc(d.meaning)}</div>
         ${d.example ? `<div class="word-example"><span class="de">${esc(d.example)}</span><br><span class="bn">${esc(d.exampleBn || "")}</span></div>` : ""}
@@ -3088,9 +3127,9 @@ function stageQuestions(unit, node) {
     confusableDistractors(w, 3, key).map((x) => x[key]);
   const meaningQ = (w) => {
     const options = shuffle([w.meaning, ...distractors(w, "meaning")]);
-    return { kind: "অর্থ", word: w, prompt: `<b>${esc(w.word)}</b>${typePill(w)} — বাংলা অর্থ কোনটা?`,
+    return { kind: "অর্থ", word: w, prompt: `<b>${esc(displayWord(w))}</b>${typePill(w)} — বাংলা অর্থ কোনটা?`,
       options, answer: options.indexOf(w.meaning),
-      explain: `${w.article ? articleChip(w) : ""}<b>${esc(w.word)}</b> মানে ${esc(w.meaning)}।` };
+      explain: `${w.article ? articleChip(w) : ""}<b>${esc(displayWord(w))}</b> মানে ${esc(w.meaning)}।` };
   };
   const articleQ = (w) => {
     const options = ["der", "die", "das"];
@@ -3297,7 +3336,7 @@ function startLesson(unit, node) {
         <article class="learn-card">
           ${cardTopActions(w, "library")}
           <span class="question-label">📖 নতুন শব্দ</span>
-          <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+          <div class="learn-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
           <div class="learn-meaning">${esc(w.meaning)}</div>
           ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
           ${examplesHtml(w, "learn-example")}
@@ -3425,7 +3464,7 @@ function startLearnNode(unit, node) {
       <p class="game-question">এই ধাপের ${bn(words.length)}টা শব্দ দেখা শেষ 📖</p>
       <p class="muted">${bn(marked)}টা “শিখেছি” হিসাবে mark করা আছে। পরের ধাপে এবার চিনতে পারো কিনা দেখা যাক!</p>
       <div class="learn-summary-chips">${words.map((w) =>
-        `<span class="chip">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakBtn(spokenWord(w))}</span>`).join("")}</div>
+        `<span class="chip">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakBtn(spokenWord(w))}</span>`).join("")}</div>
       <div class="combined-actions">
         <button class="btn btn-ghost btn-large" id="learn-again" type="button">আবার দেখো</button>
         <button class="btn btn-primary btn-large" id="learn-finish" type="button">শেষ করো ✓</button>
@@ -3452,7 +3491,7 @@ function startLearnNode(unit, node) {
       <article class="learn-card">
         ${cardTopActions(w, "library")}
         <span class="question-label">📖 শেখো · ${esc(unit.title)}</span>
-        <div class="learn-word">${articleChip(w)}${esc(w.word)}${typePill(w)}</div>
+        <div class="learn-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
         <div class="learn-meaning">${esc(w.meaning)}</div>
         ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
         ${examplesHtml(w, "learn-example")}
@@ -3655,7 +3694,7 @@ function startQuiz(kind, opts = {}) {
     const row = (r) => `
       <li class="result-row ${r.correct ? "ok" : "bad"}">
         <span class="result-mark">${r.correct ? "✓" : "✗"}</span>
-        <span class="result-word">${articleChip(r.w)}${esc(r.w.word)}${typePill(r.w)} ${speakBtn(spokenWord(r.w))} <small>(${esc(r.w.meaning)})</small></span>
+        <span class="result-word">${articleChip(r.w)}${esc(displayWord(r.w))}${typePill(r.w)} ${speakBtn(spokenWord(r.w))} <small>(${esc(r.w.meaning)})</small></span>
         <span class="result-detail">${r.correct
           ? `ঠিক উত্তর: ${esc(r.rightAnswer)}`
           : `তুমি দিয়েছিলে: ${esc(r.given)} · ঠিক উত্তর: ${esc(r.rightAnswer)}`}</span>
@@ -3718,11 +3757,11 @@ function startQuiz(kind, opts = {}) {
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
             <span class="question-label">Article + অর্থ</span>
-            <div class="flash-word">${esc(w.word)}${typePill(w)} ${speakBtn(w.word, "উচ্চারণ শোনো", "data-speak-front")}</div>
+            <div class="flash-word">${esc(displayWord(w))}${typePill(w)} ${speakBtn(w.word, "উচ্চারণ শোনো", "data-speak-front")}</div>
             <div class="flash-hint" id="combined-hint">নিচে article আর অর্থ বেছে নাও</div>
           </div>
           <div class="flash-face flash-back-face">
-            <div class="flash-word">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
+            <div class="flash-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             ${examplesHtml(w, "flash-example")}
@@ -3808,7 +3847,7 @@ function startQuiz(kind, opts = {}) {
         ? "✓ Correct! +১০ XP — কার্ডে click করে details দেখো ↻"
         : `✗ ${!articleOk && !meaningOk ? "article আর অর্থ দুইটাই ভুল।"
             : !articleOk ? "article টা ভুল হয়েছে।" : "অর্থটা ভুল হয়েছে।"}
-           ঠিক উত্তর: ${articleChip(w)}${esc(w.word)} — ${esc(w.meaning)}।
+           ঠিক উত্তর: ${articleChip(w)}${esc(displayWord(w))} — ${esc(w.meaning)}।
            কার্ডে click করে details দেখো ↻`;
       q("combined-hint").textContent = "কার্ডে click করে details দেখো ↻";
       q("game-feedback").insertAdjacentHTML("beforeend", ` ${speakWordBtns(w)}`);
@@ -3844,7 +3883,7 @@ function startQuiz(kind, opts = {}) {
       <div class="game-progress">প্রশ্ন ${bn(i + 1)}/${bn(questions.length)} · Score ${bn(score)}</div>
       <div class="progress-track"><div class="progress-fill" data-progress="${Math.round((i / questions.length) * 100)}" style="width:${Math.round((i / questions.length) * 100)}%"></div></div>
       <span class="question-label">${bnDe ? "বাংলা → German" : "German → বাংলা"}</span>
-      <div class="game-question">${bnDe ? esc(w.meaning) : `${hideArticle ? "" : articleChip(w)}${esc(w.word)}${typePill(w)} ${speakBtn(hideArticle ? w.word : spokenWord(w))}`}</div>
+      <div class="game-question">${bnDe ? esc(w.meaning) : `${hideArticle ? "" : articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakBtn(hideArticle ? w.word : spokenWord(w))}`}</div>
       <div class="game-hint">${bnDe ? "এর German শব্দ কোনটা?" : "এর বাংলা অর্থ কোনটা?"}</div>
       <div class="answer-list">${options.map((o, idx) =>
         `<button class="answer-btn answer-option" data-answer-id="${o.id}"><span class="option-num">${bn(idx + 1)}</span><span>${bnDe ? `${hideArticle ? "" : articleChip(o)}${esc(o.word)}` : esc(o.meaning)}</span></button>`).join("")}</div>
@@ -3894,10 +3933,10 @@ function startQuiz(kind, opts = {}) {
             : w.meaning,
         });
         q("game-feedback").innerHTML = correct
-          ? `✓ Correct! +১০ XP${w.article ? ` · ${articleChip(w)}${esc(w.word)}` : ""}`
+          ? `✓ Correct! +১০ XP${w.article ? ` · ${articleChip(w)}${esc(displayWord(w))}` : ""}`
           : `✗ ভুল। ঠিক উত্তর: ${bnDe
-              ? `${articleChip(w)}${esc(w.word)} — ${esc(w.meaning)}`
-              : `${esc(w.meaning)}${w.article ? ` (${articleChip(w)}${esc(w.word)})` : ""}`}`;
+              ? `${articleChip(w)}${esc(displayWord(w))} — ${esc(w.meaning)}`
+              : `${esc(w.meaning)}${w.article ? ` (${articleChip(w)}${esc(displayWord(w))})` : ""}`}`;
         if (correct) { sfx.correct(); setMascot(mascotId, "happy", pick(MASCOT_PRAISE)); }
         else { sfx.wrong(); setMascot(mascotId, "sad", pick(MASCOT_COMFORT)); }
         q("game-feedback").insertAdjacentHTML("beforeend", ` ${speakWordBtns(w)}`);
@@ -4000,11 +4039,11 @@ function startFlashcards(opts = {}) {
         <div class="flash-inner">
           <div class="flash-face flash-front-face">
             <span class="question-label">Flashcard</span>
-            <div class="flash-word">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakBtn(spokenWord(w))}</div>
+            <div class="flash-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakBtn(spokenWord(w))}</div>
             <div class="flash-hint">অর্থ দেখতে কার্ডে click করো ↻</div>
           </div>
           <div class="flash-face flash-back-face">
-            <div class="flash-back-word">${articleChip(w)}${esc(w.word)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
+            <div class="flash-back-word">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
             <div class="flash-meaning">${esc(w.meaning)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             ${examplesHtml(w, "flash-example")}
