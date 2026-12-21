@@ -1610,6 +1610,8 @@ function dailyControlsHtml(source) {
     <p class="daily-controls-title">আজ কোন level-এর শব্দ শিখবে?</p>
     <div class="grammar-levels daily-levels" role="group" aria-label="আজকের শব্দের level">${levelBtns}</div>
     <p class="muted daily-controls-note">প্রতিটা level-এর আজকের set আলাদা — A1 শেষ করে A2-তে গেলেও A1-এর set হারাবে না, আবার ফিরে আসা যাবে। Practice-এ শুধু বেছে নেওয়া level-এর শব্দই আসবে।</p>
+    <p class="muted daily-controls-note">Daily target: ${LEVELS.filter((l) => l.available).map((l) => `${l.id} ${bn(dailyTargetFor(l.id))}টা`).join(" · ")} — বদলাতে Settings-এ যাও।</p>
+    <p class="muted daily-controls-note">💡 A2/B1 set যারা ওই level-এ পৌঁছেছে/advanced তাদের জন্য; beginner হলে normal A1 process-টাই recommended।</p>
     ${batchHtml}
   </div>`;
 }
@@ -2499,6 +2501,19 @@ function validCustomTarget(value) {
   return Number.isFinite(n) && n >= 1 && n <= 100 ? n : null;
 }
 
+async function setDailyTarget(level, n) {
+  const valid = validCustomTarget(n);
+  if (!valid || !LEVELS.some((l) => l.id === level)) return;
+  if (!progress.dailyTargets) progress.dailyTargets = {};
+  progress.dailyTargets[level] = valid;
+  if (level === progress.level) progress.dailyTarget = valid;
+  await persist();
+  renderSettings();
+  renderProgress();
+  renderDailyControls();
+  showToast(`${level}-এর daily target এখন ${bn(valid)}টা শব্দ ✓`);
+}
+
 function renderSettings() {
   const nameInput = $("settings-name");
   if (nameInput && document.activeElement !== nameInput) {
@@ -2508,13 +2523,35 @@ function renderSettings() {
     <button class="option ${progress.level === l.id ? "selected" : ""}" data-level="${l.id}" ${l.available ? "" : "disabled"}>
       ${l.label}${l.available ? "" : " (শীঘ্রই আসছে)"}
     </button>`).join("");
-  const levelTarget = dailyTargetFor(progress.level);
-  document.querySelectorAll("#settings-targets .option").forEach((b) => {
-    b.classList.toggle("selected", Number(b.dataset.target) === levelTarget);
-  });
-  const customInput = $("settings-custom-target");
-  if (customInput && document.activeElement !== customInput) {
-    customInput.value = [5, 10, 15, 20].includes(levelTarget) ? "" : levelTarget;
+  const targetsBox = $("settings-level-targets");
+  if (targetsBox) {
+    targetsBox.innerHTML = LEVELS.filter((l) => l.available).map((l) => {
+      const cur = dailyTargetFor(l.id);
+      return `<div class="level-target-row" data-level-target-row="${l.id}">
+        <p class="level-target-head"><strong>${l.id}</strong>
+          <span class="muted">এখন প্রতিদিন <strong>${bn(cur)}টা</strong> শব্দ</span></p>
+        <div class="option-row" role="group" aria-label="${l.id} প্রতিদিন কয়টা শব্দ">
+          ${[5, 10, 15, 20].map((n) => `<button class="option${cur === n ? " selected" : ""}"
+            data-level-target="${l.id}" data-target="${n}" type="button">${bn(n)}টা</button>`).join("")}
+        </div>
+        <div class="custom-target-row">
+          <label for="settings-custom-${l.id}">${l.id}-এর জন্য নিজের সংখ্যা (১–১০০):</label>
+          <input id="settings-custom-${l.id}" type="number" min="1" max="100" placeholder="৩০"
+            value="${[5, 10, 15, 20].includes(cur) ? "" : cur}">
+          <button class="btn btn-ghost" type="button" data-level-custom-btn="${l.id}">এই সংখ্যাটাই নাও</button>
+        </div>
+      </div>`;
+    }).join("");
+    targetsBox.querySelectorAll("[data-level-target]").forEach((b) =>
+      b.addEventListener("click", () =>
+        setDailyTarget(b.dataset.levelTarget, Number(b.dataset.target))));
+    targetsBox.querySelectorAll("[data-level-custom-btn]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const input = $(`settings-custom-${b.dataset.levelCustomBtn}`);
+        const n = validCustomTarget(input && input.value);
+        if (!n) { if (input) input.focus(); return; }
+        setDailyTarget(b.dataset.levelCustomBtn, n);
+      }));
   }
   document.querySelectorAll("#settings-levels .option").forEach((b) => {
     b.addEventListener("click", () => switchDailyLevel(b.dataset.level));
@@ -5268,17 +5305,6 @@ function wireApp() {
     mySearchClear.classList.add("hidden");
     preserveScroll(() => renderMyWords());
   });
-  document.querySelectorAll("#settings-targets .option").forEach((b) => {
-    b.addEventListener("click", async () => {
-      progress.dailyTarget = Number(b.dataset.target);
-      if (!progress.dailyTargets) progress.dailyTargets = {};
-      progress.dailyTargets[progress.level] = progress.dailyTarget;
-      await persist();
-      renderSettings();
-      renderProgress();
-      renderDailyControls();
-    });
-  });
   $("settings-name-btn").addEventListener("click", async () => {
     const input = $("settings-name");
     const msg = $("settings-name-msg");
@@ -5296,17 +5322,6 @@ function wireApp() {
     msg.textContent = `হয়ে গেছে! এখন থেকে Tia তোমাকে ${name.split(" ")[0]} বলে ডাকবে। 🦜`;
     renderHeaderName();
     renderHome();
-  });
-  $("settings-custom-target-btn").addEventListener("click", async () => {
-    const n = validCustomTarget($("settings-custom-target").value);
-    if (!n) { $("settings-custom-target").focus(); return; }
-    progress.dailyTarget = n;
-    if (!progress.dailyTargets) progress.dailyTargets = {};
-    progress.dailyTargets[progress.level] = n;
-    await persist();
-    renderSettings();
-    renderProgress();
-    renderDailyControls();
   });
   $("library-btn").addEventListener("click", openLibrary);
   const searchInput = $("vocab-search-input");

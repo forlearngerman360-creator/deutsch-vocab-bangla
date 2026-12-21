@@ -2481,3 +2481,8 @@ body.game-active #daily-controls-practice { display: none; }
 .level-stat-card .progress-track { margin-top: 8px; }
 .weak-level-group { width: 100%; }
 @media (max-width: 640px) { .level-stats-grid { grid-template-columns: 1fr; } }
+.level-target-row { padding: 14px 0; border-top: 1px solid var(--border); }
+.level-target-row:first-child { border-top: 0; padding-top: 4px; }
+.level-target-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin: 0; }
+.level-target-head strong:first-child { font-size: 1.1rem; color: var(--headline); }
+.level-target-row .option-row { margin-top: 10px; }
