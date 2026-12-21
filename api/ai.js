@@ -8,7 +8,7 @@
 // keeps working normally; the Ask-Tia panel shows a friendly Bengali note.
 
 const ACTIONS = ["chat", "example", "explain", "check", "dictionary", "sentence"];
-const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice", "mywords", "sentence"];
+const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice", "mywords", "sentence", "extension"];
 const LEVELS = ["A1", "A2", "B1"];
 
 // Best-effort per-IP rate limiting. Serverless instances are ephemeral, so
@@ -68,12 +68,14 @@ function sanitizeHistory(raw, max = 6) {
 function validate(body) {
   if (!body || typeof body !== "object") return null;
   const action = ACTIONS.includes(body.action) ? body.action : "chat";
-  const message = cleanStr(body.message, 500);
+  const context = sanitizeContext(body.context);
+  // Extension batch gloss (15 sentences) needs a longer message than chat.
+  const message = cleanStr(body.message, context.source === "extension" ? 4000 : 500);
   if ((action === "chat" || action === "check" || action === "dictionary" || action === "sentence") && !message) return null;
   return {
     action,
     message,
-    context: sanitizeContext(body.context),
+    context,
     history: sanitizeHistory(body.history),
   };
 }
@@ -208,11 +210,6 @@ async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "method_not_allowed" });
   }
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(503).json({ error: "ai_not_configured" });
-  }
-
   let body = req.body;
   if (typeof body === "string") {
     try { body = JSON.parse(body); } catch (e) { body = null; }
@@ -222,6 +219,15 @@ async function handler(req, res) {
   }
   const input = validate(body);
   if (!input) return res.status(400).json({ error: "bad_request" });
+
+  // The subtitle extension uses its OWN Gemini key/account when configured
+  // (GEMINI_API_KEY_EXTENSION), so anime watching never eats the website
+  // users' Ask-Tia quota. Falls back to the main key until it is set.
+  const apiKey = (input.context.source === "extension" &&
+    process.env.GEMINI_API_KEY_EXTENSION) || process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({ error: "ai_not_configured" });
+  }
 
   const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown")
     .split(",")[0].trim();
