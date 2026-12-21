@@ -2451,10 +2451,12 @@ body.detail-open { overflow: hidden; }
 .daily-controls-title { font-weight: 800; margin: 0 0 10px; color: var(--headline); }
 .daily-levels { margin-bottom: 8px; }
 .daily-controls-note { margin: 0; font-size: .92rem; }
-.next-batch-box {
+.next-batch-box, .daily-amount-box {
   margin-top: 14px; padding: 14px 16px; border-radius: 18px;
   background: var(--primary-soft); border: 1px solid var(--glass-line);
 }
+.daily-amount { padding: 9px 16px; }
+.daily-amount-custom-btn { padding: 9px 14px; }
 .next-batch-title { font-weight: 800; margin: 0 0 10px; }
 .next-batch-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .next-batch-amount { padding: 9px 16px; }

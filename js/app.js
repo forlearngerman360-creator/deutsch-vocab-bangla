@@ -1157,7 +1157,7 @@ let setupChoice = { level: "A1", dailyTarget: 10 };
 
 function defaultProgress() {
   return {
-    setupDone: false, level: "A1", dailyTarget: 10,
+    setupDone: false, level: "A1", highestLevel: "A1", dailyTarget: 10,
     dailyTargets: { A1: 10, A2: 10, B1: 10 }, name: "",
     learned: [], learnedAt: {}, weak: {}, today: null, todayByLevel: {},
     streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
@@ -1173,6 +1173,11 @@ function sanitizeProgress(raw) {
   const p = { ...defaultProgress(), ...(raw && typeof raw === "object" ? raw : {}) };
   const validIds = new Set(WORDS.map((w) => w.id));
   if (!LEVELS.some((l) => l.id === p.level && l.available)) p.level = "A1";
+  // Highest level the account has reached (setup choice or a level the
+  // user already entered) — used to skip the beginner reminder.
+  const levelIdx = (id) => LEVELS.findIndex((l) => l.id === id);
+  p.highestLevel = LEVELS.some((l) => l.id === p.highestLevel && l.available) &&
+    levelIdx(p.highestLevel) > levelIdx(p.level) ? p.highestLevel : p.level;
   p.dailyTarget = validCustomTarget(p.dailyTarget) || 10;
   p.learned = Array.isArray(p.learned)
     ? [...new Set(p.learned.filter((id) => validIds.has(id)))] : [];
@@ -1556,16 +1561,111 @@ async function addNextBatch(level, amount) {
   await persist();
   return ids.length;
 }
+// Changing a level's daily amount applies to today's set right away
+// (Alamin bug report: A2/B1 showed no amount selector until the target
+// was finished). Not started yet -> set becomes exactly n words.
+// In progress -> learned words always stay; unlearned words are added
+// or trimmed to reach n (never below the already-learned count).
+// Once extra batches exist, today's total is left alone and the new
+// amount applies from tomorrow / the next fresh set.
+function resizeTodaySetForTarget(level, n) {
+  const entry = progress.todayByLevel && progress.todayByLevel[level];
+  if (!entry || entry.date !== todayStr() || !Array.isArray(entry.ids))
+    return null; // no set today yet: freshDaySet will use the new target
+  const batches = entry.batches && entry.batches.length
+    ? entry.batches : (entry.ids.length ? [{ ids: entry.ids }] : []);
+  if (batches.length > 1) return entry.ids.length;
+  const learnedIds = entry.ids.filter((id) => progress.learned.includes(id));
+  let ids;
+  if (n > entry.ids.length) {
+    const pool = WORDS.filter((w) => w.level === level &&
+      !progress.learned.includes(w.id) && !entry.ids.includes(w.id));
+    ids = [...entry.ids,
+      ...pool.slice(0, n - entry.ids.length).map((w) => w.id)];
+  } else {
+    let unlearnedSlots = Math.max(0, n - learnedIds.length);
+    ids = entry.ids.filter((id) => {
+      if (progress.learned.includes(id)) return true;
+      if (unlearnedSlots > 0) { unlearnedSlots -= 1; return true; }
+      return false;
+    });
+  }
+  entry.ids = ids;
+  entry.batches = ids.length ? [{ ids: [...ids] }] : [];
+  if (level === progress.level) syncLegacyToday();
+  return ids.length;
+}
+// Beginner reminder for A2/B1 (Alamin): warn only when the previous
+// level is not finished yet. Finished = learned >= 90% of that level's
+// words, or the account has already reached/passed the target level
+// (progress.highestLevel). Reminder only — entering is always allowed.
+function levelIndexOf(id) {
+  return LEVELS.findIndex((l) => l.id === id);
+}
+function previousLevelUnfinished(level) {
+  const idx = levelIndexOf(level);
+  if (idx <= 0) return null;
+  if (levelIndexOf(progress.highestLevel || progress.level) >= idx)
+    return null; // already reached/passed this level: no warning
+  const prev = LEVELS[idx - 1].id;
+  const st = levelStats(prev);
+  if (st.total && st.learned / st.total >= 0.9) return null;
+  return { prev, learned: st.learned, total: st.total, pct: st.pct };
+}
+function confirmLevelReminder(level, info) {
+  return new Promise((resolve) => {
+    if (document.querySelector(".level-reminder-overlay")) {
+      resolve(false);
+      return;
+    }
+    const overlay = document.createElement("div");
+    overlay.className = "ask-overlay pw-overlay level-reminder-overlay";
+    overlay.innerHTML = `
+      <div class="ask-sheet pw-sheet" role="dialog" aria-modal="true"
+        aria-label="${level} নতুনদের জন্য recommended না">
+        <h2 class="pw-title">⚠️ ${level} নতুনদের জন্য recommended না</h2>
+        <p class="pw-text">তোমার ${info.prev} এখনো শেষ হয়নি — ${bn(info.learned)}/${bn(info.total)}টা শব্দ শেখা হয়েছে (${bn(info.pct)}%)।
+          ধাপে ধাপে ${info.prev} শেষ করে ${level}-এ গেলেই সবচেয়ে ভালো শেখা হবে।
+          তবু চাইলে এখনই ${level}-এ যেতে পারো, কোনো বাধা নেই।</p>
+        <button class="btn btn-primary btn-wide level-reminder-continue" type="button">তবু ${level}-এ যাও →</button>
+        <button class="btn btn-ghost btn-wide pw-skip level-reminder-cancel" type="button">না, ${info.prev}-তেই থাকি</button>
+      </div>`;
+    document.body.appendChild(overlay);
+    const finish = (ok) => {
+      document.removeEventListener("keydown", onKey);
+      overlay.remove();
+      resolve(ok);
+    };
+    const onKey = (e) => { if (e.key === "Escape") finish(false); };
+    document.addEventListener("keydown", onKey);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) finish(false);
+    });
+    overlay.querySelector(".level-reminder-continue")
+      .addEventListener("click", () => finish(true));
+    const cancelBtn = overlay.querySelector(".level-reminder-cancel");
+    cancelBtn.addEventListener("click", () => finish(false));
+    cancelBtn.focus();
+  });
+}
 async function switchDailyLevel(level) {
-  if (!LEVELS.some((l) => l.id === level && l.available)) return;
+  if (!LEVELS.some((l) => l.id === level && l.available)) return false;
+  if (level !== progress.level) {
+    const unfinished = previousLevelUnfinished(level);
+    if (unfinished && !(await confirmLevelReminder(level, unfinished)))
+      return false; // stayed on the previous level
+  }
   if (activeGame) exitGame();
   progress.level = level;
+  if (levelIndexOf(level) > levelIndexOf(progress.highestLevel || "A1"))
+    progress.highestLevel = level;
   progress.dailyTarget = dailyTargetFor(level);
   ensureTodaySet(level);
   syncLegacyToday();
   await persist();
   preserveScroll(() => renderAll());
   showToast(`${level}-এর আজকের শব্দ দেখাচ্ছি 📚`);
+  return true;
 }
 
 // Level selector + next-batch panel, shown on Home and Practice.
@@ -1586,6 +1686,23 @@ function dailyControlsHtml(source) {
       data-daily-level="${l.id}" type="button" aria-pressed="${l.id === level}">
       ${l.id}<span class="grammar-level-count">${label}</span></button>`;
   }).join("");
+  // Daily amount selector: always visible for the active level (A1/A2/B1
+  // alike), not only after the target is finished. Picking an amount
+  // sets that level's daily target and resizes today's set immediately.
+  const curTarget = dailyTargetFor(level);
+  const amountHtml = `<div class="daily-amount-box">
+      <p class="next-batch-title">${level}-এ আজ কয়টা শব্দ শিখবে? <span class="muted">(এখন ${bn(curTarget)}টা)</span></p>
+      <div class="next-batch-row" role="group" aria-label="${level} আজ কয়টা শব্দ">
+        ${[5, 10, 15, 20].map((n) => `<button class="option daily-amount${curTarget === n ? " selected" : ""}"
+          data-daily-amount="${n}" type="button" aria-pressed="${curTarget === n}">${bn(n)}টা</button>`).join("")}
+        <input class="next-batch-custom daily-amount-custom" type="number" min="1" max="100"
+          placeholder="নিজের সংখ্যা" aria-label="${level}-এর জন্য নিজের মতো সংখ্যা (১–১০০)"
+          value="${[5, 10, 15, 20].includes(curTarget) ? "" : curTarget}">
+        <button class="btn btn-ghost daily-amount-custom-btn" data-daily-amount-custom
+          type="button">এই সংখ্যাটাই নাও</button>
+      </div>
+      <p class="muted next-batch-note">সংখ্যা বদলালেই আজকের ${level} set সাথে সাথে বদলে যাবে; শেখা শব্দ বাদ যাবে না। অন্য level-এর হিসাব বদলাবে না।</p>
+    </div>`;
   let batchHtml = "";
   if (state.batchComplete && state.remaining > 0) {
     batchHtml = `<div class="next-batch-box">
@@ -1610,8 +1727,9 @@ function dailyControlsHtml(source) {
     <p class="daily-controls-title">আজ কোন level-এর শব্দ শিখবে?</p>
     <div class="grammar-levels daily-levels" role="group" aria-label="আজকের শব্দের level">${levelBtns}</div>
     <p class="muted daily-controls-note">প্রতিটা level-এর আজকের set আলাদা — A1 শেষ করে A2-তে গেলেও A1-এর set হারাবে না, আবার ফিরে আসা যাবে। Practice-এ শুধু বেছে নেওয়া level-এর শব্দই আসবে।</p>
-    <p class="muted daily-controls-note">Daily target: ${LEVELS.filter((l) => l.available).map((l) => `${l.id} ${bn(dailyTargetFor(l.id))}টা`).join(" · ")} — বদলাতে Settings-এ যাও।</p>
+    <p class="muted daily-controls-note">Daily target: ${LEVELS.filter((l) => l.available).map((l) => `${l.id} ${bn(dailyTargetFor(l.id))}টা`).join(" · ")} — নিচে থেকেই বদলানো যাবে, Settings-এও আছে।</p>
     <p class="muted daily-controls-note">💡 A2/B1 set যারা ওই level-এ পৌঁছেছে/advanced তাদের জন্য; beginner হলে normal A1 process-টাই recommended।</p>
+    ${amountHtml}
     ${batchHtml}
   </div>`;
 }
@@ -1627,6 +1745,21 @@ function renderDailyControls() {
         if (b.dataset.dailyLevel !== progress.level)
           switchDailyLevel(b.dataset.dailyLevel);
       }));
+    box.querySelectorAll("[data-daily-amount]").forEach((b) =>
+      b.addEventListener("click", () =>
+        setDailyTarget(progress.level, Number(b.dataset.dailyAmount))));
+    const amountCustom = box.querySelector(".daily-amount-custom");
+    const amountCustomBtn = box.querySelector("[data-daily-amount-custom]");
+    const applyAmountCustom = () => {
+      const n = validCustomTarget(amountCustom && amountCustom.value);
+      if (!n) { if (amountCustom) amountCustom.focus(); return; }
+      setDailyTarget(progress.level, n);
+    };
+    if (amountCustomBtn)
+      amountCustomBtn.addEventListener("click", applyAmountCustom);
+    if (amountCustom) amountCustom.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") applyAmountCustom();
+    });
     box.querySelectorAll("[data-batch-amount]").forEach((b) =>
       b.addEventListener("click", () => {
         batchAmountChoice[source] = Number(b.dataset.batchAmount);
@@ -2507,10 +2640,12 @@ async function setDailyTarget(level, n) {
   if (!progress.dailyTargets) progress.dailyTargets = {};
   progress.dailyTargets[level] = valid;
   if (level === progress.level) progress.dailyTarget = valid;
+  // Apply to today's set immediately (learned words are never dropped).
+  resizeTodaySetForTarget(level, valid);
   await persist();
+  preserveScroll(() => renderHome()); // word list + goal + controls
   renderSettings();
   renderProgress();
-  renderDailyControls();
   showToast(`${level}-এর daily target এখন ${bn(valid)}টা শব্দ ✓`);
 }
 
@@ -5221,6 +5356,7 @@ function wireSetup() {
   });
   $("setup-done").addEventListener("click", async () => {
     progress.level = setupChoice.level;
+    progress.highestLevel = setupChoice.level;
     progress.dailyTarget = setupChoice.dailyTarget;
     if (!progress.dailyTargets) progress.dailyTargets = {};
     progress.dailyTargets[setupChoice.level] = setupChoice.dailyTarget;
