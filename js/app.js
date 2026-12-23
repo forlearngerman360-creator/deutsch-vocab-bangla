@@ -975,6 +975,15 @@ const exampleCycle = {}; // wordId -> next cached example index to serve
 const ASK_CHAT_MAX = 30, ASK_MSG_MAX = 60;
 let askChats = null; // { activeId, chats: [{id,title,createdAt,updatedAt,context,messages}] }
 let askChatsOwner = "__unset__";
+// Isolation guard (AL): progress in memory belongs to exactly one uid.
+// During an account switch the old progress object must never be read as
+// the new user's, nor saved into the new user's document.
+let progressOwner = ""; // uid that `progress` was loaded for ("" = none)
+let askGeneration = 0; // bumped on every account change; in-flight AI
+                       // replies from the previous account are discarded
+function currentAskOwner() {
+  return (typeof user !== "undefined" && user && user.uid) || "guest";
+}
 
 function cleanAskChats(raw) {
   const cleanCtx = (c) => {
@@ -1054,13 +1063,22 @@ function restoreAskContext(ctx) {
 }
 
 function loadAskChats() {
-  const owner = (typeof user !== "undefined" && user && user.uid) || "guest";
+  const owner = currentAskOwner();
   if (askChats && askChatsOwner === owner) return askChats;
   askChatsOwner = owner;
-  if (owner !== "guest" && typeof progress !== "undefined" && progress) {
-    askChats = cleanAskChats(progress.tiaChats);
-    progress.tiaChats = askChats;
+  if (owner !== "guest") {
+    // Only ever read chats from progress loaded for THIS uid. While the
+    // new account's progress is still loading, start empty rather than
+    // showing (or later saving) the previous user's chats.
+    if (typeof progress !== "undefined" && progress && progressOwner === owner) {
+      askChats = cleanAskChats(progress.tiaChats);
+      progress.tiaChats = askChats;
+    } else {
+      askChats = cleanAskChats(null);
+    }
   } else {
+    // Guest chats stay in their own key: never merged into an account,
+    // and an account's chats never fall back into the guest store.
     try { askChats = cleanAskChats(JSON.parse(localStorage.getItem("dw-tia-chats-guest") || "null")); }
     catch (e) { askChats = cleanAskChats(null); }
   }
@@ -1072,11 +1090,19 @@ let askSaveTimer = null;
 function saveAskChats() {
   loadAskChats();
   askChats.chats = askChats.chats.slice(0, ASK_CHAT_MAX);
-  if (askChatsOwner !== "guest" && typeof progress !== "undefined" && progress) {
-    progress.tiaChats = askChats;
-    clearTimeout(askSaveTimer);
-    askSaveTimer = setTimeout(() => { persist().catch(() => {}); }, 400);
-  } else {
+  const owner = askChatsOwner;
+  if (owner !== "guest") {
+    // Uid guard: write only into progress that belongs to this owner.
+    if (typeof progress !== "undefined" && progress && progressOwner === owner &&
+        currentAskOwner() === owner) {
+      progress.tiaChats = askChats;
+      clearTimeout(askSaveTimer);
+      askSaveTimer = setTimeout(() => {
+        if (currentAskOwner() === owner && progressOwner === owner)
+          persist().catch(() => {});
+      }, 400);
+    }
+  } else if (currentAskOwner() === "guest") {
     try { localStorage.setItem("dw-tia-chats-guest", JSON.stringify(askChats)); } catch (e) {}
   }
   renderAskChatList();
@@ -1190,7 +1216,26 @@ function switchAskChat(id) {
     setAskDrawer(false);
 }
 function resetAskChats() {
+  // Account changed (login/logout/switch): drop everything personal from
+  // memory and DOM so the previous user is invisible to the next one.
+  askGeneration++;
+  clearTimeout(askSaveTimer);
   askChats = null; askChatsOwner = "__unset__"; askHistory = [];
+  askBusy = false; askPendingAction = "chat";
+  for (const k of Object.keys(exampleCycle)) delete exampleCycle[k];
+  currentContext = { source: "home", answered: true, word: null, grammar: null };
+  const overlay = $("ask-overlay");
+  if (overlay) {
+    overlay.classList.add("hidden");
+    overlay.classList.remove("is-open");
+    document.body.classList.remove("ask-open");
+    setAskDrawer(false);
+  }
+  if (typeof aiDict !== "undefined") aiDict = null;
+  const box = $("ask-messages"); if (box) box.innerHTML = "";
+  const input = $("ask-input"); if (input) input.value = "";
+  const send = $("ask-send"); if (send) send.disabled = false;
+  updateAskChip();
   loadAskChats();
   renderAskChatList();
 }
@@ -1268,16 +1313,20 @@ function closeAskTia() {
 }
 
 const AI_DAILY_LIMIT = 30;
-function aiCountToday() {
+// Per-user counter: one account must not eat another's daily AI limit
+// on a shared browser. (Word-only caches below stay shared on purpose:
+// dictionary/word-detail/example text contains nothing personal.)
+function aiCountKey(owner = currentAskOwner()) { return "dw-ai-count:" + owner; }
+function aiCountToday(owner = currentAskOwner()) {
   try {
-    const saved = JSON.parse(localStorage.getItem("dw-ai-count") || "null");
+    const saved = JSON.parse(localStorage.getItem(aiCountKey(owner)) || "null");
     return saved && saved.date === todayStr() ? saved.count : 0;
   } catch (e) { return 0; }
 }
-function bumpAiCount() {
+function bumpAiCount(owner = currentAskOwner()) {
   try {
-    localStorage.setItem("dw-ai-count",
-      JSON.stringify({ date: todayStr(), count: aiCountToday() + 1 }));
+    localStorage.setItem(aiCountKey(owner),
+      JSON.stringify({ date: todayStr(), count: aiCountToday(owner) + 1 }));
   } catch (e) {}
 }
 
@@ -1297,6 +1346,8 @@ function cacheExample(wordId, text) {
 
 async function askAi(action, message, displayText) {
   if (askBusy) return;
+  const owner = currentAskOwner();
+  const generation = askGeneration;
   const w = currentContext.word;
 
   // Serve cached examples first (cycles through them) to save free quota;
@@ -1346,8 +1397,12 @@ async function askAi(action, message, displayText) {
     });
     const data = await res.json().catch(() => ({}));
     typing.remove();
+    // Account changed while Tia was thinking: this reply (and the
+    // question) belong to the previous user — never record or show
+    // them in the new user's chats.
+    if (generation !== askGeneration || currentAskOwner() !== owner) return;
     if (res.ok && data.reply) {
-      bumpAiCount();
+      bumpAiCount(owner);
       askBubble("model", data.reply);
       recordAskMessage("user", displayText);
       recordAskMessage("model", data.reply);
@@ -1372,13 +1427,16 @@ async function askAi(action, message, displayText) {
     }
   } catch (e) {
     typing.remove();
+    if (generation !== askGeneration || currentAskOwner() !== owner) return;
     askBubble("model", "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!");
       recordAskMessage("user", displayText, true);
       recordAskMessage("model", "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!", true);
   } finally {
-    askBusy = false;
-    $("ask-avatar").classList.remove("thinking");
-    $("ask-send").disabled = false;
+    if (generation === askGeneration) {
+      askBusy = false;
+      $("ask-avatar").classList.remove("thinking");
+      $("ask-send").disabled = false;
+    }
   }
 }
 
@@ -1703,10 +1761,13 @@ function renderGameStars() {
 }
 
 async function persist() {
-  if (user && progress) {
-    syncWeeklyXp(); // fold any XP gains into this week's total before saving
-    await saveProgress(user.uid, progress);
-  }
+  if (!user || !progress || progressOwner !== user.uid) return;
+  const uid = user.uid;
+  syncWeeklyXp(); // fold any XP gains into this week's total before saving
+  // Snapshot: a later account switch must not mutate what is being
+  // written into this user's document.
+  const snapshot = JSON.parse(JSON.stringify(progress));
+  await saveProgress(uid, snapshot);
 }
 
 // Single entry point for "this word is learned" (daily marking, Path,
@@ -2899,6 +2960,7 @@ function startSentenceMaking(words) {
         selfCheck(`আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা) — নিজে check করো:`);
         return;
       }
+      const owner = currentAskOwner(), generation = askGeneration;
       const btn = area.querySelector("#sentence-check");
       btn.disabled = true;
       btn.textContent = "Tia check করছে… 🦜";
@@ -2913,8 +2975,9 @@ function startSentenceMaking(words) {
               type: w.type, level: w.level, source: "sentence", answered: true } }),
         });
         const data = await res.json().catch(() => ({}));
+        if (generation !== askGeneration || currentAskOwner() !== owner) return;
         if (res.ok && data.sentence) {
-          bumpAiCount();
+          bumpAiCount(owner);
           const r = data.sentence;
           await settle(Boolean(r.correct),
             `${r.correct ? "✓ ঠিক হয়েছে! +১০ XP" : "✗ একটু ভুল আছে — শব্দটা weak list-এ রাখলাম।"}` +
@@ -2931,6 +2994,7 @@ function startSentenceMaking(words) {
             ? "আজ অনেক AI check হয়ে গেছে — নিজে check করো:"
             : "AI check-এ সমস্যা হলো — নিজে check করো:");
       } catch (e) {
+        if (generation !== askGeneration || currentAskOwner() !== owner) return;
         btn.disabled = false;
         btn.textContent = "Tia check করুক ✓";
         selfCheck("Internet-এ সমস্যা হচ্ছে — নিজে check করো:");
@@ -3489,6 +3553,7 @@ async function runAiDictionary(query) {
       error: `আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা)। কাল আবার খুঁজো।` };
     preserveScroll(() => renderLibrary()); return;
   }
+  const owner = currentAskOwner(), generation = askGeneration;
   aiDict = { query, status: "loading" };
   preserveScroll(() => renderLibrary());
   try {
@@ -3499,8 +3564,9 @@ async function runAiDictionary(query) {
         context: { level: progress?.level || "A1", source: "library", answered: true } }),
     });
     const data = await res.json().catch(() => ({}));
+    if (generation !== askGeneration || currentAskOwner() !== owner) return;
     if (res.ok && data.dictionary) {
-      bumpAiCount();
+      bumpAiCount(owner);
       aiDict = { query, status: "done", result: data.dictionary };
       if (data.dictionary.found) {
         const all = aiDictCache(); all[key] = data.dictionary;
@@ -3514,6 +3580,7 @@ async function runAiDictionary(query) {
       aiDict = { query, status: "error", error: "AI দিয়ে খুঁজতে সমস্যা হলো। আবার চেষ্টা করো।" };
     }
   } catch (e) {
+    if (generation !== askGeneration || currentAskOwner() !== owner) return;
     aiDict = { query, status: "error", error: "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!" };
   }
   if (libraryQuery.trim() === query) preserveScroll(() => renderLibrary());
@@ -3955,6 +4022,7 @@ async function loadWordDetail(w, force = false) {
       `আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা), তাই chart এখন বানানো যাচ্ছে না। কাল আবার খুলো — একবার বানালে save হয়ে থাকবে।`);
     return;
   }
+  const owner = currentAskOwner();
   renderWordDetail(null);
   try {
     const res = await fetch("/api/ai", {
@@ -3969,11 +4037,11 @@ async function loadWordDetail(w, force = false) {
     if (wordDetailWord !== w) return; // user already closed/switched
     if (res.ok && data.dictionary && data.dictionary.found &&
         w.type === "verb" && !conjugationSane(w, data.dictionary.verbForms)) {
-      bumpAiCount();
+      bumpAiCount(owner);
       renderWordDetail(null,
         "AI-এর chart টা যাচাইয়ে মিললো না, তাই ভুল chart দেখাচ্ছি না। নিচের link-এ দেখো।");
     } else if (res.ok && data.dictionary && data.dictionary.found) {
-      bumpAiCount();
+      bumpAiCount(owner);
       cache[w.id] = data.dictionary;
       try { localStorage.setItem("dw-word-detail-v1", JSON.stringify(cache)); } catch (e) {}
       renderWordDetail(data.dictionary);
@@ -5566,7 +5634,13 @@ function wireAuth() {
   $("forgot-btn").addEventListener("click", async () => {
     try { authMsg(await resetPassword(email()), true); } catch (e) { authMsg(friendlyError(e)); }
   });
-  $("logout-btn").addEventListener("click", () => signOutUser());
+  $("logout-btn").addEventListener("click", async () => {
+    // Flush pending chat/progress saves while still signed in as this
+    // user; after sign-out the uid guards would (rightly) drop them.
+    clearTimeout(askSaveTimer);
+    try { await persist(); } catch (e) {}
+    signOutUser();
+  });
 }
 
 // After sign-in (any method), ask the display name once if none is saved.
@@ -5596,6 +5670,9 @@ function maybeAskName(u, onDone) {
   const input = overlay.querySelector(".name-input");
   const msg = overlay.querySelector(".name-msg");
   const finish = async (name) => {
+    if (!user || user.uid !== u.uid || progressOwner !== u.uid || !progress) {
+      overlay.remove(); return; // account changed while modal was open
+    }
     progress.name = cleanName(name) || fallbackName(u);
     await persist();
     overlay.remove();
@@ -5663,6 +5740,7 @@ function maybeOfferPassword(u) {
     if (pw !== confirm) { msg.textContent = "দুইটা password মিলছে না। আবার লেখো।"; return; }
     saveBtn.disabled = true;
     try {
+      if (!user || user.uid !== u.uid) { close(); return; }
       await linkPassword(pw);
       msg.className = "msg pw-msg ok";
       msg.textContent = "হয়ে গেছে! এখন থেকে এই email আর password দিয়েও login করতে পারবে।";
@@ -5882,16 +5960,27 @@ wireWordDetail();
 ensureIndicators();
 setMascot("auth-mascot", "idle", "Hallo! আমি Tia 🦜");
 
+let authSeq = 0;
 initAuth(async (u) => {
+  const seq = ++authSeq;
   user = u;
+  // Clear the previous account immediately: while the new progress
+  // loads, nothing of the old user (chats, name, context) stays live.
+  progress = null;
+  progressOwner = "";
+  document.querySelectorAll(".name-overlay, .pw-overlay")
+    .forEach((el) => el.remove());
+  resetAskChats();
+  renderHeaderName();
   $("user-box").classList.toggle("hidden", !u);
   if (!u) {
-    progress = null;
-    resetAskChats();
     show("auth-view");
     return;
   }
-  progress = sanitizeProgress(await loadProgress(u.uid));
+  const loaded = sanitizeProgress(await loadProgress(u.uid));
+  if (seq !== authSeq || !user || user.uid !== u.uid) return; // stale load
+  progress = loaded;
+  progressOwner = u.uid;
   resetAskChats();
   persist(); // save migrated shape (per-level sets/targets) right away
   renderHeaderName();

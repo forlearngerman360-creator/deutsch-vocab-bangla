@@ -233,6 +233,11 @@ async function callGemini({ apiKey, model, prompt, history, turn, json }) {
 }
 
 async function handler(req, res) {
+  // Replies are personal to the requesting user (their chat history is
+  // in the request): never let any cache store or replay them. There is
+  // no shared server-side conversation memory — only per-IP rate-limit
+  // timestamps, which hold no content.
+  if (res.setHeader) res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") {
     return res.status(405).json({ error: "method_not_allowed" });
   }
