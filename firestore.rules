@@ -1,12 +1,52 @@
 rules_version = '2';
 
-// Each user can read and write ONLY their own progress document.
-// Paste this into Firebase Console > Firestore Database > Rules.
+// Paste this into Firebase Console > Firestore Database > Rules > Publish.
+//
+// users/{uid}       — private progress: ONLY the owner can read/write.
+// leaderboard/{uid} — public weekly ranking entry (display name, XP,
+//                     level, optional profile picture; never email):
+//                     any signed-in user can read the board, each user
+//                     can write ONLY their own entry, fields validated.
 service cloud.firestore {
   match /databases/{database}/documents {
+
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+
+    match /leaderboard/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(
+             ['name', 'photo', 'weekKey', 'weeklyXp', 'totalXp',
+              'level', 'updatedAt'])
+        && request.resource.data.keys().hasAll(
+             ['name', 'photo', 'weekKey', 'weeklyXp', 'totalXp',
+              'level', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.photo is string
+        && request.resource.data.photo.size() <= 40000
+        && (request.resource.data.photo == ''
+            || request.resource.data.photo.matches(
+                 '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+$'))
+        && request.resource.data.weekKey is string
+        && request.resource.data.weekKey.matches(
+             '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.weeklyXp is int
+        && request.resource.data.weeklyXp >= 0
+        && request.resource.data.weeklyXp <= 1000000
+        && request.resource.data.totalXp is int
+        && request.resource.data.totalXp >= 0
+        && request.resource.data.totalXp <= 1000000
+        && request.resource.data.level in ['A1', 'A2', 'B1']
+        && request.resource.data.updatedAt is int
+        && request.resource.data.updatedAt > 0;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

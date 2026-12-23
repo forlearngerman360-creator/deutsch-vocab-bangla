@@ -180,3 +180,46 @@ export async function saveProgress(uid, progress) {
   }
   localStorage.setItem("dvb_progress_" + uid, JSON.stringify(progress));
 }
+
+// ---------- Public weekly leaderboard (leaderboard/{uid}) ----------
+// Only display name + XP + level + optional profile picture are ever
+// published here — never email or any progress detail. Firestore rules
+// (firestore.rules) allow signed-in users to read the board and each
+// user to write only their own document, with field validation.
+// Until those rules are published in the Firebase console these calls
+// fail with permission-denied; callers catch that and fall back to the
+// local practice league, so the site keeps working either way.
+let leaderboardIndexMissing = false;
+export async function publishLeaderboard(uid, entry) {
+  if (!FIREBASE_MODE) return false;
+  const { db, fsMod } = await loadFirebase();
+  // Full replace (no merge) so a removed profile picture really goes away.
+  await fsMod.setDoc(fsMod.doc(db, "leaderboard", uid), entry);
+  return true;
+}
+export async function fetchLeaderboard(weekKey, max = 50) {
+  if (!FIREBASE_MODE) return [];
+  const { db, fsMod } = await loadFirebase();
+  const col = fsMod.collection(db, "leaderboard");
+  const rowsOf = (snap) => snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+  if (!leaderboardIndexMissing) {
+    try {
+      // Top `max` of this week, sorted server-side (needs the composite
+      // index Firestore offers to create on first failure).
+      const q = fsMod.query(col,
+        fsMod.where("weekKey", "==", weekKey),
+        fsMod.orderBy("weeklyXp", "desc"),
+        fsMod.limit(max));
+      return rowsOf(await fsMod.getDocs(q));
+    } catch (err) {
+      if (!err || err.code !== "failed-precondition") throw err;
+      leaderboardIndexMissing = true; // fall through to the no-index read
+    }
+  }
+  // No composite index yet: read this week's entries (capped) and let
+  // the caller sort + slice. Fine while the user base is small.
+  const q = fsMod.query(col,
+    fsMod.where("weekKey", "==", weekKey), fsMod.limit(500));
+  return rowsOf(await fsMod.getDocs(q))
+    .sort((a, b) => (b.weeklyXp || 0) - (a.weeklyXp || 0)).slice(0, max);
+}

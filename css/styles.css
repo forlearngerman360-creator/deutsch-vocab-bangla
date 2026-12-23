@@ -2539,6 +2539,13 @@ html[data-theme="dark"] .weak-badge { color: #ffb98a; }
   font-weight: 800;
 }
 .league-me .league-avatar { background: var(--flag-gold); color: #3a2a00; }
+.league-avatar { overflow: hidden; }
+.league-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.league-level {
+  flex: 0 0 auto; font-size: .72rem; font-weight: 800; padding: 2px 8px;
+  border-radius: 999px; background: var(--glass-strong);
+  border: 1px solid var(--glass-border); color: var(--primary-ink);
+}
 .league-name { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .league-me .league-name { font-weight: 800; }
 .league-xp { font-weight: 800; color: var(--primary-ink); white-space: nowrap; }

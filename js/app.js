@@ -6,6 +6,7 @@ import { GRAMMAR, GRAMMAR_LEVELS, GRAMMAR_COMING_SOON } from "./grammar.js";
 import {
   FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle, linkPassword,
   resetPassword, signOutUser, loadProgress, saveProgress,
+  publishLeaderboard, fetchLeaderboard,
 } from "./auth.js";
 
 const $ = (id) => document.getElementById(id);
@@ -2230,6 +2231,7 @@ async function persist() {
   // written into this user's document.
   const snapshot = JSON.parse(JSON.stringify(progress));
   await saveProgress(uid, snapshot);
+  scheduleLeaderboardPublish(uid, snapshot);
 }
 
 // Single entry point for "this word is learned" (daily marking, Path,
@@ -3127,9 +3129,17 @@ function totalXp() {
 // so gains are folded in by diffing against lastTotal. Week resets every
 // Monday (local time); a new week starts from a fresh baseline so old XP
 // never counts twice. Unmarking a word never subtracts weekly XP.
-// The rivals board is a clearly-labeled practice league ("Tia-র বন্ধুরা"),
-// NOT real users — a real cross-user leaderboard needs a public Firestore
-// collection + rules change, which is a later step.
+//
+// Cross-account board (Alamin, 2026-12-23): every signed-in account
+// publishes a tiny public entry to Firestore leaderboard/{uid} — display
+// name + weekly/total XP + level + profile picture only, NEVER email —
+// and reads this week's entries, so the same ranking shows on every
+// account. Practice rivals ("Tia-র বন্ধুরা", clearly labeled, not real
+// students) only fill the board up to 11 rows: rivals shown =
+// max(0, 11 - real users), so they drop away one by one as real
+// students join, and the disclaimer disappears once none are left.
+// Guests and any fetch failure (offline, rules not published yet) fall
+// back to local + rivals with no error shown.
 function weekKeyOf(date = new Date()) {
   const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // back to Monday
@@ -3169,33 +3179,151 @@ function seededRand(seedText) {
 }
 const LEAGUE_RIVALS = ["Rafik", "Tanvir", "Nusrat", "Ariful", "Sharmin",
   "Rakib", "Farhana", "Imran", "Sadia", "Mehedi"];
-function leagueBoard(now = new Date()) {
+const LEAGUE_BOARD_SIZE = 11; // me + 10 rivals today; real users replace rivals
+
+// --- Real board state (public entries only; reset on account switch) ---
+let leagueReal = [];        // cleaned entries for leagueRealWeek
+let leagueRealWeek = "";
+let leagueFetchAt = 0;      // last fetch attempt (throttle)
+let leagueFetching = false;
+let leagueFetchSeq = 0;
+let leaguePublishedSig = "";   // last entry signature we published
+let leaguePublishedAt = 0;
+let leaguePublishTimer = null;
+
+function cleanLeagueEntry(raw, weekKey) {
+  if (!raw || typeof raw !== "object") return null;
+  if (raw.weekKey !== weekKey) return null; // stale week never shows
+  const uid = typeof raw.uid === "string" ? raw.uid.slice(0, 128) : "";
+  if (!uid) return null;
+  const xp = Number(raw.weeklyXp);
+  return {
+    uid,
+    name: cleanName(raw.name) || "শিক্ষার্থী",
+    xp: Number.isFinite(xp) && xp > 0 ? Math.min(1000000, Math.floor(xp)) : 0,
+    level: ["A1", "A2", "B1"].includes(raw.level) ? raw.level : "A1",
+    photo: cleanProfilePic(raw.photo),
+    isUser: false, isReal: true,
+  };
+}
+// Publish my public entry: change-only + throttled (trailing), so a
+// burst of persist() calls during a game writes at most every ~15s and
+// the final value always lands. Failures (rules not published yet,
+// offline) are silent — next change retries.
+function scheduleLeaderboardPublish(uid, snapshot) {
+  if (!FIREBASE_MODE || !uid || !snapshot) return;
+  const wx = snapshot.weeklyXp || {};
+  const entry = {
+    name: cleanName(snapshot.name) || fallbackName(user) || "শিক্ষার্থী",
+    photo: cleanProfilePic(snapshot.profilePic),
+    weekKey: typeof wx.weekKey === "string" && wx.weekKey ? wx.weekKey : weekKeyOf(),
+    weeklyXp: Math.max(0, Math.floor(Number(wx.xp) || 0)),
+    totalXp: totalXp(),
+    level: ["A1", "A2", "B1"].includes(snapshot.level) ? snapshot.level : "A1",
+  };
+  const sig = uid + "|" + JSON.stringify(entry);
+  if (sig === leaguePublishedSig) return; // nothing changed
+  const send = () => {
+    leaguePublishTimer = null;
+    if (!user || user.uid !== uid) return; // account switched: drop it
+    leaguePublishedSig = sig;
+    leaguePublishedAt = Date.now();
+    publishLeaderboard(uid, { ...entry, updatedAt: Date.now() })
+      .then(() => {
+        // My own row in the cached board follows immediately.
+        const mine = cleanLeagueEntry({ uid, ...entry, weeklyXp: entry.weeklyXp },
+          weekKeyOf());
+        if (mine && leagueRealWeek === weekKeyOf()) {
+          leagueReal = [...leagueReal.filter((r) => r.uid !== uid), mine];
+        }
+        leagueFetchAt = 0; // allow a fresh read next render
+      })
+      .catch(() => { leaguePublishedSig = ""; }); // retry on next change
+  };
+  const wait = 15000 - (Date.now() - leaguePublishedAt);
+  if (leaguePublishTimer) clearTimeout(leaguePublishTimer);
+  if (wait <= 0) send();
+  else leaguePublishTimer = setTimeout(send, wait);
+}
+// Read this week's real entries (throttled to ~1/min, in-flight guard,
+// account-switch guard). Any failure keeps the previous/local board.
+function refreshLeagueBoard() {
+  if (!FIREBASE_MODE || !user || leagueFetching) return;
+  const weekKey = weekKeyOf();
+  if (Date.now() - leagueFetchAt < 60000 && leagueRealWeek === weekKey) return;
+  leagueFetching = true;
+  leagueFetchAt = Date.now();
+  const owner = user.uid;
+  const seq = ++leagueFetchSeq;
+  fetchLeaderboard(weekKey, 50)
+    .then((rows) => {
+      if (seq !== leagueFetchSeq || !user || user.uid !== owner) return;
+      const seen = new Set();
+      leagueReal = (Array.isArray(rows) ? rows : [])
+        .map((r) => cleanLeagueEntry(r, weekKey))
+        .filter((r) => r && !seen.has(r.uid) && seen.add(r.uid));
+      leagueRealWeek = weekKey;
+      renderLeague();
+    })
+    .catch(() => { /* offline / rules pending: local + rivals board */ })
+    .finally(() => { if (seq === leagueFetchSeq) leagueFetching = false; });
+}
+function resetLeagueState() {
+  leagueFetchSeq += 1; // invalidate any in-flight fetch
+  leagueFetching = false;
+  leagueReal = [];
+  leagueRealWeek = "";
+  leagueFetchAt = 0;
+  leaguePublishedSig = "";
+  leaguePublishedAt = 0;
+  if (leaguePublishTimer) { clearTimeout(leaguePublishTimer); leaguePublishTimer = null; }
+}
+function leagueBoard(now = new Date(), realRows = leagueReal) {
   const weekKey = weekKeyOf(now);
   const monday = new Date(`${weekKey}T00:00:00`);
   const frac = Math.min(1, Math.max(0, (now - monday) / (7 * 86400000)));
-  const rivals = LEAGUE_RIVALS.map((name) => {
+  const me = {
+    uid: user ? user.uid : "",
+    name: displayName() || "তুমি", xp: syncWeeklyXp(),
+    level: progress.level, photo: profilePic(),
+    isUser: true, isReal: Boolean(user),
+  };
+  // Other real users this week (my local row is authoritative for me).
+  const others = (leagueRealWeek === weekKey || realRows !== leagueReal
+    ? realRows : [])
+    .filter((r) => r && r.uid !== me.uid);
+  const realCount = others.length + 1;
+  const rivalCount = Math.max(0, LEAGUE_BOARD_SIZE - realCount);
+  const rivals = LEAGUE_RIVALS.slice(0, rivalCount).map((name) => {
     const rand = seededRand(`${weekKey}:${name}`);
     const weeklyTarget = 160 + Math.round(rand() * 460); // 160-620 XP/week
     const curve = 0.65 + rand() * 0.9; // <1 front-loaded, >1 late sprinter
     const xp = Math.round(weeklyTarget * Math.pow(frac, curve));
-    return { name, xp, isUser: false };
+    return { name, xp, level: "", photo: "", isUser: false, isReal: false };
   });
-  const me = { name: firstName() || "তুমি", xp: syncWeeklyXp(), isUser: true };
-  const rows = [...rivals, me].sort((a, b) => b.xp - a.xp || (a.isUser ? -1 : 1));
+  const rows = [...others, me, ...rivals].sort((a, b) =>
+    b.xp - a.xp ||
+    (a.isUser ? -1 : b.isUser ? 1 : 0) ||
+    ((b.isReal ? 1 : 0) - (a.isReal ? 1 : 0)) ||
+    String(a.name).localeCompare(String(b.name)));
   rows.forEach((r, i) => { r.rank = i + 1; });
-  return { rows, me, rank: rows.indexOf(me) + 1, weekKey };
+  return { rows, me, rank: rows.indexOf(me) + 1, weekKey,
+    realCount, rivalCount };
 }
 function renderLeague() {
   const board = $("league-board");
   const strip = $("league-strip-text");
   if (!progress || (!board && !strip)) return;
-  const { rows, me, rank } = leagueBoard();
+  refreshLeagueBoard();
+  const { rows, me, rank, rivalCount } = leagueBoard();
   const above = rows[rank - 2];
   const gapLine = rank === 1
     ? "🏆 তুমি সবার উপরে! এই জায়গাটা ধরে রাখো!"
     : `আর মাত্র ${bn(above.xp - me.xp + 1)} XP হলেই ${esc(above.name)}-কে ছাড়িয়ে যাবে! 💪`;
   if (strip) strip.innerHTML =
     `🏆 Tia League: এই সপ্তাহে <strong>${bn(me.xp)} XP</strong> · Rank <strong>#${bn(rank)}</strong> — ${gapLine}`;
+  const disclaimer = $("league-disclaimer");
+  if (disclaimer) disclaimer.classList.toggle("hidden", rivalCount === 0);
   if (!board) return;
   const medals = ["🥇", "🥈", "🥉"];
   board.innerHTML = `
@@ -3204,8 +3332,11 @@ function renderLeague() {
       ${rows.map((r) => `
       <li class="league-row${r.isUser ? " league-me" : ""}">
         <span class="league-rank">${medals[r.rank - 1] || bn(r.rank)}</span>
-        <span class="league-avatar" aria-hidden="true">${esc(r.name.slice(0, 1).toUpperCase())}</span>
+        <span class="league-avatar" aria-hidden="true">${r.photo
+          ? `<img src="${r.photo}" alt="">`
+          : esc(String(r.name || "শ").slice(0, 1).toUpperCase())}</span>
         <span class="league-name">${r.isUser ? `তুমি (${esc(r.name)})` : esc(r.name)}</span>
+        ${r.level ? `<span class="league-level">${esc(r.level)}</span>` : ""}
         <span class="league-xp">${bn(r.xp)} XP</span>
       </li>`).join("")}
     </ol>
@@ -6939,6 +7070,7 @@ initAuth(async (u) => {
   // loads, nothing of the old user (chats, name, context) stays live.
   progress = null;
   progressOwner = "";
+  resetLeagueState();
   document.querySelectorAll(".name-overlay, .pw-overlay")
     .forEach((el) => el.remove());
   resetAskChats();
