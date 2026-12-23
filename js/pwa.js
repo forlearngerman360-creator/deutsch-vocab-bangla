@@ -42,7 +42,7 @@
     });
     if (ui.hint) {
       ui.hint.textContent = deferredPrompt
-        ? "এক click-এ phone-এর home screen-এ app হয়ে যাবে। Website update হলে app-ও নিজে নিজে update হবে।"
+        ? "এক click-এ phone-এর home screen-এ app হয়ে যাবে।"
         : isIOS
           ? "iPhone/iPad-এ: Safari-র Share button (⬆) চাপ দিয়ে “Add to Home Screen” বেছে নাও।"
           : "Browser-এর menu (⋮) থেকে “Install app” / “Add to Home Screen” বেছে নিলেই app হয়ে যাবে।";

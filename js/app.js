@@ -1324,7 +1324,7 @@ function saveAskChats() {
          askTrash.length > 1)
     askTrash.pop();
   if (capMoved)
-    showAskUndoToast(`জায়গা বাঁচাতে সবচেয়ে পুরনো archive chat recycle bin-এ পাঠানো হয়েছে — ৭ দিনের মধ্যে ফিরিয়ে আনতে পারবে।`);
+    showAskUndoToast(`সবচেয়ে পুরনো আগের কথাটা recycle bin-এ রাখা হয়েছে — ৭ দিনের মধ্যে ফিরিয়ে আনতে পারবে।`);
   const owner = askChatsOwner;
   if (owner !== "guest") {
     // Uid guard: write only into progress that belongs to this owner.
@@ -1351,7 +1351,7 @@ function activeAskChat() {
   return askChats.chats.find((c) => c.id === askChats.activeId) || null;
 }
 function showAskChatCapNotice() {
-  showAskUndoToast(`Chat list ভরা (${bn(ASK_CHAT_MAX)}টা) — নতুন chat খুলতে আগে একটা পুরনো chat মুছে recycle bin-এ পাঠাও।`);
+  showAskUndoToast(`নতুন chat খুলতে আগে একটা পুরনো chat মুছে ফেলো।`);
 }
 function createAskChat(ctx = askContextSnapshot()) {
   loadAskChats();
@@ -1494,7 +1494,7 @@ function renderAskChatList() {
   const noteText = (askChatsOwner === "guest"
     ? "login করলে chat account-এ save থাকবে"
     : "chat তোমার account-এ save থাকে") +
-    ` · ${bn(askChats.chats.length)}/${bn(ASK_CHAT_MAX)}টা chat`;
+    "";
   const note = $("ask-save-note");
   if (note) note.textContent = noteText;
   const drawerNote = $("ask-drawer-note");
@@ -1600,7 +1600,7 @@ function restoreAskChat(id, { atIndex = 0, activate = true } = {}) {
   const entry = askTrash.find((e) => e.chat.id === id);
   if (!entry) return false;
   if (askChats.chats.length >= ASK_CHAT_MAX) {
-    showAskUndoToast(`Chat list ভরা (${bn(ASK_CHAT_MAX)}টা) — আগে একটা পুরনো chat মুছে recycle bin-এ পাঠাও, তারপর ফিরিয়ে আনো।`);
+    showAskUndoToast(`আগে একটা পুরনো chat মুছে ফেলো, তারপর এটা ফিরিয়ে আনো।`);
     return false;
   }
   askTrash = askTrash.filter((e) => e.chat.id !== id);
@@ -1795,7 +1795,7 @@ async function askAi(action, message, displayText) {
 
   if (aiCountToday() >= AI_DAILY_LIMIT) {
     askBubble("user", displayText);
-    const limitMsg = `আজকের মতো আমার AI প্রশ্নের limit শেষ (${bn(AI_DAILY_LIMIT)}টা)। কাল আবার জিজ্ঞেস করো, কেমন? 🦜`;
+    const limitMsg = "আজকের মতো অনেক প্রশ্ন হয়ে গেছে, আমার একটু বিশ্রাম দরকার 😴 কাল আবার জিজ্ঞেস করো, কেমন? 🦜";
     askBubble("model", limitMsg);
     recordAskMessage("user", displayText, true);
     recordAskMessage("model", limitMsg, true);
@@ -1839,9 +1839,9 @@ async function askAi(action, message, displayText) {
       sfx.correct();
       tiaTalk();
     } else if (data.error === "ai_not_configured") {
-      askBubble("model", "আমার AI এখনো চালু হয়নি 🦜 একটু পরেই আসছি — ততক্ষণ game খেলতে থাকো!");
+      askBubble("model", "আমি এখন একটু ব্যস্ত আছি 🦜 একটু পরে আবার জিজ্ঞেস করো — ততক্ষণ game খেলতে থাকো!");
       recordAskMessage("user", displayText, true);
-      recordAskMessage("model", "আমার AI এখনো চালু হয়নি 🦜 একটু পরেই আসছি — ততক্ষণ game খেলতে থাকো!", true);
+      recordAskMessage("model", "আমি এখন একটু ব্যস্ত আছি 🦜 একটু পরে আবার জিজ্ঞেস করো — ততক্ষণ game খেলতে থাকো!", true);
     } else if (data.error === "quota" || data.error === "rate_limited") {
       askBubble("model", "আজ অনেক প্রশ্ন হয়ে গেছে, আমার একটু বিশ্রাম দরকার 😴 একটু পরে আবার জিজ্ঞেস করো।");
       recordAskMessage("user", displayText, true);
@@ -2343,7 +2343,7 @@ function validateProfileFile(file) {
   if (!PROFILE_PIC_TYPES.includes(file.type))
     return "শুধু JPG, PNG, WebP বা GIF ছবি দেওয়া যাবে।";
   if (file.size > 10 * 1024 * 1024)
-    return "ছবিটা অনেক বড় (১০ MB-এর বেশি)। একটু ছোট ছবি দাও।";
+    return "ছবিটা অনেক বড়। একটু ছোট ছবি দাও।";
   return "";
 }
 // Center-crop to a square, shrink to 128x128, compress until small.
@@ -3516,7 +3516,7 @@ function startSentenceMaking(words) {
       const text = input.value.trim();
       if (!text) { feedback.textContent = "আগে sentence টা লেখো তো! ✍️"; input.focus({ preventScroll: true }); return; }
       if (aiCountToday() >= AI_DAILY_LIMIT) {
-        selfCheck(`আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা) — নিজে check করো:`);
+        selfCheck("আজ Tia একটু বিশ্রামে আছে — নিজে check করো:");
         return;
       }
       const owner = currentAskOwner(), generation = askGeneration;
@@ -3548,10 +3548,10 @@ function startSentenceMaking(words) {
         btn.disabled = false;
         btn.textContent = "Tia check করুক ✓";
         selfCheck(data.error === "ai_not_configured"
-          ? "AI এখনো চালু হয়নি — নিজে check করো:"
+          ? "Tia এখন একটু ব্যস্ত — নিজে check করো:"
           : data.error === "quota" || data.error === "rate_limited"
-            ? "আজ অনেক AI check হয়ে গেছে — নিজে check করো:"
-            : "AI check-এ সমস্যা হলো — নিজে check করো:");
+            ? "আজ অনেক check হয়ে গেছে — নিজে check করো:"
+            : "Check করতে সমস্যা হলো — নিজে check করো:");
       } catch (e) {
         if (generation !== askGeneration || currentAskOwner() !== owner) return;
         btn.disabled = false;
@@ -4129,7 +4129,7 @@ async function runAiDictionary(query) {
   if (cached) { aiDict = { query, status: "done", result: cached }; preserveScroll(() => renderLibrary()); return; }
   if (aiCountToday() >= AI_DAILY_LIMIT) {
     aiDict = { query, status: "error",
-      error: `আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা)। কাল আবার খুঁজো।` };
+      error: "আজ অনেক খোঁজা হয়ে গেছে। কাল আবার খুঁজো।" };
     preserveScroll(() => renderLibrary()); return;
   }
   const owner = currentAskOwner(), generation = askGeneration;
@@ -4152,11 +4152,11 @@ async function runAiDictionary(query) {
         try { localStorage.setItem("dw-ai-dict-v3", JSON.stringify(all)); } catch (e) {}
       }
     } else if (data.error === "quota" || data.error === "rate_limited") {
-      aiDict = { query, status: "error", error: "আজ অনেক AI খোঁজা হয়ে গেছে, একটু পরে আবার চেষ্টা করো।" };
+      aiDict = { query, status: "error", error: "আজ অনেক খোঁজা হয়ে গেছে, একটু পরে আবার চেষ্টা করো।" };
     } else if (data.error === "ai_not_configured") {
-      aiDict = { query, status: "error", error: "AI dictionary এখনো চালু হয়নি।" };
+      aiDict = { query, status: "error", error: "এখন খুঁজতে পারছি না, একটু পরে আবার চেষ্টা করো।" };
     } else {
-      aiDict = { query, status: "error", error: "AI দিয়ে খুঁজতে সমস্যা হলো। আবার চেষ্টা করো।" };
+      aiDict = { query, status: "error", error: "খুঁজতে সমস্যা হলো। আবার চেষ্টা করো।" };
     }
   } catch (e) {
     if (generation !== askGeneration || currentAskOwner() !== owner) return;
@@ -4598,7 +4598,7 @@ async function loadWordDetail(w, force = false) {
   }
   if (aiCountToday() >= AI_DAILY_LIMIT) {
     renderWordDetail(null,
-      `আজকের AI limit শেষ (${bn(AI_DAILY_LIMIT)}টা), তাই chart এখন বানানো যাচ্ছে না। কাল আবার খুলো — একবার বানালে save হয়ে থাকবে।`);
+      "আজ অনেক chart বানানো হয়ে গেছে, তাই এখন আর বানানো যাচ্ছে না। কাল আবার খুলো।");
     return;
   }
   const owner = currentAskOwner();
@@ -4625,9 +4625,9 @@ async function loadWordDetail(w, force = false) {
       try { localStorage.setItem("dw-word-detail-v1", JSON.stringify(cache)); } catch (e) {}
       renderWordDetail(data.dictionary);
     } else if (data.error === "quota" || data.error === "rate_limited") {
-      renderWordDetail(null, "আজ অনেক AI ব্যবহার হয়ে গেছে, একটু পরে আবার চেষ্টা করো।");
+      renderWordDetail(null, "আজ অনেক chart বানানো হয়ে গেছে, একটু পরে আবার চেষ্টা করো।");
     } else if (data.error === "ai_not_configured") {
-      renderWordDetail(null, "Chart বানানোর AI এখনো চালু হয়নি।");
+      renderWordDetail(null, "এখন chart বানাতে পারছি না, একটু পরে আবার চেষ্টা করো।");
     } else {
       renderWordDetail(null, "Chart বানাতে সমস্যা হলো। আবার চেষ্টা করো।");
     }
@@ -6186,8 +6186,8 @@ function friendlyError(err) {
     "auth/expired-action-code": "Link টার মেয়াদ শেষ হয়ে গেছে। আবার নতুন link পাঠাও।",
     "auth/invalid-action-code": "Link টা ঠিক নেই বা আগেই ব্যবহার হয়ে গেছে। আবার নতুন link পাঠাও।",
     "auth/requires-recent-login": "নিরাপত্তার জন্য আবার login করে চেষ্টা করো।",
-    "auth/quota-exceeded": "আজকের limit শেষ। কাল আবার চেষ্টা করো।",
-    "auth/web-storage-unsupported": "Browser-এর storage বন্ধ আছে। চালু করে আবার চেষ্টা করো।",
+    "auth/quota-exceeded": "আজ আর হচ্ছে না। কাল আবার চেষ্টা করো।",
+    "auth/web-storage-unsupported": "এই browser-এ login করা যাচ্ছে না। অন্য browser দিয়ে চেষ্টা করো।",
     "auth/internal-error": "কিছু একটা ভুল হয়েছে। একটু পরে আবার চেষ্টা করো।",
   };
   if (map[code]) return map[code];
@@ -6486,7 +6486,7 @@ function wireApp() {
     const problem = validateProfileFile(file);
     if (problem) { fail(problem); return; }
     if (!progress || progressOwner !== owner) { fail("আগে login করো, তারপর ছবি দাও।"); return; }
-    if (msg) { msg.className = "msg"; msg.textContent = "ছবিটা ছোট করে save করছি…"; }
+    if (msg) { msg.className = "msg"; msg.textContent = "ছবিটা বসাচ্ছি…"; }
     try {
       const dataUrl = await compressProfilePic(file);
       // Account may have switched while compressing — never write one
