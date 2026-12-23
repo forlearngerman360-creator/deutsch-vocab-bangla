@@ -3454,14 +3454,9 @@ function renderMyWords() {
     return;
   }
   const q = normalizeSearch(myWordsQuery);
-  const qExpanded = expandedSearch(myWordsQuery);
-  const filtered = !q ? levelWords : levelWords.filter((w) => {
-    const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`, w.meaning, w.english || "", w.example,
-      w.exampleBn, w.topic, w.level, w.plural || "", wordType(w), typeLabelDe(wordType(w)),
-      w.separable ? "trennbar trennbare verben separable" : ""];
-    return fields.map(normalizeSearch).join(" | ").includes(q) ||
-      fields.map(expandedSearch).join(" | ").includes(qExpanded);
-  });
+  // Same ranking as Library search, inside the selected level pool:
+  // a conjugated form ("steht") puts its base verb first here too.
+  const filtered = !q ? levelWords : searchWords(myWordsQuery, levelWords);
   if (!filtered.length) {
     list.innerHTML = `<div class="search-empty">
       <div class="search-empty-icon" aria-hidden="true">🔍</div>
@@ -3477,6 +3472,14 @@ function renderMyWords() {
     a.word.localeCompare(b.word, "de");
   let html = filtered.length > shown.length
     ? `<p class="muted my-words-note">${bn(filtered.length)}টার মধ্যে প্রথম ${bn(shown.length)}টা দেখাচ্ছি — search দিয়ে নির্দিষ্ট শব্দ খুঁজো।</p>` : "";
+  if (q) {
+    // Searching: one ranked list (base verb first), no topic grouping
+    // that would bury the best match under a later heading.
+    list.innerHTML = html +
+      `<div class="word-list">${shown.map((w) =>
+        libraryWordCard(w, { myWords: true })).join("")}</div>`;
+    return;
+  }
   for (const level of mwLevel === "ALL" ? ["A1", "A2", "B1"] : [mwLevel]) {
     const inLevel = shown.filter((w) => w.level === level);
     if (!inLevel.length) continue;
@@ -4109,7 +4112,9 @@ function normalizeSearch(value) {
     .replaceAll("ß", "ss")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    // Keep \p{M}: Bengali vowel signs are combining marks, dropping
+    // them made পেশা and পাশে normalize to the same string.
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
     .trim();
 }
 function expandedSearch(value) {
@@ -4118,36 +4123,265 @@ function expandedSearch(value) {
     .replaceAll("ü", "ue").replaceAll("Ä", "Ae")
     .replaceAll("Ö", "Oe").replaceAll("Ü", "Ue"));
 }
-function searchWords(query) {
+// Search ranking (Alamin): searching a conjugated form ("steht", "ging",
+// "aufgestanden") must put the base verb FIRST, then the words whose
+// examples merely use that form. So we build a form -> word index from
+// the built-in conjugation engine (Präsens/Präteritum/Perfekt/Imperativ,
+// separable split forms like "steht auf", pronoun phrases like
+// "ich stehe auf") plus noun plural/genitiv forms, and rank by tier:
+// exact headword > exact conjugated/noun form > exact English token /
+// Bengali meaning > headword prefix > example contains > topic/other.
+let searchFormIndex = null;
+function addSearchForm(index, form, w, strength) {
+  if (!form) return;
+  for (const key of new Set([normalizeSearch(form), expandedSearch(form)])) {
+    if (!key) continue;
+    let byId = index.get(key);
+    if (!byId) index.set(key, byId = new Map());
+    const prev = byId.get(w.id);
+    if (!prev || strength > prev.strength) byId.set(w.id, { w, strength });
+  }
+}
+const SEARCH_FORM_STOP = new Set(("mich dich sich uns euch sie es er ich du wir ihr " +
+  "hat ist habe hast haben habt bin bist sind seid hatte war zu").split(" "));
+// Index a (possibly multi-word) form at full strength, plus its content
+// tokens weaker: "steht" alone still finds aufstehen ("steht auf"), but
+// below stehen, whose er-form is exactly "steht".
+function addSearchFormWithTokens(index, form, w, strength) {
+  addSearchForm(index, form, w, strength);
+  const clean = String(form || "").replace(/!$/, "");
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return;
+  for (const token of tokens) {
+    if (SEARCH_FORM_STOP.has(normalizeSearch(token))) continue;
+    if (w.separable && normalizeSearch(token) === normalizeSearch(w.separable))
+      continue; // the separable prefix alone ("auf") matches nothing
+    addSearchForm(index, token, w, Math.min(strength, 855));
+  }
+  // Joined spelling people also search: aufsteht / aufstand for aufstehen.
+  if (w.separable && tokens[tokens.length - 1] === w.separable)
+    addSearchForm(index, w.separable + tokens[0], w, 900);
+}
+function preteritePersonForms(pret) {
+  // pret is the er/sie form, maybe "stand auf" / "freute sich".
+  const tokens = String(pret || "").split(/\s+/).filter(Boolean);
+  if (!tokens.length) return [];
+  const first = tokens[0], rest = tokens.slice(1);
+  const du = first + (/[sßxz]$/.test(first) ? "t" : "st");
+  const wir = first + (first.endsWith("e") ? "n" : "en");
+  const ihr = first + (first.endsWith("e") ? "t"
+    : /[td]$/.test(first) ? "et" : "t");
+  const refl = ["mich", "dich", "sich", "uns", "euch", "sich"];
+  return [first, du, first, wir, ihr, wir].map((f, i) =>
+    [f, ...rest.map((t) => t === "sich" ? refl[i] : t)].join(" "));
+}
+const KONJUNKTIV_II = {
+  sein: "wäre wärst wären wärt", haben: "hätte hättest hätten hättet",
+  können: "könnte könntest könnten könntet",
+  müssen: "müsste müsstest müssten müsstet",
+  dürfen: "dürfte dürftest dürften dürftet",
+  sollen: "sollte solltest sollten solltet",
+  wollen: "wollte wolltest wollten wolltet",
+  wissen: "wüsste wüsstest wüssten wüsstet",
+  gehen: "ginge gingst gingen gingt", kommen: "käme kämst kämen kämt",
+  geben: "gäbe gäbst gäben gäbt", tun: "täte tätest täten tätet",
+  werden: "würde würdest würden würdet",
+};
+function buildSearchFormIndex() {
+  const index = new Map();
+  const pronouns = ["ich", "du", "er", "wir", "ihr", "sie"];
+  for (const w of WORDS) {
+    if (w.type === "verb") {
+      const conj = conjugateVerb(w);
+      if (!conj) continue;
+      const vf = conj.verbForms;
+      const pres = [vf.ich, vf.du, vf.er, vf.wir, vf.ihr, vf.sie];
+      pres.forEach((f, i) => {
+        addSearchFormWithTokens(index, f, w, 950);
+        addSearchForm(index, `${pronouns[i]} ${f}`, w, 948);
+        if (i === 2) addSearchForm(index, `sie ${f}`, w, 948),
+          addSearchForm(index, `es ${f}`, w, 948);
+      });
+      const pret = String(vf.preterite || "").replace(/^er\/sie /, "");
+      preteritePersonForms(pret).forEach((f, i) => {
+        addSearchFormWithTokens(index, f, w, 950);
+        addSearchForm(index, `${pronouns[i]} ${f}`, w, 948);
+        if (i === 2) addSearchForm(index, `sie ${f}`, w, 948),
+          addSearchForm(index, `es ${f}`, w, 948);
+      });
+      if (vf.participle) {
+        addSearchFormWithTokens(index, vf.participle, w, 950);
+        const auxPres = vf.auxiliary === "sein"
+          ? ["bin", "bist", "ist", "sind", "seid", "sind"]
+          : ["habe", "hast", "hat", "haben", "habt", "haben"];
+        const auxPret = vf.auxiliary === "sein"
+          ? ["war", "warst", "war", "waren", "wart", "waren"]
+          : ["hatte", "hattest", "hatte", "hatten", "hattet", "hatten"];
+        auxPres.forEach((aux, i) => {
+          addSearchForm(index, `${aux} ${vf.participle}`, w, 948);
+          addSearchForm(index, `${pronouns[i]} ${aux} ${vf.participle}`, w, 946);
+        });
+        auxPret.forEach((aux) =>
+          addSearchForm(index, `${aux} ${vf.participle}`, w, 940));
+      }
+      if (vf.imperative) for (const f of Object.values(vf.imperative))
+        addSearchFormWithTokens(index, String(f).replace(/!$/, ""), w, 940);
+      // Infinitive with zu: aufzustehen / zu machen.
+      const bare = w.word.replace(/^\(sich\) /, "").replace(/^sich /, "");
+      if (w.separable && bare.startsWith(w.separable))
+        addSearchForm(index, `${w.separable}zu${bare.slice(w.separable.length)}`,
+          w, 945);
+      else if (!bare.includes(" "))
+        addSearchForm(index, `zu ${bare}`, w, 935);
+      // Futur I: wird aufstehen.
+      ["werde", "wirst", "wird", "werden", "werdet"].forEach((aux) =>
+        addSearchForm(index, `${aux} ${bare}`, w, 935));
+      if (!w.separable && KONJUNKTIV_II[bare])
+        KONJUNKTIV_II[bare].split(" ").forEach((f) =>
+          addSearchForm(index, f, w, 945));
+    } else if (w.type === "noun") {
+      const plural = String(w.plural || "").replace(/\s*\(.*\)\s*$/, "")
+        .replace(/^die /, "").trim();
+      if (plural && plural !== "—") {
+        addSearchFormWithTokens(index, plural, w, 945);
+        addSearchForm(index, `die ${plural}`, w, 945);
+        // Dativ plural: den Teilen.
+        const parts = plural.split(/\s+/);
+        const last = parts[parts.length - 1];
+        if (!/[ns]$/.test(last)) {
+          parts[parts.length - 1] = last + "n";
+          addSearchForm(index, parts.join(" "), w, 940);
+          addSearchForm(index, `den ${parts.join(" ")}`, w, 940);
+        }
+      }
+      // Genitiv singular (der/das): des Teils / des Kindes. Index both
+      // -s and -es variants; a wrong variant in the index only costs a
+      // possible extra hit, never a wrong chart.
+      if (w.article === "der" || w.article === "das") {
+        const base = w.word.trim();
+        const variants = /[sßxz]$/.test(base) ? [base + "es"]
+          : [base + "s", base + "es"];
+        variants.forEach((g) => {
+          addSearchForm(index, g, w, 940);
+          addSearchForm(index, `des ${g}`, w, 940);
+        });
+      }
+    }
+  }
+  return index;
+}
+function searchFormHits(query, q, qExpanded) {
+  if (!searchFormIndex) searchFormIndex = buildSearchFormIndex();
+  const hits = new Map(); // id -> strength
+  // Exact spelling (expanded key: fährt/faehrt) beats an umlaut-folded
+  // collision (query "wäre" must not rank a "ware"-shaped form first).
+  // Typing without umlauts ("fahrt") still matches at full strength.
+  const lookups = q === qExpanded ? [[q, 0]] : [[qExpanded, 0], [q, -60]];
+  // German nouns are capitalized: "Teile" is der Teil's plural before
+  // it is ich teile; lowercase "teile" keeps the verb first.
+  const capitalized = /^\p{Lu}/u.test(String(query || "").trim());
+  for (const [key, delta] of lookups) {
+    const byId = searchFormIndex.get(key);
+    if (byId) for (const [id, hit] of byId) {
+      let strength = hit.strength + delta;
+      if (capitalized && hit.w.type === "noun")
+        strength = Math.min(strength + 15, 985);
+      if (strength > (hits.get(id) || 0)) hits.set(id, strength);
+    }
+  }
+  return hits;
+}
+function headwordVariants(w) {
+  const bare = w.word.replace(/^\(sich\) /, "").replace(/^sich /, "");
+  const variants = [w.word, bare, displayWord(w),
+    w.article ? `${w.article} ${bare}` : "",
+    bare.replace(/[()·-]/g, " "), bare.replace(/[()·\-\s]/g, "")];
+  return [...new Set(variants.filter(Boolean))];
+}
+// Per-word normalized search fields, built once on first search so
+// typing stays fast over 3,497 words.
+const searchFieldCache = new Map();
+function searchFields(w) {
+  let f = searchFieldCache.get(w.id);
+  if (f) return f;
+  const examples = wordExamples(w);
+  const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`,
+    w.meaning, w.english || "", w.example, w.exampleBn,
+    ...examples.flatMap((ex) => [ex.de, ex.bn]),
+    w.topic, w.level, w.plural || "", wordType(w),
+    typeLabelDe(wordType(w)),
+    w.separable ? "trennbar trennbare verben separable" : ""];
+  const variants = headwordVariants(w);
+  const english = normalizeSearch(w.english || "");
+  f = {
+    hay: fields.map(normalizeSearch).join(" | "),
+    hayExpanded: fields.map(expandedSearch).join(" | "),
+    variantNorm: variants.map(normalizeSearch),
+    variantExp: variants.map(expandedSearch),
+    senses: String(w.meaning || "").split(/[;,/]/)
+      .map(normalizeSearch).filter(Boolean),
+    meaningNorm: normalizeSearch(w.meaning),
+    english, englishTokens: english.split(" ").filter(Boolean),
+    exNorm: examples.map((ex) => normalizeSearch(ex.de)),
+    exExp: examples.map((ex) => expandedSearch(ex.de)),
+    exBnNorm: examples.map((ex) => normalizeSearch(ex.bn)),
+    topicNorm: normalizeSearch(w.topic),
+    typeNorm: normalizeSearch(wordType(w)),
+    typeLabelNorm: normalizeSearch(typeLabelDe(wordType(w))),
+  };
+  searchFieldCache.set(w.id, f);
+  return f;
+}
+function searchWords(query, pool = WORDS) {
   const q = normalizeSearch(query);
   const qExpanded = expandedSearch(query);
   if (!q) return [];
+  const formHits = searchFormHits(query, q, qExpanded);
   const scored = [];
-  for (const w of WORDS) {
-    const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`, w.meaning, w.english || "", w.example,
-      w.exampleBn, w.topic, w.level, w.plural || "", wordType(w), typeLabelDe(wordType(w)),
-      w.separable ? "trennbar trennbare verben separable" : ""];
-    const hay = fields.map(normalizeSearch).join(" | ");
-    const hayExpanded = fields.map(expandedSearch).join(" | ");
-    if (!hay.includes(q) && !hayExpanded.includes(qExpanded)) continue;
-    const word = normalizeSearch(w.word);
-    const meaning = normalizeSearch(w.meaning);
-    let score = 0;
-    if (word === q || expandedSearch(w.word) === qExpanded) score += 100;
-    else if (word.startsWith(q)) score += 70;
-    else if (word.includes(q)) score += 50;
-    if (meaning === q) score += 80;
-    else if (meaning.startsWith(q)) score += 45;
-    else if (meaning.includes(q)) score += 35;
-    const english = normalizeSearch(w.english || "");
-    const englishTokens = english.split(" ");
-    if (english === q || englishTokens.includes(q)) score += 85;
-    else if (english.startsWith(q)) score += 55;
-    else if (english.includes(q)) score += 40;
-    if (normalizeSearch(w.topic).includes(q)) score += 12;
-    scored.push({ w, score });
+  for (const w of pool) {
+    const f = searchFields(w);
+    const formStrength = formHits.get(w.id) || 0;
+    if (!formStrength && !f.hay.includes(q) &&
+        !f.hayExpanded.includes(qExpanded)) continue;
+    let tier = 400; // some other field merely contains the query
+    // Exact spelling beats umlaut-folded: "wäre" -> sein before die
+    // Ware; "schon" -> schon before schön, and vice versa.
+    if (f.variantExp.includes(qExpanded)) tier = 1000;
+    else if (f.variantNorm.includes(q)) tier = 905;
+    else if (f.variantExp.some((v) => v.startsWith(qExpanded))) tier = 850;
+    else if (f.variantNorm.some((v) => v.startsWith(q))) tier = 805;
+    else if (f.variantExp.some((v) => v.includes(qExpanded))) tier = 780;
+    else if (f.variantNorm.some((v) => v.includes(q))) tier = 735;
+    if (formStrength) tier = Math.max(tier, formStrength);
+    // Bengali meaning: exact sense > sense prefix > contains.
+    if (f.senses.includes(q)) tier = Math.max(tier, 930);
+    else if (f.senses.some((s) => s.startsWith(q))) tier = Math.max(tier, 830);
+    else if (f.meaningNorm.includes(q)) tier = Math.max(tier, 700);
+    // English gloss: exact token ("parts" -> der Teil) stays high.
+    if (f.english === q || f.englishTokens.includes(q))
+      tier = Math.max(tier, 925);
+    else if (f.englishTokens.some((t) => t.startsWith(q)))
+      tier = Math.max(tier, 820);
+    else if (f.english.includes(q)) tier = Math.max(tier, 720);
+    // Example sentences: whole-word use of the query, then substring.
+    if (f.exExp.some((ex) => ` ${ex} `.includes(` ${qExpanded} `)))
+      tier = Math.max(tier, 640);
+    else if (f.exNorm.some((ex) => ` ${ex} `.includes(` ${q} `)))
+      tier = Math.max(tier, 610);
+    else if (f.exNorm.some((ex) => ex.includes(q))) tier = Math.max(tier, 560);
+    if (f.exBnNorm.some((ex) => ex.includes(q))) tier = Math.max(tier, 520);
+    if (f.topicNorm === q || f.typeLabelNorm === q || f.typeNorm === q ||
+        (q === "trennbar" && w.separable)) tier = Math.max(tier, 480);
+    else if (f.topicNorm.includes(q)) tier = Math.max(tier, 440);
+    // Small tie-breaks only (never enough to cross a tier): earlier
+    // level first, then the shorter/plain headword (gehen before
+    // spazieren gehen for "gehe").
+    const levelBonus = w.level === "A1" ? 3 : w.level === "A2" ? 2 : 1;
+    const lengthBonus = Math.max(0, 6 - Math.floor(w.word.length / 4));
+    scored.push({ w, score: tier * 10 + levelBonus + lengthBonus });
   }
-  return scored.sort((a, b) => b.score - a.score || a.w.word.localeCompare(b.w.word, "de"))
+  return scored.sort((a, b) => b.score - a.score ||
+      a.w.word.localeCompare(b.w.word, "de"))
     .map((x) => x.w);
 }
 function verbformenLink(word) {
