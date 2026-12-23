@@ -168,6 +168,7 @@
         <span id="theme-icon" aria-hidden="true">🌙</span>
       </button>
       <div id="user-box" class="user-box hidden">
+        <span id="header-avatar" class="profile-avatar profile-avatar-small" data-profile-avatar aria-hidden="true"></span>
         <span id="user-name" class="user-name"></span>
         <button id="library-btn" class="btn btn-ghost btn-small" type="button">📚 Library</button>
         <button id="logout-btn" class="btn btn-ghost btn-small">Logout</button>
@@ -275,7 +276,7 @@
       <section class="home-hero">
         <div class="home-hero-text">
           <p class="hero-eyebrow">আজকের lesson</p>
-          <h2 id="home-greeting" class="home-greeting">Hallo! 👋</h2>
+          <div class="home-greeting-row"><span id="home-avatar" class="profile-avatar profile-avatar-home" data-profile-avatar aria-hidden="true"></span><h2 id="home-greeting" class="home-greeting">Hallo! 👋</h2></div>
           <p class="home-hero-sub">আজকের শব্দগুলো পড়ো, তারপর Tia-র সাথে practice করো।</p>
           <span class="streak-pill">🔥 <strong id="hero-streak">০</strong> দিনের streak</span>
         </div>
@@ -432,14 +433,14 @@
         <div id="league-board"></div>
         <p class="league-disclaimer">প্রতিদ্বন্দ্বীরা অনুশীলনী প্রতিদ্বন্দ্বী (Tia-র বন্ধুরা) — আসল শিক্ষার্থী নয়।</p>
       </div>
-      <div class="card progress-card my-words-card">
+      <div class="card progress-card my-words-card" id="my-words-card">
         <div class="my-words-head">
           <div>
             <h3>📖 আমার শব্দ <span id="my-words-count" class="my-words-count"></span></h3>
             <p class="muted">যা যা শিখেছো সব এখানে তোমার নামে জমা আছে। এগুলো দিয়েই আবার practice করো — ভুল হলে weak list-এ যাবে।</p>
           </div>
         </div>
-        <p class="muted my-words-sequence-note">প্রতিটা level-এর শেখা শব্দ আলাদা — practice-এর জন্য level বেছে নাও, শুধু ওই level-এর শব্দই আসবে। ধাপে ধাপে: ১ অর্থ → ২ der/die/das → ৩ Flashcard → ৪ Sentence</p>
+        <p class="muted my-words-sequence-note">প্রতিটা level-এর শেখা শব্দ আলাদা — A1/A2/B1 বেছে নিলে শুধু ওই level-এর শব্দই আসবে, আর “সব মিক্স” বেছে নিলে সব level-এর শেখা শব্দ একসাথে আসবে। ধাপে ধাপে: ১ অর্থ → ২ der/die/das → ৩ Flashcard → ৪ Sentence</p>
         <div class="grammar-levels daily-levels" id="my-words-levels" role="group" aria-label="আমার শব্দ practice-এর level"></div>
         <div class="my-words-actions" role="group" aria-label="আমার শব্দ দিয়ে practice, ধাপ অনুযায়ী">
           <button class="btn btn-secondary" type="button" data-my-practice="meaning">১. অর্থ game <span data-my-stars="mywords-meaning"></span></button>
@@ -461,7 +462,7 @@
         <h3>Weak শব্দ <span class="muted">(আরও practice দরকার)</span></h3>
         <div id="weak-list" class="chip-list"></div>
         <button class="btn btn-secondary weak-practice-btn" id="weak-practice-btn" type="button">↻ Weak শব্দ practice করো <span id="weak-stars"></span></button>
-        <p class="muted weak-note">Weak শব্দও level অনুযায়ী আলাদা। Practice button-এ এখনকার level-এর weak আসবে; অন্য level-এর weak পেতে উপরে level বদলাও। ঠিক উত্তর দিলে শব্দটা আস্তে আস্তে weak list থেকে বের হয়ে যাবে।</p>
+        <p class="muted weak-note">Weak শব্দও উপরের selector মানে — A1/A2/B1-তে শুধু ওই level-এর weak, “সব মিক্স”-এ সব level-এর weak একসাথে আসবে। ঠিক উত্তর দিলে শব্দটা আস্তে আস্তে weak list থেকে বের হয়ে যাবে।</p>
       </div>
     </div>
 
@@ -470,8 +471,20 @@
         <h2>Settings</h2>
       </div>
       <div class="card settings-card">
-        <div class="setup-step">
-          <h3>তোমার নাম</h3>
+        <div class="setup-step profile-step">
+          <h3>👤 Profile</h3>
+          <div class="profile-editor">
+            <span id="settings-avatar" class="profile-avatar profile-avatar-large" data-profile-avatar aria-hidden="true"></span>
+            <div class="profile-editor-actions">
+              <p class="muted profile-note">Profile picture দিলে header আর home-এ দেখাবে। ছবি নিজে নিজে ছোট (128×128, প্রায় ২০ KB-এর নিচে) হয়ে শুধু তোমার account-এই save হবে — data প্রায় বাড়বেই না।</p>
+              <div class="profile-buttons">
+                <label class="btn btn-secondary profile-upload-btn" for="profile-pic-input">📷 ছবি upload করো</label>
+                <input id="profile-pic-input" class="profile-pic-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+                <button id="profile-pic-remove" class="btn btn-ghost hidden" type="button">ছবি মুছে ফেলো</button>
+              </div>
+              <p class="msg" id="profile-pic-msg" role="status"></p>
+            </div>
+          </div>
           <div class="custom-target-row settings-name-row">
             <label for="settings-name">Tia এই নামে তোমাকে ডাকবে:</label>
             <input id="settings-name" type="text" maxlength="40" autocomplete="name" placeholder="যেমন Alamin">

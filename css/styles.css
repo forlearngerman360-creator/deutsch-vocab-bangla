@@ -2654,3 +2654,34 @@ body.game-active #daily-controls-practice { display: none; }
 .level-target-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin: 0; }
 .level-target-head strong:first-child { font-size: 1.1rem; color: var(--headline); }
 .level-target-row .option-row { margin-top: 10px; }
+
+/* ---------- Profile picture ---------- */
+.profile-avatar {
+  flex: none; display: inline-grid; place-items: center; overflow: hidden;
+  border-radius: 999px; background: var(--primary-grad); color: #fff;
+  font-weight: 800; line-height: 1;
+}
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-avatar-small { width: 34px; height: 34px; font-size: .95rem; }
+.profile-avatar-home { width: 52px; height: 52px; font-size: 1.35rem;
+  box-shadow: 0 10px 24px -10px var(--accent-shadow); }
+.profile-avatar-large { width: 88px; height: 88px; font-size: 2.2rem; }
+.home-greeting-row { display: flex; align-items: center; gap: 14px; }
+.profile-editor { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.profile-editor-actions { flex: 1 1 260px; min-width: 0; }
+.profile-note { margin: 0 0 12px; }
+.profile-buttons { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.profile-upload-btn { cursor: pointer; }
+.profile-pic-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.profile-pic-input:focus-visible + .btn, .profile-upload-btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .profile-avatar-home { width: 42px; height: 42px; font-size: 1.1rem; }
+  .profile-editor { gap: 14px; }
+}
+.level-stats-grid { grid-template-columns: repeat(4, 1fr); }
+button.level-stat-card { font: inherit; text-align: left; cursor: pointer; width: 100%; }
+button.level-stat-card:hover { transform: translateY(-1px); border-color: var(--accent); }
+.level-stat-cta { color: var(--primary-ink); font-weight: 800; }
+.level-stats-hint { margin: 10px 0 0; }
+@media (max-width: 900px) { .level-stats-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .level-stats-grid { grid-template-columns: 1fr; } }
