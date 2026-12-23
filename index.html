@@ -537,7 +537,19 @@
 
 <!-- ===== Ask Tia (AI inside the mascot) ===== -->
 <div id="ask-overlay" class="ask-overlay hidden">
-  <div class="ask-sheet" role="dialog" aria-modal="true" aria-label="Tia-কে জিজ্ঞেস করো">
+  <div class="ask-sheet ask-sheet-chat" id="ask-sheet" role="dialog" aria-modal="true" aria-label="Tia-কে জিজ্ঞেস করো">
+    <aside class="ask-drawer" id="ask-drawer" aria-label="আমার chat গুলো" aria-hidden="true">
+      <div class="ask-drawer-inner">
+        <div class="ask-drawer-head">
+          <strong>💬 আমার chat গুলো</strong>
+          <button class="ask-drawer-close" id="ask-drawer-close" type="button" aria-label="Chat list বন্ধ করো" title="Chat list বন্ধ করো"><span aria-hidden="true">‹</span></button>
+        </div>
+        <div id="ask-chat-list" class="ask-chat-list" aria-label="Saved Ask Tia chats"></div>
+        <p class="ask-drawer-note" id="ask-drawer-note">chat তোমার account-এ save থাকে</p>
+      </div>
+    </aside>
+    <button class="ask-drawer-scrim" id="ask-drawer-scrim" type="button" tabindex="-1" aria-label="Chat list বন্ধ করো"></button>
+    <div class="ask-main">
     <div class="ask-head">
       <img id="ask-avatar" class="ask-avatar" alt="" width="44" height="44">
       <div class="ask-head-text">
@@ -549,10 +561,9 @@
     </div>
     <div class="ask-toolbar">
       <button class="ask-tool-btn" id="ask-new-chat" type="button">＋ নতুন chat</button>
-      <button class="ask-tool-btn" id="ask-chat-list-btn" type="button" aria-expanded="false">💬 আমার chat গুলো</button>
+      <button class="ask-tool-btn ask-list-toggle" id="ask-chat-list-btn" type="button" aria-expanded="false" aria-controls="ask-drawer" aria-label="Chat list খোলো"><span aria-hidden="true">💬</span> আমার chat গুলো <span class="ask-list-arrow" aria-hidden="true">›</span></button>
       <span class="ask-save-note" id="ask-save-note">chat তোমার account-এ save থাকে</span>
     </div>
-    <div id="ask-chat-list" class="ask-chat-list hidden" aria-label="Saved Ask Tia chats"></div>
     <p id="ask-hint" class="ask-hint hidden">🤫 উত্তর দেওয়ার আগে Tia শুধু hint দেবে, উত্তর বলে দেবে না।</p>
     <div id="ask-messages" class="ask-messages"></div>
     <div class="ask-quick">
@@ -565,6 +576,7 @@
              placeholder="Tia-কে কিছু জিজ্ঞেস করো…">
       <button id="ask-send" class="btn btn-primary" type="submit">পাঠাও</button>
     </form>
+    </div>
   </div>
 </div>
 

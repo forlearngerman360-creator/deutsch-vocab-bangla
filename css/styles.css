@@ -1067,6 +1067,85 @@ body.ask-open { overflow: hidden; }
   .ask-overlay { align-items: center; padding: 24px; }
   .ask-sheet { border-radius: 30px; }
 }
+/* Ask Tia chat sheet: smooth fade/slide in AND out (is-open class is
+   added a frame after un-hiding, removed before re-hiding), plus a
+   left chat-list drawer like normal chat apps. On desktop the sheet
+   itself widens so the conversation shifts right; on mobile the
+   drawer overlays the conversation with a scrim. */
+#ask-overlay { opacity: 0; transition: opacity .26s ease; }
+#ask-overlay.is-open { opacity: 1; }
+.ask-sheet-chat {
+  flex-direction: row; padding: 0; overflow: hidden; animation: none;
+  opacity: 0; transform: translateY(30px) scale(.985);
+  transition: transform .34s cubic-bezier(.22, 1, .36, 1), opacity .24s ease,
+    width .36s cubic-bezier(.22, 1, .36, 1);
+  will-change: transform, opacity;
+}
+#ask-overlay.is-open .ask-sheet-chat { opacity: 1; transform: none; }
+.ask-main {
+  flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  padding: 20px 20px calc(18px + env(safe-area-inset-bottom));
+}
+.ask-main .ask-messages { flex: 1; }
+.ask-drawer {
+  flex: none; width: 0; overflow: hidden; opacity: 0;
+  transform: translateX(-18px); visibility: hidden;
+  background: var(--surface-soft);
+  border-right: 1px solid transparent;
+  transition: width .36s cubic-bezier(.22, 1, .36, 1),
+    transform .36s cubic-bezier(.22, 1, .36, 1), opacity .24s ease,
+    border-color .24s ease, visibility 0s linear .36s;
+}
+.ask-sheet-chat.drawer-open .ask-drawer {
+  width: 264px; opacity: 1; transform: none; visibility: visible;
+  border-right-color: var(--line);
+  transition: width .36s cubic-bezier(.22, 1, .36, 1),
+    transform .36s cubic-bezier(.22, 1, .36, 1), opacity .24s ease,
+    border-color .24s ease, visibility 0s;
+}
+.ask-drawer-inner {
+  width: 264px; height: 100%; max-height: 86vh;
+  display: flex; flex-direction: column;
+  padding: 18px 14px calc(14px + env(safe-area-inset-bottom));
+}
+.ask-drawer-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 0 2px 10px;
+}
+.ask-drawer-close {
+  flex: none; width: 34px; height: 34px; border-radius: 999px; cursor: pointer;
+  border: 0; background: var(--surface); color: var(--ink);
+  font-size: 1.35rem; line-height: 1; display: grid; place-items: center;
+  transition: background .18s ease, transform .18s ease;
+}
+.ask-drawer-close:hover { background: var(--primary-soft); transform: translateX(-2px); }
+.ask-drawer-note { margin-top: 10px; font-size: .78rem; color: var(--muted); font-weight: 700; padding: 0 2px; }
+.ask-drawer-scrim { display: none; }
+@media (min-width: 640px) {
+  .ask-sheet-chat.drawer-open { width: min(840px, 100%); }
+}
+@media (max-width: 639px) {
+  .ask-drawer {
+    position: absolute; left: 0; top: 0; bottom: 0; z-index: 5;
+    width: min(300px, 84vw); max-width: 84vw;
+    transform: translateX(-105%); opacity: 1;
+    box-shadow: 24px 0 44px -18px rgba(4, 32, 18, .45);
+    border-radius: 0 24px 24px 0;
+    transition: transform .36s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .36s;
+  }
+  .ask-sheet-chat.drawer-open .ask-drawer {
+    width: min(300px, 84vw); transform: none;
+    transition: transform .36s cubic-bezier(.22, 1, .36, 1), visibility 0s;
+  }
+  .ask-drawer-inner { width: min(300px, 84vw); max-height: none; }
+  .ask-drawer-scrim {
+    display: block; position: absolute; inset: 0; z-index: 4;
+    border: 0; padding: 0; cursor: pointer;
+    background: rgba(4, 32, 18, .38);
+    opacity: 0; pointer-events: none; transition: opacity .28s ease;
+  }
+  .ask-sheet-chat.drawer-open .ask-drawer-scrim { opacity: 1; pointer-events: auto; }
+}
 .ask-head { display: flex; align-items: center; gap: 12px; }
 .ask-avatar { width: 46px; height: 46px; border-radius: 15px; flex: none; }
 .ask-avatar.thinking { animation: ask-bob .6s ease-in-out infinite alternate; }
@@ -1088,11 +1167,19 @@ body.ask-open { overflow: hidden; }
   padding: 9px 13px; font-size: .92rem; font-weight: 700;
 }
 .ask-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.ask-tool-btn { border: 1.5px solid var(--primary); background: var(--surface); color: var(--primary-ink); font-weight: 800; font-size: .88rem; padding: 7px 13px; border-radius: 999px; cursor: pointer; }
+.ask-tool-btn { border: 1.5px solid var(--primary); background: var(--surface); color: var(--primary-ink); font-weight: 800; font-size: .88rem; padding: 7px 13px; border-radius: 999px; cursor: pointer; transition: background .18s ease, color .18s ease, border-color .18s ease; }
 .ask-tool-btn:hover { background: var(--primary-soft); }
+/* Chat-list toggle: arrow flips and the button fills while the drawer
+   is open, so it is obvious the same button closes it again. */
+.ask-list-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.ask-list-arrow { display: inline-block; font-size: 1.05rem; line-height: 1; transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
+.ask-list-toggle[aria-expanded="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+.ask-list-toggle[aria-expanded="true"]:hover { background: var(--primary); }
+.ask-list-toggle[aria-expanded="true"] .ask-list-arrow { transform: rotate(180deg); }
 .ask-save-note { font-size: .8rem; color: var(--muted); font-weight: 700; }
-.ask-chat-list { margin-top: 10px; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-.ask-chat-item { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 14px; background: var(--surface-soft); }
+.ask-chat-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+.ask-chat-item { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 14px; background: var(--surface); transition: background .18s ease; }
+.ask-chat-item:hover { background: var(--surface-hover); }
 .ask-chat-item.active { outline: 2px solid var(--primary); }
 .ask-chat-main { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; color: var(--ink); cursor: pointer; padding: 0; }
 .ask-chat-title { display: block; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

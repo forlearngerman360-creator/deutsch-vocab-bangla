@@ -1152,10 +1152,13 @@ function renderAskChatList() {
   const box = $("ask-chat-list");
   if (!box) return;
   loadAskChats();
-  const note = $("ask-save-note");
-  if (note) note.textContent = askChatsOwner === "guest"
+  const noteText = askChatsOwner === "guest"
     ? "login করলে chat account-এ save থাকবে"
     : "chat তোমার account-এ save থাকে";
+  const note = $("ask-save-note");
+  if (note) note.textContent = noteText;
+  const drawerNote = $("ask-drawer-note");
+  if (drawerNote) drawerNote.textContent = noteText;
   if (!askChats.chats.length) {
     box.innerHTML = `<div class="ask-chat-empty">এখনো কোনো chat নেই — প্রশ্ন করলেই save হয়ে যাবে।</div>`;
     return;
@@ -1169,6 +1172,8 @@ function renderAskChatList() {
       <button class="ask-chat-icon" data-ask-rename="${esc(c.id)}" type="button" title="নাম বদলাও" aria-label="Chat-এর নাম বদলাও">✏️</button>
       <button class="ask-chat-icon" data-ask-delete="${esc(c.id)}" type="button" title="Chat মুছে ফেলো" aria-label="Chat মুছে ফেলো">🗑️</button>
     </div>`).join("");
+  if (!isAskDrawerOpen())
+    box.querySelectorAll("button").forEach((b) => { b.tabIndex = -1; });
 }
 function switchAskChat(id) {
   loadAskChats();
@@ -1179,6 +1184,10 @@ function switchAskChat(id) {
   restoreAskContext(chat.context);
   saveAskChats();
   renderAskMessages();
+  // On mobile the drawer overlays the conversation, so picking a chat
+  // slides it away; on desktop it stays as the left list.
+  if (window.matchMedia && window.matchMedia("(max-width: 639px)").matches)
+    setAskDrawer(false);
 }
 function resetAskChats() {
   askChats = null; askChatsOwner = "__unset__"; askHistory = [];
@@ -1196,20 +1205,66 @@ function askBubble(role, text) {
   return div;
 }
 
+// Chat-list drawer (left side, like normal chat apps). The toggle
+// button's arrow + filled state show whether it will open or close.
+function isAskDrawerOpen() {
+  const sheet = $("ask-sheet");
+  return !!(sheet && sheet.classList.contains("drawer-open"));
+}
+function setAskDrawer(open) {
+  const sheet = $("ask-sheet");
+  if (!sheet) return;
+  sheet.classList.toggle("drawer-open", !!open);
+  const btn = $("ask-chat-list-btn");
+  if (btn) {
+    btn.setAttribute("aria-expanded", String(!!open));
+    btn.setAttribute("aria-label", open ? "Chat list বন্ধ করো" : "Chat list খোলো");
+    btn.title = open ? "Chat list বন্ধ করো" : "Chat list খোলো";
+  }
+  const drawer = $("ask-drawer");
+  if (drawer) {
+    drawer.setAttribute("aria-hidden", String(!open));
+    // Keep closed-drawer buttons out of the tab order.
+    drawer.querySelectorAll("button").forEach((b) => { b.tabIndex = open ? 0 : -1; });
+  }
+  if (open) renderAskChatList();
+}
+
+let askCloseTimer = null;
+function askReducedMotion() {
+  return !!(window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
 function openAskTia() {
   ensureAskChatForContext();
-  $("ask-overlay").classList.remove("hidden");
+  const overlay = $("ask-overlay");
+  clearTimeout(askCloseTimer);
+  overlay.classList.remove("hidden");
   document.body.classList.add("ask-open");
   updateAskChip();
+  setAskDrawer(isAskDrawerOpen());
   renderAskChatList();
   renderAskMessages();
   sfx.pop();
-  setTimeout(() => $("ask-input").focus(), 60);
+  // Next frame so the fade/slide transition actually runs instead of
+  // the panel popping in fully formed.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    overlay.classList.add("is-open");
+  }));
+  setTimeout(() => $("ask-input").focus(), askReducedMotion() ? 60 : 340);
 }
 
 function closeAskTia() {
-  $("ask-overlay").classList.add("hidden");
+  const overlay = $("ask-overlay");
+  if (overlay.classList.contains("hidden")) return;
+  overlay.classList.remove("is-open");
   document.body.classList.remove("ask-open");
+  // Let the fade/slide-out finish before hiding; reopening cancels this.
+  clearTimeout(askCloseTimer);
+  askCloseTimer = setTimeout(() => {
+    overlay.classList.add("hidden");
+    setAskDrawer(false);
+  }, askReducedMotion() ? 0 : 280);
 }
 
 const AI_DAILY_LIMIT = 30;
@@ -1354,11 +1409,10 @@ function wireAskTia() {
     $("ask-input").focus();
   });
   $("ask-chat-list-btn").addEventListener("click", () => {
-    const box = $("ask-chat-list");
-    const open = box.classList.toggle("hidden") === false;
-    $("ask-chat-list-btn").setAttribute("aria-expanded", String(open));
-    if (open) renderAskChatList();
+    setAskDrawer(!isAskDrawerOpen());
   });
+  $("ask-drawer-close").addEventListener("click", () => setAskDrawer(false));
+  $("ask-drawer-scrim").addEventListener("click", () => setAskDrawer(false));
   $("ask-chat-list").addEventListener("click", (e) => {
     const openBtn = e.target.closest("[data-ask-chat]");
     if (openBtn) { switchAskChat(openBtn.dataset.askChat); return; }
@@ -1401,7 +1455,11 @@ function wireAskTia() {
   document.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target.classList &&
         e.target.classList.contains("mascot")) { e.preventDefault(); openAskTia(); }
-    if (e.key === "Escape" && !$("ask-overlay").classList.contains("hidden")) closeAskTia();
+    if (e.key === "Escape" && !$("ask-overlay").classList.contains("hidden")) {
+      // First Escape slides the chat list away, second closes the panel.
+      if (isAskDrawerOpen()) setAskDrawer(false);
+      else closeAskTia();
+    }
   });
   $("ask-example").addEventListener("click", () =>
     askAi("example", "", "নতুন example দাও ✨"));
