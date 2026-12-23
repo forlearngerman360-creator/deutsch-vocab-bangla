@@ -898,6 +898,12 @@ function contextPayload() {
     questionType: c.questionType || "",
     level: (progress && progress.level) || (w && w.level) || "A1",
   };
+  // Compact memory of older messages trimmed from this chat, so Tia
+  // still remembers the conversation. Omitted mid-question so a summary
+  // can never leak an unanswered game's answer.
+  const activeChat = typeof activeAskChat === "function" ? activeAskChat() : null;
+  if (activeChat && activeChat.summary && (c.answered || !c.word))
+    payload.chatSummary = activeChat.summary;
   if (c.grammar) {
     payload.grammarId = c.grammar.id;
     payload.grammarTitle = c.grammar.title;
@@ -971,11 +977,21 @@ const exampleCycle = {}; // wordId -> next cached example index to serve
 // Chats live in progress.tiaChats, i.e. inside the user's own Firestore
 // document users/{uid} (existing owner-only rules cover it — no rules
 // change). Guests/demo without an account keep them in localStorage.
-// Caps keep the progress document small.
-const ASK_CHAT_MAX = 30, ASK_MSG_MAX = 60;
+// Caps keep the progress document small (Alamin, 2026-12-23): each
+// chat keeps its most recent 40 messages; older messages move IN FULL
+// into archived chats ("আগের কথা ১", "আগের কথা ২", …) the learner can
+// open and read/continue anytime, and also fold into a compact summary
+// note (chat.summary) sent as context so Tia remembers. A chat itself
+// never hard-stops — it can run indefinitely, today and tomorrow.
+// Total list cap 30 (archives included); total stored live messages
+// capped at 400 (~400 KB typical, well under Firestore's 1 MiB doc
+// limit) — beyond that the oldest archive moves to the recycle bin.
+const ASK_CHAT_MAX = 30, ASK_MSG_MAX = 40;
+const ASK_TOTAL_MSG_MAX = 400, ASK_DOC_BYTES_MAX = 750000;
+const ASK_SUMMARY_MAX = 1600;
 // Deleted chats sit in a recycle bin (progress.tiaTrash, same per-user
 // isolation as tiaChats) for 7 days, then purge themselves.
-const ASK_TRASH_MAX = 30, ASK_TRASH_MS = 7 * 24 * 60 * 60 * 1000;
+const ASK_TRASH_MAX = 20, ASK_TRASH_MS = 7 * 24 * 60 * 60 * 1000;
 let askChats = null; // { activeId, chats: [{id,title,createdAt,updatedAt,context,messages}] }
 let askTrash = []; // [{deletedAt, chat}] newest first
 let askTrashDirty = false; // storage still holds entries load already purged
@@ -1016,9 +1032,24 @@ function cleanAskChat(c) {
     createdAt: Number(c.createdAt) || Date.now(),
     updatedAt: Number(c.updatedAt) || Number(c.createdAt) || Date.now(),
     context: cleanAskContext(c.context),
+    // Compact memory of messages already trimmed away (see trimAskChat).
+    summary: typeof c.summary === "string" ? c.summary.slice(0, ASK_SUMMARY_MAX) : "",
+    trimmedCount: Number.isFinite(Number(c.trimmedCount)) && Number(c.trimmedCount) > 0
+      ? Math.floor(Number(c.trimmedCount)) : 0,
+    archived: c.archived === true,
+    archiveOf: typeof c.archiveOf === "string" ? c.archiveOf.slice(0, 60) : "",
+    archiveSeq: Number.isFinite(Number(c.archiveSeq)) ? Math.floor(Number(c.archiveSeq)) : 0,
+    archiveOpen: c.archiveOpen === true,
+    archiveSeqNext: Number.isFinite(Number(c.archiveSeqNext)) && Number(c.archiveSeqNext) > 0
+      ? Math.floor(Number(c.archiveSeqNext)) : 1,
+    archiveTitle: typeof c.archiveTitle === "string" ? c.archiveTitle.slice(0, 80) : "",
+    prevChatId: typeof c.prevChatId === "string" ? c.prevChatId.slice(0, 60) : "",
+    nextChatId: typeof c.nextChatId === "string" ? c.nextChatId.slice(0, 60) : "",
+    // Over-cap legacy data stays readable on load; trimming to the
+    // newest 40 (+ summary) happens only when chats are saved.
     messages: (Array.isArray(c.messages) ? c.messages : [])
       .filter((m) => m && typeof m.text === "string" && m.text.trim())
-      .slice(-ASK_MSG_MAX)
+      .slice(-200)
       .map((m) => ({
         role: m.role === "user" ? "user" : "model",
         text: m.text.slice(0, 3000),
@@ -1027,9 +1058,102 @@ function cleanAskChat(c) {
       })),
   };
 }
+// Local extractive summary (no AI quota spent): topics the learner
+// asked about, things they said about themselves/preferences/level,
+// and Tia's key explanations, folded into one compact memory note.
+function summarizeAskMessages(existing, dropped) {
+  const clip = (t, n) => {
+    const clean = String(t || "").replace(/\s+/g, " ").trim();
+    return clean.length > n ? clean.slice(0, n - 1).trim() + "…" : clean;
+  };
+  const seen = new Set();
+  const pick = (list, n, max) => list.map((t) => clip(t, n))
+    .filter((t) => t && !seen.has(t) && !(existing || "").includes(t) && seen.add(t))
+    .slice(0, max);
+  const userTexts = dropped.filter((m) => m.role === "user" && !m.local).map((m) => m.text);
+  const modelTexts = dropped.filter((m) => m.role === "model" && !m.local).map((m) => m.text);
+  const prefs = pick(userTexts.filter((t) =>
+    /আমি|আমার|পছন্দ|ভালো লাগে|level|A1|A2|B1|সহজ|ধীরে|বাংলা|example|উদাহরণ/i.test(t)), 100, 3);
+  const topics = pick(userTexts, 80, 4);
+  const points = pick(modelTexts.map((t) => t.split(/(?<=[।.!?])\s/)[0]), 100, 3);
+  const parts = [];
+  if (topics.length) parts.push("আগের আলোচনা: " + topics.join("; "));
+  if (prefs.length) parts.push("শিক্ষার্থীর কথা/preference: " + prefs.join("; "));
+  if (points.length) parts.push("মূল ব্যাখ্যা: " + points.join("; "));
+  let summary = [existing, ...parts].filter(Boolean).join("\n");
+  // Keep the newest memory when the note itself grows too long.
+  while (summary.length > ASK_SUMMARY_MAX && summary.includes("\n"))
+    summary = summary.slice(summary.indexOf("\n") + 1);
+  return summary.slice(-ASK_SUMMARY_MAX);
+}
+// Move messages beyond the newest 40 IN FULL into archived chats
+// ("আগের কথা ১", ২, …; each archive holds up to 40, the newest chunk
+// keeps filling until full), and fold them into the summary note for
+// context. The chat keeps going; only per-chat storage is bounded.
+function archiveDroppedMessages(source, dropped) {
+  if (!dropped.length) return;
+  source.summary = summarizeAskMessages(source.summary, dropped);
+  source.trimmedCount = (source.trimmedCount || 0) + dropped.length;
+  if (!askChats) return;
+  const remaining = [...dropped];
+  while (remaining.length) {
+    let archive = askChats.chats.find((c) => c.archived &&
+      c.archiveOf === source.id && c.archiveOpen &&
+      c.messages.length < ASK_MSG_MAX);
+    if (!archive) {
+      const seq = source.archiveSeqNext || 1;
+      source.archiveSeqNext = seq + 1;
+      archive = {
+        id: "chat-" + Date.now().toString(36) + "-" +
+          Math.random().toString(36).slice(2, 8),
+        title: `আগের কথা ${bn(seq)}`,
+        createdAt: Date.now(), updatedAt: Date.now(),
+        context: source.context ? { ...source.context } : null,
+        summary: "", trimmedCount: 0,
+        archived: true, archiveOf: source.id, archiveSeq: seq,
+        archiveOpen: true, archiveSeqNext: 1,
+        archiveTitle: source.title || "",
+        prevChatId: source.prevChatId || "", nextChatId: source.id,
+        messages: [],
+      };
+      const at = askChats.chats.indexOf(source);
+      askChats.chats.splice(at >= 0 ? at + 1 : askChats.chats.length, 0, archive);
+      // Splice the new chunk into the prev/next chain just before
+      // its source chat.
+      const prevChat = askChats.chats.find((c) => c.id === archive.prevChatId);
+      if (prevChat) prevChat.nextChatId = archive.id;
+      source.prevChatId = archive.id;
+    }
+    const take = Math.min(ASK_MSG_MAX - archive.messages.length, remaining.length);
+    archive.messages.push(...remaining.splice(0, take));
+    archive.updatedAt = Date.now();
+    if (archive.messages.length >= ASK_MSG_MAX) archive.archiveOpen = false;
+  }
+}
+function trimAskChat(chat, { archive = true } = {}) {
+  if (!chat || chat.messages.length <= ASK_MSG_MAX) return false;
+  const dropped = chat.messages.splice(0, chat.messages.length - ASK_MSG_MAX);
+  if (archive) archiveDroppedMessages(chat, dropped);
+  else {
+    chat.summary = summarizeAskMessages(chat.summary, dropped);
+    chat.trimmedCount = (chat.trimmedCount || 0) + dropped.length;
+  }
+  return true;
+}
+function askStoredBytes() {
+  try {
+    return new TextEncoder().encode(
+      JSON.stringify({ chats: askChats, trash: askTrash })).length;
+  } catch (e) { return 0; }
+}
+function askLiveMessageCount() {
+  return askChats.chats.reduce((n, c) => n + c.messages.length, 0);
+}
 function cleanAskChats(raw) {
+  // Legacy over-cap chats stay readable; saveAskChats trims to the
+  // cap (active chat always kept, excess moves to the recycle bin).
   const chats = (raw && Array.isArray(raw.chats) ? raw.chats : [])
-    .map(cleanAskChat).filter(Boolean).slice(0, ASK_CHAT_MAX);
+    .map(cleanAskChat).filter(Boolean).slice(0, 90);
   const activeId = chats.some((c) => c.id === (raw && raw.activeId))
     ? raw.activeId : (chats[0] ? chats[0].id : "");
   return { activeId, chats };
@@ -1092,6 +1216,32 @@ function restoreAskContext(ctx) {
   updateAskChip();
 }
 
+// Prev/next chain across archived chunks: oldest archive -> ... ->
+// newest archive -> the chat they came from. Legacy archives without
+// links get auto-linked by sequence; dangling links are repaired.
+function linkAskChunks() {
+  if (!askChats) return;
+  const byId = new Map(askChats.chats.map((c) => [c.id, c]));
+  const groups = new Map();
+  for (const c of askChats.chats) {
+    if (!c.archived || !c.archiveOf) continue;
+    if (!groups.has(c.archiveOf)) groups.set(c.archiveOf, []);
+    groups.get(c.archiveOf).push(c);
+  }
+  for (const [sourceId, archives] of groups) {
+    archives.sort((a, b) => a.archiveSeq - b.archiveSeq ||
+      a.createdAt - b.createdAt);
+    const chain = [...archives];
+    if (byId.has(sourceId)) chain.push(byId.get(sourceId));
+    chain.forEach((c, i) => {
+      const prev = chain[i - 1], next = chain[i + 1];
+      if (prev && (!c.prevChatId || !byId.has(c.prevChatId)))
+        c.prevChatId = prev.id;
+      if (next && (!c.nextChatId || !byId.has(c.nextChatId)))
+        c.nextChatId = next.id;
+    });
+  }
+}
 function loadAskChats() {
   const owner = currentAskOwner();
   if (askChats && askChatsOwner === owner) { purgeAskTrash(); return askChats; }
@@ -1123,6 +1273,7 @@ function loadAskChats() {
       askTrashDirty = Array.isArray(rawTrash) && askTrash.length !== rawTrash.length;
     } catch (e) { askTrash = []; }
   }
+  linkAskChunks();
   // A chat can't be both live and in the bin (stale/merged saves).
   const liveIds = new Set(askChats.chats.map((c) => c.id));
   if (askTrash.some((e) => liveIds.has(e.chat.id))) {
@@ -1138,7 +1289,42 @@ function saveAskChats() {
   loadAskChats();
   purgeAskTrash();
   askTrashDirty = false;
-  askChats.chats = askChats.chats.slice(0, ASK_CHAT_MAX);
+  // Trim only on save, never losing the newest: each chat folds to
+  // 40 + archive chunks + summary; then total caps are enforced by
+  // moving the OLDEST archive (never the active chat) to the recycle
+  // bin, with a notice. Trash itself is message-capped so the whole
+  // document stays safely under Firestore's 1 MiB limit.
+  [...askChats.chats].forEach((c) => trimAskChat(c));
+  askTrash.forEach((e) => trimAskChat(e.chat, { archive: false }));
+  let capMoved = 0;
+  const overCap = () => askChats.chats.length > ASK_CHAT_MAX ||
+    askLiveMessageCount() > ASK_TOTAL_MSG_MAX ||
+    askStoredBytes() > ASK_DOC_BYTES_MAX;
+  while (overCap()) {
+    const candidates = askChats.chats
+      .filter((c) => c.id !== askChats.activeId)
+      .sort((a, b) => (b.archived - a.archived) ||
+        a.createdAt - b.createdAt || a.archiveSeq - b.archiveSeq);
+    if (!candidates.length) break;
+    const victim = candidates[0];
+    askChats.chats = askChats.chats.filter((c) => c.id !== victim.id);
+    askTrash = cleanAskTrash([{ deletedAt: Date.now(), chat: victim }, ...askTrash]);
+    capMoved++;
+    // Moving to the bin frees the list/message caps but not bytes;
+    // if bytes alone keep us over, oldest bin entries purge for good.
+    while (askStoredBytes() > ASK_DOC_BYTES_MAX && askTrash.length > 1)
+      askTrash.pop();
+    if (askChats.chats.length <= ASK_CHAT_MAX &&
+        askLiveMessageCount() <= ASK_TOTAL_MSG_MAX &&
+        askStoredBytes() > ASK_DOC_BYTES_MAX && askTrash.length <= 1)
+      break; // active chat alone is huge; never delete it silently
+  }
+  // Recycle bin message cap (oldest purged first).
+  while (askTrash.reduce((n, e) => n + e.chat.messages.length, 0) > 200 &&
+         askTrash.length > 1)
+    askTrash.pop();
+  if (capMoved)
+    showAskUndoToast(`জায়গা বাঁচাতে সবচেয়ে পুরনো archive chat recycle bin-এ পাঠানো হয়েছে — ৭ দিনের মধ্যে ফিরিয়ে আনতে পারবে।`);
   const owner = askChatsOwner;
   if (owner !== "guest") {
     // Uid guard: write only into progress that belongs to this owner.
@@ -1164,12 +1350,22 @@ function activeAskChat() {
   loadAskChats();
   return askChats.chats.find((c) => c.id === askChats.activeId) || null;
 }
+function showAskChatCapNotice() {
+  showAskUndoToast(`Chat list ভরা (${bn(ASK_CHAT_MAX)}টা) — নতুন chat খুলতে আগে একটা পুরনো chat মুছে recycle bin-এ পাঠাও।`);
+}
 function createAskChat(ctx = askContextSnapshot()) {
   loadAskChats();
+  if (askChats.chats.length >= ASK_CHAT_MAX) {
+    showAskChatCapNotice();
+    return null;
+  }
   const chat = {
     id: "chat-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
     title: askChatTitle(ctx), createdAt: Date.now(), updatedAt: Date.now(),
-    context: ctx, messages: [],
+    context: ctx, summary: "", trimmedCount: 0,
+    archived: false, archiveOf: "", archiveSeq: 0, archiveOpen: false,
+    archiveSeqNext: 1, archiveTitle: "", prevChatId: "", nextChatId: "",
+    messages: [],
   };
   askChats.chats.unshift(chat);
   askChats.activeId = chat.id;
@@ -1184,7 +1380,7 @@ function ensureAskChatForContext() {
   loadAskChats();
   const ctx = askContextSnapshot();
   const active = activeAskChat();
-  if (!active) return createAskChat(ctx);
+  if (!active) return createAskChat(ctx) || askChats.chats[0] || null;
   if (askContextKey(active.context) === askContextKey(ctx)) {
     active.context = ctx; // refresh answered state (anti-leak stays exact)
     return active;
@@ -1195,14 +1391,22 @@ function ensureAskChatForContext() {
     saveAskChats();
     return active;
   }
-  return createAskChat(ctx);
+  // Chat list full: keep talking in the active chat (its context chip
+  // follows the new word/topic) instead of blocking the learner.
+  return createAskChat(ctx) || (active.context = ctx, saveAskChats(), active);
 }
 function recordAskMessage(role, text, local = false) {
-  const chat = activeAskChat() || createAskChat();
+  const chat = activeAskChat() || createAskChat() || askChats.chats[0];
+  if (!chat) return;
   chat.messages.push({ role, text: String(text).slice(0, 3000),
     ts: Date.now(), ...(local ? { local: true } : {}) });
-  if (chat.messages.length > ASK_MSG_MAX)
-    chat.messages.splice(0, chat.messages.length - ASK_MSG_MAX);
+  // No hard stop: older messages fold into the summary note, the
+  // newest 40 stay verbatim, and the conversation continues.
+  // Sending inside an archive seals that chunk: future trims from
+  // the original chat start a fresh "আগের কথা" chunk instead of
+  // mixing chronology into this one. Merely reading it does not.
+  if (chat.archived) chat.archiveOpen = false;
+  const trimmed = trimAskChat(chat);
   askHistory = chat.messages;
   chat.updatedAt = Date.now();
   if (role === "user" && (chat.title === "নতুন chat" || !chat.title))
@@ -1210,12 +1414,64 @@ function recordAskMessage(role, text, local = false) {
   // Most recent first.
   askChats.chats = [chat, ...askChats.chats.filter((c) => c.id !== chat.id)];
   saveAskChats();
+  if (trimmed) syncAskSummaryDivider(chat);
+}
+function askSummaryDivider(chat) {
+  const div = document.createElement("div");
+  div.className = "ask-summary-divider";
+  div.innerHTML = `<span>আগের কথা সংক্ষেপে মনে রাখা হয়েছে</span>` +
+    (chat.summary
+      ? `<details><summary>সংক্ষেপটা দেখো</summary><p>${esc(chat.summary)}</p></details>`
+      : "");
+  return div;
+}
+// After a live trim, drop the folded bubbles from the panel and show
+// the divider where the summary takes over.
+function syncAskSummaryDivider(chat) {
+  const box = $("ask-messages");
+  if (!box || !chat || activeAskChat() !== chat) return;
+  const bubbles = [...box.querySelectorAll(".ask-msg")];
+  const excess = bubbles.length - chat.messages.length;
+  if (excess > 0) bubbles.slice(0, excess).forEach((b) => b.remove());
+  const old = box.querySelector(".ask-summary-divider");
+  if (old) old.remove();
+  if (chat.summary || chat.trimmedCount)
+    box.insertBefore(askSummaryDivider(chat), box.firstChild);
+}
+function askChunkNavHtml(chat) {
+  if (!chat) return "";
+  const prev = askChats.chats.find((c) => c.id === chat.prevChatId);
+  const next = askChats.chats.find((c) => c.id === chat.nextChatId);
+  if (!prev && !next) return "";
+  return (prev
+    ? `<button class="ask-chunk-btn" data-ask-chunk="${esc(prev.id)}" data-ask-chunk-dir="prev" type="button">⬆ আগের কথা দেখো</button>`
+    : "<span></span>") +
+    (next
+      ? `<button class="ask-chunk-btn" data-ask-chunk="${esc(next.id)}" data-ask-chunk-dir="next" type="button">${next.archived ? "⬇ পরের কথা দেখো" : "↩ নতুন chat-এ ফিরে যাও"}</button>`
+      : "");
+}
+function renderAskChunkNav(chat = activeAskChat()) {
+  const nav = $("ask-chunk-nav");
+  if (!nav) return;
+  const html = askChunkNavHtml(chat);
+  nav.innerHTML = html;
+  nav.classList.toggle("hidden", !html);
 }
 function renderAskMessages() {
   const box = $("ask-messages");
   if (!box) return;
   box.innerHTML = "";
   const chat = activeAskChat();
+  renderAskChunkNav(chat);
+  const navHtml = askChunkNavHtml(chat);
+  if (navHtml) {
+    const topNav = document.createElement("div");
+    topNav.className = "ask-chunk-nav ask-chunk-nav-top";
+    topNav.innerHTML = navHtml;
+    box.appendChild(topNav);
+  }
+  if (chat && (chat.summary || chat.trimmedCount))
+    box.appendChild(askSummaryDivider(chat));
   if (!chat || !chat.messages.length) {
     const c = currentContext;
     askBubble("model", c.grammar
@@ -1235,9 +1491,10 @@ function renderAskChatList() {
   if (!box) return;
   loadAskChats();
   const purged = purgeAskTrash();
-  const noteText = askChatsOwner === "guest"
+  const noteText = (askChatsOwner === "guest"
     ? "login করলে chat account-এ save থাকবে"
-    : "chat তোমার account-এ save থাকে";
+    : "chat তোমার account-এ save থাকে") +
+    ` · ${bn(askChats.chats.length)}/${bn(ASK_CHAT_MAX)}টা chat`;
   const note = $("ask-save-note");
   if (note) note.textContent = noteText;
   const drawerNote = $("ask-drawer-note");
@@ -1254,8 +1511,10 @@ function renderAskChatList() {
     </div>` : `
     <div class="ask-chat-item${c.id === askChats.activeId ? " active" : ""}">
       <button class="ask-chat-main" data-ask-chat="${esc(c.id)}" type="button">
-        <span class="ask-chat-title">${esc(c.title)}</span>
-        <span class="ask-chat-meta">${esc(askChatTitle(c.context))} · ${bn(c.messages.length)}টা message</span>
+        <span class="ask-chat-title">${c.archived ? "🗄️ " : ""}${esc(c.title)}</span>
+        <span class="ask-chat-meta">${c.archived
+          ? `🗄️ Archive${c.archiveTitle ? " · মূল chat: " + esc(c.archiveTitle) : ""}`
+          : esc(askChatTitle(c.context))} · ${bn(c.messages.length)}টা message</span>
       </button>
       <button class="ask-chat-icon" data-ask-rename="${esc(c.id)}" type="button" title="নাম বদলাও" aria-label="Chat-এর নাম বদলাও">✏️</button>
       <button class="ask-chat-icon" data-ask-delete="${esc(c.id)}" type="button" title="Chat মুছে ফেলো" aria-label="Chat মুছে ফেলো">🗑️</button>
@@ -1341,7 +1600,7 @@ function restoreAskChat(id, { atIndex = 0, activate = true } = {}) {
   const entry = askTrash.find((e) => e.chat.id === id);
   if (!entry) return false;
   if (askChats.chats.length >= ASK_CHAT_MAX) {
-    showAskUndoToast(`Chat list ভরা (${bn(ASK_CHAT_MAX)}টা) — আগে একটা chat মুছো, তারপর ফিরিয়ে আনো।`);
+    showAskUndoToast(`Chat list ভরা (${bn(ASK_CHAT_MAX)}টা) — আগে একটা পুরনো chat মুছে recycle bin-এ পাঠাও, তারপর ফিরিয়ে আনো।`);
     return false;
   }
   askTrash = askTrash.filter((e) => e.chat.id !== id);
@@ -1363,7 +1622,7 @@ function undoDeleteAskChat() {
   if (!st || st.owner !== currentAskOwner() || st.generation !== askGeneration) return;
   restoreAskChat(st.chatId, { atIndex: st.index, activate: st.wasActive });
 }
-function switchAskChat(id) {
+function switchAskChat(id, { scroll = "bottom" } = {}) {
   loadAskChats();
   const chat = askChats.chats.find((c) => c.id === id);
   if (!chat || askBusy) return;
@@ -1373,6 +1632,8 @@ function switchAskChat(id) {
   restoreAskContext(chat.context);
   saveAskChats();
   renderAskMessages();
+  const box = $("ask-messages");
+  if (box) box.scrollTop = scroll === "top" ? 0 : box.scrollHeight;
   // On mobile the drawer overlays the conversation, so picking a chat
   // slides it away; on desktop it stays as the left list.
   if (window.matchMedia && window.matchMedia("(max-width: 639px)").matches)
@@ -1615,6 +1876,12 @@ function wireAskTia() {
       const topic = GRAMMAR.find((t) => t.id === askGrammar.dataset.askGrammar);
       if (topic) { setGrammarContext(topic); openAskTia(); }
     }
+    const chunkBtn = e.target.closest("[data-ask-chunk]");
+    if (chunkBtn) {
+      switchAskChat(chunkBtn.dataset.askChunk,
+        { scroll: chunkBtn.dataset.askChunkDir === "prev" ? "top" : "bottom" });
+      return;
+    }
     const askWord = e.target.closest("[data-ask-word]");
     if (askWord) {
       const w = wordById(askWord.dataset.askWord);
@@ -1627,7 +1894,7 @@ function wireAskTia() {
   $("ask-close").addEventListener("click", closeAskTia);
   $("ask-new-chat").addEventListener("click", () => {
     if (askBusy) return;
-    createAskChat();
+    if (!createAskChat()) { setAskDrawer(true); return; }
     renderAskMessages();
     $("ask-input").focus();
   });

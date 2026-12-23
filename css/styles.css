@@ -1232,6 +1232,28 @@ body.ask-open { overflow: hidden; }
   margin-top: 14px; overflow-y: auto; display: flex; flex-direction: column;
   gap: 10px; min-height: 140px; padding-right: 2px;
 }
+.ask-chunk-nav {
+  display: flex; justify-content: space-between; gap: 8px; margin-top: 10px;
+}
+.ask-chunk-nav-top { margin-top: 0; }
+.ask-chunk-btn {
+  border: 1.5px solid var(--primary); background: var(--surface);
+  color: var(--primary-ink); font-weight: 800; font-size: .85rem;
+  padding: 6px 13px; border-radius: 999px; cursor: pointer;
+}
+.ask-chunk-btn:hover { background: var(--primary-soft); }
+.ask-summary-divider {
+  align-self: center; text-align: center; color: var(--muted);
+  font-size: .8rem; font-weight: 700; padding: 4px 10px;
+  border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line);
+  width: 100%; box-sizing: border-box;
+}
+.ask-summary-divider details { margin-top: 2px; }
+.ask-summary-divider summary { cursor: pointer; color: var(--primary-ink); }
+.ask-summary-divider p {
+  margin: 6px auto 2px; max-width: 520px; text-align: left;
+  white-space: pre-wrap; font-weight: 600; line-height: 1.5;
+}
 .ask-msg {
   max-width: 86%; padding: 11px 15px; border-radius: 20px; line-height: 1.55;
   overflow-wrap: anywhere; white-space: pre-wrap;
