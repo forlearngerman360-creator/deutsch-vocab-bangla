@@ -916,6 +916,7 @@ function contextPayload() {
     if (!hideArticle && w.article) payload.article = w.article;
     if (!hideArticle && w.plural) payload.plural = w.plural;
     if (!hideMeaning) payload.meaning = w.meaning;
+    if (!hideMeaning && w.english) payload.english = w.english;
     if (!hideMeaning && Array.isArray(w.examples) && w.examples.length)
       payload.examples = w.examples;
   }
@@ -931,7 +932,8 @@ function contextChipText() {
   const showMeaning = c.answered || c.questionType === "article";
   return "এখন: " + (showArticle && w.article ? `${w.article} ` : "") + displayWord(w) +
     ` (${typeLabelDe(wordType(w))}${w.separable ? ", trennbar" : ""})` +
-    (showMeaning ? ` — ${w.meaning}` : "");
+    (showMeaning ? ` — ${w.meaning}` : "") +
+    (showMeaning && w.english ? ` · EN: ${w.english}` : "");
 }
 
 function updateAskChip() {
@@ -960,10 +962,229 @@ function updateAskChip() {
     ? "📖 এই topic-টা বুঝিয়ে দাও" : "📖 এই শব্দটা বুঝিয়ে দাও";
 }
 
-const askHistory = []; // {role: "user"|"model", text} for this panel session
+let askHistory = []; // active chat messages {role, text, ts, local?}
 let askPendingAction = "chat";
 let askBusy = false;
 const exampleCycle = {}; // wordId -> next cached example index to serve
+
+// ---------- Ask Tia chats (separate saved conversations) ----------
+// Chats live in progress.tiaChats, i.e. inside the user's own Firestore
+// document users/{uid} (existing owner-only rules cover it — no rules
+// change). Guests/demo without an account keep them in localStorage.
+// Caps keep the progress document small.
+const ASK_CHAT_MAX = 30, ASK_MSG_MAX = 60;
+let askChats = null; // { activeId, chats: [{id,title,createdAt,updatedAt,context,messages}] }
+let askChatsOwner = "__unset__";
+
+function cleanAskChats(raw) {
+  const cleanCtx = (c) => {
+    if (!c || typeof c !== "object") return null;
+    return {
+      source: typeof c.source === "string" ? c.source.slice(0, 30) : "home",
+      answered: c.answered !== false,
+      questionType: typeof c.questionType === "string" ? c.questionType.slice(0, 30) : "",
+      wordId: typeof c.wordId === "string" && wordById(c.wordId) ? c.wordId : "",
+      grammar: c.grammar && typeof c.grammar === "object" && c.grammar.id ? {
+        id: String(c.grammar.id).slice(0, 80),
+        title: String(c.grammar.title || "").slice(0, 160),
+        chapter: String(c.grammar.chapter || "").slice(0, 120),
+        level: ["A1", "A2", "B1"].includes(c.grammar.level) ? c.grammar.level : "A1",
+      } : null,
+    };
+  };
+  const chats = (raw && Array.isArray(raw.chats) ? raw.chats : [])
+    .filter((c) => c && typeof c === "object" && typeof c.id === "string")
+    .slice(0, ASK_CHAT_MAX)
+    .map((c) => ({
+      id: c.id.slice(0, 60),
+      title: typeof c.title === "string" && c.title.trim()
+        ? c.title.trim().slice(0, 80) : "নতুন chat",
+      createdAt: Number(c.createdAt) || Date.now(),
+      updatedAt: Number(c.updatedAt) || Number(c.createdAt) || Date.now(),
+      context: cleanCtx(c.context),
+      messages: (Array.isArray(c.messages) ? c.messages : [])
+        .filter((m) => m && typeof m.text === "string" && m.text.trim())
+        .slice(-ASK_MSG_MAX)
+        .map((m) => ({
+          role: m.role === "user" ? "user" : "model",
+          text: m.text.slice(0, 3000),
+          ts: Number(m.ts) || 0,
+          ...(m.local ? { local: true } : {}),
+        })),
+    }));
+  const activeId = chats.some((c) => c.id === (raw && raw.activeId))
+    ? raw.activeId : (chats[0] ? chats[0].id : "");
+  return { activeId, chats };
+}
+
+function askContextSnapshot() {
+  const c = currentContext;
+  return {
+    source: c.source, answered: c.answered,
+    questionType: c.questionType || "",
+    wordId: c.word ? c.word.id : "",
+    grammar: c.grammar ? { ...c.grammar } : null,
+  };
+}
+function askContextKey(ctx) {
+  if (!ctx) return "general";
+  if (ctx.grammar) return "grammar:" + ctx.grammar.id;
+  if (ctx.wordId) return "word:" + ctx.wordId;
+  return "general";
+}
+function askChatTitle(ctx) {
+  if (ctx && ctx.grammar) return `Grammar ${ctx.grammar.level} · ${ctx.grammar.title}`;
+  const w = ctx && ctx.wordId ? wordById(ctx.wordId) : null;
+  if (w) return `${w.article ? w.article + " " : ""}${w.word} — ${w.meaning}`;
+  return "নতুন chat";
+}
+function restoreAskContext(ctx) {
+  if (ctx && ctx.grammar) {
+    currentContext = { word: null, grammar: { ...ctx.grammar },
+      source: "grammar", answered: true, questionType: "" };
+  } else if (ctx && ctx.wordId && wordById(ctx.wordId)) {
+    currentContext = { word: wordById(ctx.wordId), grammar: null,
+      source: ctx.source || "library", answered: ctx.answered !== false,
+      questionType: ctx.questionType || "" };
+  } else {
+    currentContext = { word: null, grammar: null, source: "home",
+      answered: true, questionType: "" };
+  }
+  updateAskChip();
+}
+
+function loadAskChats() {
+  const owner = (typeof user !== "undefined" && user && user.uid) || "guest";
+  if (askChats && askChatsOwner === owner) return askChats;
+  askChatsOwner = owner;
+  if (owner !== "guest" && typeof progress !== "undefined" && progress) {
+    askChats = cleanAskChats(progress.tiaChats);
+    progress.tiaChats = askChats;
+  } else {
+    try { askChats = cleanAskChats(JSON.parse(localStorage.getItem("dw-tia-chats-guest") || "null")); }
+    catch (e) { askChats = cleanAskChats(null); }
+  }
+  const active = askChats.chats.find((c) => c.id === askChats.activeId);
+  askHistory = active ? active.messages : [];
+  return askChats;
+}
+let askSaveTimer = null;
+function saveAskChats() {
+  loadAskChats();
+  askChats.chats = askChats.chats.slice(0, ASK_CHAT_MAX);
+  if (askChatsOwner !== "guest" && typeof progress !== "undefined" && progress) {
+    progress.tiaChats = askChats;
+    clearTimeout(askSaveTimer);
+    askSaveTimer = setTimeout(() => { persist().catch(() => {}); }, 400);
+  } else {
+    try { localStorage.setItem("dw-tia-chats-guest", JSON.stringify(askChats)); } catch (e) {}
+  }
+  renderAskChatList();
+}
+function activeAskChat() {
+  loadAskChats();
+  return askChats.chats.find((c) => c.id === askChats.activeId) || null;
+}
+function createAskChat(ctx = askContextSnapshot()) {
+  loadAskChats();
+  const chat = {
+    id: "chat-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+    title: askChatTitle(ctx), createdAt: Date.now(), updatedAt: Date.now(),
+    context: ctx, messages: [],
+  };
+  askChats.chats.unshift(chat);
+  askChats.activeId = chat.id;
+  askHistory = chat.messages;
+  saveAskChats();
+  return chat;
+}
+// Opening Ask Tia keeps each chat's own context: a different word/topic
+// with messages already in the active chat starts a fresh chat for it,
+// instead of overwriting the old chat's context chip.
+function ensureAskChatForContext() {
+  loadAskChats();
+  const ctx = askContextSnapshot();
+  const active = activeAskChat();
+  if (!active) return createAskChat(ctx);
+  if (askContextKey(active.context) === askContextKey(ctx)) {
+    active.context = ctx; // refresh answered state (anti-leak stays exact)
+    return active;
+  }
+  if (!active.messages.length) {
+    active.context = ctx;
+    if (active.title === "নতুন chat") active.title = askChatTitle(ctx);
+    saveAskChats();
+    return active;
+  }
+  return createAskChat(ctx);
+}
+function recordAskMessage(role, text, local = false) {
+  const chat = activeAskChat() || createAskChat();
+  chat.messages.push({ role, text: String(text).slice(0, 3000),
+    ts: Date.now(), ...(local ? { local: true } : {}) });
+  if (chat.messages.length > ASK_MSG_MAX)
+    chat.messages.splice(0, chat.messages.length - ASK_MSG_MAX);
+  askHistory = chat.messages;
+  chat.updatedAt = Date.now();
+  if (role === "user" && (chat.title === "নতুন chat" || !chat.title))
+    chat.title = String(text).trim().slice(0, 60) || chat.title;
+  // Most recent first.
+  askChats.chats = [chat, ...askChats.chats.filter((c) => c.id !== chat.id)];
+  saveAskChats();
+}
+function renderAskMessages() {
+  const box = $("ask-messages");
+  if (!box) return;
+  box.innerHTML = "";
+  const chat = activeAskChat();
+  if (!chat || !chat.messages.length) {
+    const c = currentContext;
+    askBubble("model", c.grammar
+      ? `হ্যালো! আমি Tia 🦜 "${c.grammar.title}" topic-টা নিয়ে কিছু বুঝতে চাইলে জিজ্ঞেস করো।`
+      : c.word
+        ? `হ্যালো! আমি Tia 🦜 "${c.word.word}" নিয়ে কিছু জানতে চাইলে জিজ্ঞেস করো।`
+        : "হ্যালো! আমি Tia 🦜 জার্মান শেখা নিয়ে যেকোনো প্রশ্ন করো।");
+    return;
+  }
+  chat.messages.forEach((m) => askBubble(m.role, m.text));
+}
+function renderAskChatList() {
+  const box = $("ask-chat-list");
+  if (!box) return;
+  loadAskChats();
+  const note = $("ask-save-note");
+  if (note) note.textContent = askChatsOwner === "guest"
+    ? "login করলে chat account-এ save থাকবে"
+    : "chat তোমার account-এ save থাকে";
+  if (!askChats.chats.length) {
+    box.innerHTML = `<div class="ask-chat-empty">এখনো কোনো chat নেই — প্রশ্ন করলেই save হয়ে যাবে।</div>`;
+    return;
+  }
+  box.innerHTML = askChats.chats.map((c) => `
+    <div class="ask-chat-item${c.id === askChats.activeId ? " active" : ""}">
+      <button class="ask-chat-main" data-ask-chat="${esc(c.id)}" type="button">
+        <span class="ask-chat-title">${esc(c.title)}</span>
+        <span class="ask-chat-meta">${esc(askChatTitle(c.context))} · ${bn(c.messages.length)}টা message</span>
+      </button>
+      <button class="ask-chat-icon" data-ask-rename="${esc(c.id)}" type="button" title="নাম বদলাও" aria-label="Chat-এর নাম বদলাও">✏️</button>
+      <button class="ask-chat-icon" data-ask-delete="${esc(c.id)}" type="button" title="Chat মুছে ফেলো" aria-label="Chat মুছে ফেলো">🗑️</button>
+    </div>`).join("");
+}
+function switchAskChat(id) {
+  loadAskChats();
+  const chat = askChats.chats.find((c) => c.id === id);
+  if (!chat || askBusy) return;
+  askChats.activeId = chat.id;
+  askHistory = chat.messages;
+  restoreAskContext(chat.context);
+  saveAskChats();
+  renderAskMessages();
+}
+function resetAskChats() {
+  askChats = null; askChatsOwner = "__unset__"; askHistory = [];
+  loadAskChats();
+  renderAskChatList();
+}
 
 function askBubble(role, text) {
   const box = $("ask-messages");
@@ -976,17 +1197,12 @@ function askBubble(role, text) {
 }
 
 function openAskTia() {
+  ensureAskChatForContext();
   $("ask-overlay").classList.remove("hidden");
   document.body.classList.add("ask-open");
   updateAskChip();
-  if (askHistory.length === 0) {
-    const c = currentContext;
-    askBubble("model", c.grammar
-      ? `হ্যালো! আমি Tia 🦜 "${c.grammar.title}" topic-টা নিয়ে কিছু বুঝতে চাইলে জিজ্ঞেস করো।`
-      : c.word
-        ? `হ্যালো! আমি Tia 🦜 "${c.word.word}" নিয়ে কিছু জানতে চাইলে জিজ্ঞেস করো।`
-        : "হ্যালো! আমি Tia 🦜 জার্মান শেখা নিয়ে যেকোনো প্রশ্ন করো।");
-  }
+  renderAskChatList();
+  renderAskMessages();
   sfx.pop();
   setTimeout(() => $("ask-input").focus(), 60);
 }
@@ -1037,7 +1253,8 @@ async function askAi(action, message, displayText) {
       exampleCycle[w.id] = idx + 1;
       askBubble("user", displayText);
       askBubble("model", cache[idx]);
-      askHistory.push({ role: "user", text: displayText }, { role: "model", text: cache[idx] });
+      recordAskMessage("user", displayText);
+      recordAskMessage("model", cache[idx]);
       sfx.correct();
       tiaTalk();
       return;
@@ -1046,7 +1263,10 @@ async function askAi(action, message, displayText) {
 
   if (aiCountToday() >= AI_DAILY_LIMIT) {
     askBubble("user", displayText);
-    askBubble("model", `আজকের মতো আমার AI প্রশ্নের limit শেষ (${bn(AI_DAILY_LIMIT)}টা)। কাল আবার জিজ্ঞেস করো, কেমন? 🦜`);
+    const limitMsg = `আজকের মতো আমার AI প্রশ্নের limit শেষ (${bn(AI_DAILY_LIMIT)}টা)। কাল আবার জিজ্ঞেস করো, কেমন? 🦜`;
+    askBubble("model", limitMsg);
+    recordAskMessage("user", displayText, true);
+    recordAskMessage("model", limitMsg, true);
     return;
   }
 
@@ -1065,7 +1285,8 @@ async function askAi(action, message, displayText) {
       body: JSON.stringify({
         action, message,
         context: contextPayload(),
-        history: askHistory.slice(-6),
+        history: askHistory.filter((m) => !m.local).slice(-6)
+          .map((m) => ({ role: m.role, text: m.text })),
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -1073,7 +1294,8 @@ async function askAi(action, message, displayText) {
     if (res.ok && data.reply) {
       bumpAiCount();
       askBubble("model", data.reply);
-      askHistory.push({ role: "user", text: displayText }, { role: "model", text: data.reply });
+      recordAskMessage("user", displayText);
+      recordAskMessage("model", data.reply);
       if (action === "example" && w && currentContext.answered) {
         cacheExample(w.id, data.reply);
         exampleCycle[w.id] = cachedExamples(w.id).length; // next click: fresh one
@@ -1082,14 +1304,22 @@ async function askAi(action, message, displayText) {
       tiaTalk();
     } else if (data.error === "ai_not_configured") {
       askBubble("model", "আমার AI এখনো চালু হয়নি 🦜 একটু পরেই আসছি — ততক্ষণ game খেলতে থাকো!");
+      recordAskMessage("user", displayText, true);
+      recordAskMessage("model", "আমার AI এখনো চালু হয়নি 🦜 একটু পরেই আসছি — ততক্ষণ game খেলতে থাকো!", true);
     } else if (data.error === "quota" || data.error === "rate_limited") {
       askBubble("model", "আজ অনেক প্রশ্ন হয়ে গেছে, আমার একটু বিশ্রাম দরকার 😴 একটু পরে আবার জিজ্ঞেস করো।");
+      recordAskMessage("user", displayText, true);
+      recordAskMessage("model", "আজ অনেক প্রশ্ন হয়ে গেছে, আমার একটু বিশ্রাম দরকার 😴 একটু পরে আবার জিজ্ঞেস করো।", true);
     } else {
       askBubble("model", "উফ, কিছু একটা গণ্ডগোল হলো। আবার চেষ্টা করো তো!");
+      recordAskMessage("user", displayText, true);
+      recordAskMessage("model", "উফ, কিছু একটা গণ্ডগোল হলো। আবার চেষ্টা করো তো!", true);
     }
   } catch (e) {
     typing.remove();
     askBubble("model", "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!");
+      recordAskMessage("user", displayText, true);
+      recordAskMessage("model", "Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!", true);
   } finally {
     askBusy = false;
     $("ask-avatar").classList.remove("thinking");
@@ -1117,6 +1347,54 @@ function wireAskTia() {
     }
   });
   $("ask-close").addEventListener("click", closeAskTia);
+  $("ask-new-chat").addEventListener("click", () => {
+    if (askBusy) return;
+    createAskChat();
+    renderAskMessages();
+    $("ask-input").focus();
+  });
+  $("ask-chat-list-btn").addEventListener("click", () => {
+    const box = $("ask-chat-list");
+    const open = box.classList.toggle("hidden") === false;
+    $("ask-chat-list-btn").setAttribute("aria-expanded", String(open));
+    if (open) renderAskChatList();
+  });
+  $("ask-chat-list").addEventListener("click", (e) => {
+    const openBtn = e.target.closest("[data-ask-chat]");
+    if (openBtn) { switchAskChat(openBtn.dataset.askChat); return; }
+    const renameBtn = e.target.closest("[data-ask-rename]");
+    if (renameBtn) {
+      loadAskChats();
+      const chat = askChats.chats.find((c) => c.id === renameBtn.dataset.askRename);
+      if (!chat) return;
+      let name = null;
+      try { name = window.prompt("Chat-এর নতুন নাম লেখো:", chat.title); } catch (err) {}
+      if (name && name.trim()) {
+        chat.title = name.trim().slice(0, 80);
+        chat.updatedAt = Date.now();
+        saveAskChats();
+      }
+      return;
+    }
+    const deleteBtn = e.target.closest("[data-ask-delete]");
+    if (deleteBtn) {
+      loadAskChats();
+      const chat = askChats.chats.find((c) => c.id === deleteBtn.dataset.askDelete);
+      if (!chat) return;
+      let ok = true;
+      try { ok = window.confirm(`"${chat.title}" chat-টা মুছে ফেলবে?`); } catch (err) {}
+      if (!ok) return;
+      askChats.chats = askChats.chats.filter((c) => c.id !== chat.id);
+      if (askChats.activeId === chat.id) {
+        askChats.activeId = askChats.chats[0] ? askChats.chats[0].id : "";
+        const next = activeAskChat();
+        askHistory = next ? next.messages : [];
+        if (next) restoreAskContext(next.context);
+        renderAskMessages();
+      }
+      saveAskChats();
+    }
+  });
   $("ask-overlay").addEventListener("click", (e) => {
     if (e.target === $("ask-overlay")) closeAskTia();
   });
@@ -1163,6 +1441,7 @@ function defaultProgress() {
     streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
     grammar: { done: [] }, stars: {}, dailyStars: {},
     weeklyXp: { weekKey: "", xp: 0, lastTotal: 0 },
+    tiaChats: { activeId: "", chats: [] },
   };
 }
 
@@ -1280,6 +1559,7 @@ function sanitizeProgress(raw) {
     lastTotal: Number.isFinite(Number(wx.lastTotal)) && Number(wx.lastTotal) > 0
       ? Math.floor(Number(wx.lastTotal)) : 0,
   };
+  p.tiaChats = cleanAskChats(p.tiaChats);
   p.streak = Number.isFinite(p.streak) ? p.streak : 0;
   p.name = typeof p.name === "string" ? p.name.trim().slice(0, 40) : "";
   return p;
@@ -1972,6 +2252,12 @@ function examplesHtml(w, cls = "word-example") {
     </div>`).join("") + `</div>`;
 }
 
+// English gloss, small beside the Bengali meaning (searchable too).
+function englishHtml(w) {
+  return w && w.english
+    ? `<span class="word-english" lang="en">${esc(w.english)}</span>` : "";
+}
+
 // Top-right card cluster: 🔊 word, 🔊 বাক্য, Ask Tia — together.
 function cardTopActions(w, source) {
   return `<div class="card-top-actions">${speakWordBtns(w)}${askTiaPill(w, source)}</div>`;
@@ -2220,7 +2506,7 @@ function renderHome() {
       <div class="word-main">
         <div class="word-title">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}</div>
         <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
-        <div class="word-meaning">${esc(w.meaning)}</div>
+        <div class="word-meaning">${esc(w.meaning)}${englishHtml(w)}</div>
         ${examplesHtml(w)}
       </div>
       <button class="learned-btn ${done ? "done learned-done" : ""}" data-learn="${w.id}" aria-pressed="${done ? "true" : "false"}">
@@ -2360,7 +2646,7 @@ function renderMyWords() {
   const q = normalizeSearch(myWordsQuery);
   const qExpanded = expandedSearch(myWordsQuery);
   const filtered = !q ? words : words.filter((w) => {
-    const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`, w.meaning, w.example,
+    const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`, w.meaning, w.english || "", w.example,
       w.exampleBn, w.topic, w.level, w.plural || "", wordType(w), typeLabelDe(wordType(w)),
       w.separable ? "trennbar trennbare verben separable" : ""];
     return fields.map(normalizeSearch).join(" | ").includes(q) ||
@@ -2498,7 +2784,7 @@ function startSentenceMaking(words) {
         ${cardTopActions(w, "mywords")}
         <span class="question-label">✍️ এই শব্দ দিয়ে sentence বানাও</span>
         <div class="learn-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}</div>
-        <div class="learn-meaning">${esc(w.meaning)}</div>
+        <div class="learn-meaning">${esc(w.meaning)}${englishHtml(w)}</div>
         ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
       </article>
       <label class="sentence-label" for="sentence-input">তোমার German sentence:</label>
@@ -3016,7 +3302,7 @@ function searchWords(query) {
   if (!q) return [];
   const scored = [];
   for (const w of WORDS) {
-    const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`, w.meaning, w.example,
+    const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`, w.meaning, w.english || "", w.example,
       w.exampleBn, w.topic, w.level, w.plural || "", wordType(w), typeLabelDe(wordType(w)),
       w.separable ? "trennbar trennbare verben separable" : ""];
     const hay = fields.map(normalizeSearch).join(" | ");
@@ -3031,6 +3317,11 @@ function searchWords(query) {
     if (meaning === q) score += 80;
     else if (meaning.startsWith(q)) score += 45;
     else if (meaning.includes(q)) score += 35;
+    const english = normalizeSearch(w.english || "");
+    const englishTokens = english.split(" ");
+    if (english === q || englishTokens.includes(q)) score += 85;
+    else if (english.startsWith(q)) score += 55;
+    else if (english.includes(q)) score += 40;
     if (normalizeSearch(w.topic).includes(q)) score += 12;
     scored.push({ w, score });
   }
@@ -3061,7 +3352,7 @@ function libraryWordCard(w, opts = {}) {
         <div class="word-meta">${esc(w.level)} · ${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}${
           progress && progress.learned.includes(w.id) ? ` · <span class="learned-badge">✓ শেখা হয়েছে</span>` : ""}${
           learnedDate ? ` · <span class="learned-date">শিখেছো ${bn(learnedDate)}</span>` : ""}</div>
-        <div class="word-meaning">${esc(w.meaning)}</div>
+        <div class="word-meaning">${esc(w.meaning)}${englishHtml(w)}</div>
         ${examplesHtml(w)}
         ${externalWordLinks(w.word)}
       </div>
@@ -3073,7 +3364,7 @@ function libraryWordCard(w, opts = {}) {
 // so unknown words go through our own /api/ai dictionary action instead.
 let aiDict = null; // { query, status: loading|done|error, result, error }
 function aiDictCache() {
-  try { return JSON.parse(localStorage.getItem("dw-ai-dict-v2") || "{}"); }
+  try { return JSON.parse(localStorage.getItem("dw-ai-dict-v3") || "{}"); }
   catch (e) { return {}; }
 }
 function knownWord(word) {
@@ -3108,7 +3399,7 @@ function aiDictCard(d) {
       <div class="word-main">
         <div class="word-title">${d.article ? `<span class="art ${esc(d.article)}">${esc(d.article)}</span> ` : ""}${esc(displayWord(knownWord(d.word) || d))}${d.label ? ` <span class="type-pill type-${esc(d.label.replace(" ", "-"))}">${esc(typeLabelDe(d.label))}</span>` : ""}${separableBadge(knownWord(d.word))} <span class="ai-answer-badge">AI উত্তর</span></div>
         <div class="word-meta">${d.level ? `${esc(d.level)} (আনুমানিক)` : "AI dictionary"}${d.plural ? ` · Plural: ${esc(d.plural)}` : ""}</div>
-        <div class="word-meaning">${esc(d.meaning)}</div>
+        <div class="word-meaning">${esc(d.meaning)}${englishHtml(d.english ? d : (knownWord(d.word) || {}))}</div>
         ${d.example ? `<div class="word-example"><span class="de">${esc(d.example)}</span><br><span class="bn">${esc(d.exampleBn || "")}</span></div>` : ""}
         ${grammar}
         ${externalWordLinks(d.word)}
@@ -3155,7 +3446,7 @@ async function runAiDictionary(query) {
       aiDict = { query, status: "done", result: data.dictionary };
       if (data.dictionary.found) {
         const all = aiDictCache(); all[key] = data.dictionary;
-        try { localStorage.setItem("dw-ai-dict-v2", JSON.stringify(all)); } catch (e) {}
+        try { localStorage.setItem("dw-ai-dict-v3", JSON.stringify(all)); } catch (e) {}
       }
     } else if (data.error === "quota" || data.error === "rate_limited") {
       aiDict = { query, status: "error", error: "আজ অনেক AI খোঁজা হয়ে গেছে, একটু পরে আবার চেষ্টা করো।" };
@@ -3513,7 +3804,7 @@ function wordDetailHtml(w, d, error) {
   const head = `<div class="detail-head">
       <div class="word-title">${articleChip(w)}${esc(displayWord(w))}${typePill(w)}</div>
       <div class="word-meta">${esc(w.level)} · ${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
-      <div class="word-meaning">${esc(w.meaning)}</div>
+      <div class="word-meaning">${esc(w.meaning)}${englishHtml(w)}</div>
       ${examplesHtml(w)}
       <div class="detail-speak">${speakBtn(spokenWord(w), "উচ্চারণ শোনো")}<span class="muted">উচ্চারণ শোনো</span></div>
     </div>`;
@@ -4394,7 +4685,7 @@ function startLesson(unit, node) {
           ${cardTopActions(w, "library")}
           <span class="question-label">📖 নতুন শব্দ</span>
           <div class="learn-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}</div>
-          <div class="learn-meaning">${esc(w.meaning)}</div>
+          <div class="learn-meaning">${esc(w.meaning)}${englishHtml(w)}</div>
           ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
           ${examplesHtml(w, "learn-example")}
         </article>
@@ -4549,7 +4840,7 @@ function startLearnNode(unit, node) {
         ${cardTopActions(w, "library")}
         <span class="question-label">📖 শেখো · ${esc(unit.title)}</span>
         <div class="learn-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}</div>
-        <div class="learn-meaning">${esc(w.meaning)}</div>
+        <div class="learn-meaning">${esc(w.meaning)}${englishHtml(w)}</div>
         ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
         ${examplesHtml(w, "learn-example")}
       </article>
@@ -4826,7 +5117,7 @@ function startQuiz(kind, opts = {}) {
           </div>
           <div class="flash-face flash-back-face">
             <div class="flash-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
-            <div class="flash-meaning">${esc(w.meaning)}</div>
+            <div class="flash-meaning">${esc(w.meaning)}${englishHtml(w)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             ${examplesHtml(w, "flash-example")}
             <div class="flash-hint">আবার click করলে কার্ড উল্টে যাবে ↻</div>
@@ -5109,7 +5400,7 @@ function startFlashcards(opts = {}) {
           </div>
           <div class="flash-face flash-back-face">
             <div class="flash-back-word">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)} ${speakWordBtns(w, { attrs: 'tabindex="-1" data-speak-back' })}</div>
-            <div class="flash-meaning">${esc(w.meaning)}</div>
+            <div class="flash-meaning">${esc(w.meaning)}${englishHtml(w)}</div>
             ${w.plural ? `<div class="muted">Plural: ${esc(w.plural)}</div>` : ""}
             ${examplesHtml(w, "flash-example")}
             <div class="flash-hint">আবার click করলে কার্ড উল্টে যাবে ↻</div>
@@ -5538,10 +5829,12 @@ initAuth(async (u) => {
   $("user-box").classList.toggle("hidden", !u);
   if (!u) {
     progress = null;
+    resetAskChats();
     show("auth-view");
     return;
   }
   progress = sanitizeProgress(await loadProgress(u.uid));
+  resetAskChats();
   persist(); // save migrated shape (per-level sets/targets) right away
   renderHeaderName();
   if (!progress.setupDone) {

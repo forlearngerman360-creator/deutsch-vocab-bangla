@@ -42,6 +42,7 @@ function sanitizeContext(raw) {
     word: cleanStr(c.word, 60),
     article: ["der", "die", "das"].includes(c.article) ? c.article : "",
     meaning: cleanStr(c.meaning, 220),
+    english: cleanStr(c.english, 220),
     plural: cleanStr(c.plural, 80),
     topic: cleanStr(c.topic, 80),
     type: cleanStr(c.type, 20),
@@ -104,6 +105,7 @@ function buildPrompt({ action, message, context }) {
     lines.push(`এখনকার শব্দ: "${context.word}"` +
       (context.article ? ` (article: ${context.article})` : "") +
       (context.meaning ? `, বাংলা অর্থ: ${context.meaning}` : "") +
+      (context.english ? `, English: ${context.english}` : "") +
       (context.plural ? `, plural: ${context.plural}` : "") +
       (context.topic ? `, topic: ${context.topic}` : "") + "।");
     if (context.examples && context.examples.length) {
@@ -140,13 +142,13 @@ function buildPrompt({ action, message, context }) {
     return [
       "তুমি একটা জার্মান-বাংলা dictionary। শিক্ষার্থী একটা জার্মান শব্দ খুঁজছে।",
       "শুধু একটা JSON object উত্তর দাও, আর কিছু না। Format:",
-      '{"found":true,"word":"Handtuch","label":"noun","article":"das","plural":"die Handtücher","verbForms":null,"meaning":"তোয়ালে","example":"Das Handtuch ist im Bad.","exampleBn":"তোয়ালেটা বাথরুমে আছে।","level":"A1"}',
+      '{"found":true,"word":"Handtuch","label":"noun","article":"das","plural":"die Handtücher","verbForms":null,"meaning":"তোয়ালে","english":"towel","example":"Das Handtuch ist im Bad.","exampleBn":"তোয়ালেটা বাথরুমে আছে।","level":"A1"}',
       "label হবে noun/verb/adjective/adverb/preposition/pronoun/question word/number/conjunction-এর একটা।",
       "noun হলে article (der/die/das) আর plural দাও (plural না থাকলে \"—\"); noun না হলে article/plural খালি string।",
       "verb হলে verbForms: {\"ich\":\"...\",\"du\":\"...\",\"er\":\"...\",\"wir\":\"...\",\"ihr\":\"...\",\"sie\":\"...\",\"preterite\":\"er/sie ...\",\"perfect\":\"er/sie hat/ist ...\",\"auxiliary\":\"haben/sein\",\"participle\":\"Partizip II\",\"separable\":\"prefix বা খালি\",\"imperative\":{\"du\":\"...!\",\"ihr\":\"...!\",\"sie\":\"... Sie!\"}} (Präsens-এর ছয়টা রূপ শুধু verb form, pronoun ছাড়া); verb না হলে null।",
       "Conjugation একদম শুদ্ধ হতে হবে, বিশেষ করে irregular verb: heißen (ich heiße, du heißt, er heißt, hieß, hat geheißen), sein/haben/werden, modal verb, vowel-change verb (fahren→fährt, lesen→liest, geben→gibt), আর trennbare Verb-এ Präsens/Imperativ-এ prefix শেষে যাবে (anfangen→ich fange an, Fang an!), Perfekt-এ Partizip II ঠিক রূপ (angefangen)। Imperativ না থাকলে (modal verb) খালি string।",
       "noun হলে genitive দাও (যেমন \"des Handtuchs\") আর declension: {\"nomSg\":\"das Handtuch\",\"genSg\":\"des Handtuchs\",\"datSg\":\"dem Handtuch\",\"akkSg\":\"das Handtuch\",\"nomPl\":\"die Handtücher\",\"genPl\":\"der Handtücher\",\"datPl\":\"den Handtüchern\",\"akkPl\":\"die Handtücher\"} (plural না থাকলে plural ঘরগুলো \"—\"); noun না হলে declension null। adjective হলে comparative আর superlative দাও (যেমন \"größer\", \"am größten\"), অন্য label-এ খালি string।",
-      "meaning সহজ বাংলায়, example সহজ জার্মান sentence + বাংলা অনুবাদ, level আনুমানিক A1/A2/B1/B2।",
+      "meaning সহজ বাংলায়, english-এ সংক্ষিপ্ত সঠিক English অর্থ (একাধিক অর্থ থাকলে \"; \" দিয়ে, পরিচিত synonym/plural রূপসহ যেমন der Teil = \"part, parts, portion\"), example সহজ জার্মান sentence + বাংলা অনুবাদ, level আনুমানিক A1/A2/B1/B2।",
       "শব্দটা জার্মান না হলে বা না থাকলে শুধু {\"found\":false} দাও। বানান ঠিক করে মূল রূপ (infinitive/singular) দাও।",
     ].join("\n");
   }
@@ -326,6 +328,7 @@ async function handler(req, res) {
         plural: cleanStr(parsed.plural, 80),
         verbForms: vf,
         meaning: cleanStr(parsed.meaning, 160),
+        english: cleanStr(parsed.english, 220),
         example: cleanStr(parsed.example, 240),
         exampleBn: cleanStr(parsed.exampleBn, 240),
         level: cleanStr(parsed.level, 4),

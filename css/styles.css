@@ -549,6 +549,9 @@ input:focus {
 .word-title { font-size: 1.55rem; font-weight: 800; line-height: 1.3; padding-right: 238px; overflow-wrap: anywhere; }
 .word-meta { color: var(--muted); font-size: .93rem; margin-top: 3px; font-weight: 600; }
 .word-meaning { font-size: 1.18rem; font-weight: 700; margin-top: 10px; }
+.word-english { display: block; margin-top: 2px; font-size: .86rem; font-weight: 600; color: var(--muted); }
+.word-english::before { content: "EN · "; font-weight: 800; letter-spacing: .04em; }
+.learn-meaning .word-english, .flash-meaning .word-english { font-size: .95rem; }
 .word-example {
   margin-top: 12px; padding: 13px 17px; background: var(--surface-soft);
   border-radius: 16px; font-size: 1rem;
@@ -1084,6 +1087,18 @@ body.ask-open { overflow: hidden; }
   border: 1px solid var(--banner-line); border-radius: 14px;
   padding: 9px 13px; font-size: .92rem; font-weight: 700;
 }
+.ask-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ask-tool-btn { border: 1.5px solid var(--primary); background: var(--surface); color: var(--primary-ink); font-weight: 800; font-size: .88rem; padding: 7px 13px; border-radius: 999px; cursor: pointer; }
+.ask-tool-btn:hover { background: var(--primary-soft); }
+.ask-save-note { font-size: .8rem; color: var(--muted); font-weight: 700; }
+.ask-chat-list { margin-top: 10px; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.ask-chat-item { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 14px; background: var(--surface-soft); }
+.ask-chat-item.active { outline: 2px solid var(--primary); }
+.ask-chat-main { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; color: var(--ink); cursor: pointer; padding: 0; }
+.ask-chat-title { display: block; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-chat-meta { display: block; font-size: .78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-chat-icon { flex: none; width: 32px; height: 32px; border-radius: 999px; border: 0; background: var(--surface); color: var(--ink); cursor: pointer; }
+.ask-chat-empty { color: var(--muted); font-weight: 700; padding: 8px 2px; }
 .ask-messages {
   margin-top: 14px; overflow-y: auto; display: flex; flex-direction: column;
   gap: 10px; min-height: 140px; padding-right: 2px;
