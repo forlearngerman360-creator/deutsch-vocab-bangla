@@ -428,24 +428,22 @@
       </div>
       <div class="card progress-card league-card">
         <h3>🏆 Weekly XP Ranking — Tia League</h3>
-        <p class="muted league-sub">এই সপ্তাহের তোমার XP অনুযায়ী rank।</p>
-        <div id="league-board"></div>
+                <div id="league-board"></div>
         <p class="league-disclaimer">প্রতিদ্বন্দ্বীরা অনুশীলনী প্রতিদ্বন্দ্বী (Tia-র বন্ধুরা) — আসল শিক্ষার্থী নয়।</p>
       </div>
       <div class="card progress-card my-words-card" id="my-words-card">
         <div class="my-words-head">
           <div>
             <h3>📖 আমার শব্দ <span id="my-words-count" class="my-words-count"></span></h3>
-            <p class="muted">যা যা শিখেছো সব এখানে তোমার নামে জমা আছে। এগুলো দিয়েই আবার practice করো — ভুল হলে weak list-এ যাবে।</p>
           </div>
         </div>
-        <p class="muted my-words-sequence-note">প্রতিটা level-এর শেখা শব্দ আলাদা — A1/A2/B1 বেছে নিলে শুধু ওই level-এর শব্দই আসবে, আর “সব মিক্স” বেছে নিলে সব level-এর শেখা শব্দ একসাথে আসবে। ধাপে ধাপে: ১ অর্থ → ২ der/die/das → ৩ Flashcard → ৪ Sentence</p>
         <div class="grammar-levels daily-levels" id="my-words-levels" role="group" aria-label="আমার শব্দ practice-এর level"></div>
         <div class="my-words-actions" role="group" aria-label="আমার শব্দ দিয়ে practice, ধাপ অনুযায়ী">
           <button class="btn btn-secondary" type="button" data-my-practice="meaning">১. অর্থ game <span data-my-stars="mywords-meaning"></span></button>
           <button class="btn btn-secondary" type="button" data-my-practice="article">২. der/die/das <span data-my-stars="mywords-article"></span></button>
           <button class="btn btn-secondary" type="button" data-my-practice="flashcard">৩. 🃏 Flashcard <span data-my-stars="mywords-flashcard"></span></button>
           <button class="btn btn-secondary" type="button" data-my-practice="sentence">৪. ✍️ Sentence বানাও <span data-my-stars="mywords-sentence"></span></button>
+          <button class="btn btn-secondary" id="weak-practice-btn" type="button">↻ Weak practice <span id="weak-stars"></span></button>
         </div>
         <div id="my-words-game"></div>
         <div class="vocab-search my-words-search" role="search">
@@ -456,12 +454,6 @@
           <button id="my-words-search-clear" class="vocab-search-clear hidden" type="button" aria-label="Search মুছে ফেলো">✕</button>
         </div>
         <div id="my-words-list"></div>
-      </div>
-      <div class="card progress-card">
-        <h3>Weak শব্দ <span class="muted">(আরও practice দরকার)</span></h3>
-        <div id="weak-list" class="chip-list"></div>
-        <button class="btn btn-secondary weak-practice-btn" id="weak-practice-btn" type="button">↻ Weak শব্দ practice করো <span id="weak-stars"></span></button>
-        <p class="muted weak-note">Weak শব্দও উপরের selector মানে — A1/A2/B1-তে শুধু ওই level-এর weak, “সব মিক্স”-এ সব level-এর weak একসাথে আসবে। ঠিক উত্তর দিলে শব্দটা আস্তে আস্তে weak list থেকে বের হয়ে যাবে।</p>
       </div>
     </div>
 
@@ -647,6 +639,25 @@
     App install করো
   </button>
 </footer>
+
+<div id="crop-modal" class="crop-modal hidden" role="dialog" aria-modal="true" aria-label="Profile picture ঠিক করো">
+  <div class="crop-backdrop" data-crop-cancel></div>
+  <div class="crop-sheet">
+    <h3>ছবিটা ঠিক করো</h3>
+    <p class="muted crop-hint">ছবি টেনে জায়গা ঠিক করো, নিচের slider দিয়ে বড়-ছোট করো।</p>
+    <div class="crop-viewport" id="crop-viewport">
+      <img id="crop-img" alt="" draggable="false">
+      <div class="crop-ring" aria-hidden="true"></div>
+    </div>
+    <label class="crop-zoom-label" for="crop-zoom">🔍 Zoom</label>
+    <input id="crop-zoom" class="crop-zoom" type="range" min="1" max="3" step="0.01" value="1"
+      aria-label="ছবি বড়-ছোট করো">
+    <div class="crop-actions">
+      <button class="btn btn-ghost" type="button" data-crop-cancel>বাতিল</button>
+      <button class="btn btn-primary" id="crop-save" type="button">এই ছবিটাই রাখো ✓</button>
+    </div>
+  </div>
+</div>
 
 <script src="firebase-config.js"></script>
 <script src="js/assets.js"></script>

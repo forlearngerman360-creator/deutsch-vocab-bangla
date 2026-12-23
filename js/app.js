@@ -2347,7 +2347,7 @@ function validateProfileFile(file) {
   return "";
 }
 // Center-crop to a square, shrink to 128x128, compress until small.
-async function compressProfilePic(file) {
+async function compressProfilePic(file, crop) {
   let bitmap = null, objectUrl = "";
   try {
     if (window.createImageBitmap) {
@@ -2365,8 +2365,13 @@ async function compressProfilePic(file) {
     const srcW = bitmap.width || bitmap.naturalWidth;
     const srcH = bitmap.height || bitmap.naturalHeight;
     if (!srcW || !srcH) throw new Error("bad image");
-    const side = Math.min(srcW, srcH);
-    const sx = (srcW - side) / 2, sy = (srcH - side) / 2;
+    let side = Math.min(srcW, srcH);
+    let sx = (srcW - side) / 2, sy = (srcH - side) / 2;
+    if (crop && crop.side > 0) {
+      side = Math.min(crop.side, srcW, srcH);
+      sx = Math.min(Math.max(crop.sx || 0, 0), srcW - side);
+      sy = Math.min(Math.max(crop.sy || 0, 0), srcH - side);
+    }
     for (const [size, quality] of [[128, .82], [128, .68], [96, .68], [96, .55], [72, .55]]) {
       const canvas = document.createElement("canvas");
       canvas.width = size; canvas.height = size;
@@ -2386,6 +2391,131 @@ async function compressProfilePic(file) {
     if (bitmap && bitmap.close) bitmap.close();
   }
 }
+
+// ---------- Profile picture crop/adjust ----------
+// After picking a file: circular preview, drag to position (pointer
+// events, so mouse + touch both work), zoom slider, save/cancel.
+// Save feeds the chosen square into compressProfilePic (128px).
+let cropState = null;
+function cropLayout() {
+  if (!cropState) return;
+  const V = cropState.view;
+  const scale = (V / Math.min(cropState.w, cropState.h)) * cropState.zoom;
+  cropState.scale = scale;
+  const dw = cropState.w * scale, dh = cropState.h * scale;
+  cropState.x = Math.min(0, Math.max(V - dw, cropState.x));
+  cropState.y = Math.min(0, Math.max(V - dh, cropState.y));
+  const img = $("crop-img");
+  if (img) {
+    img.style.width = dw + "px";
+    img.style.height = dh + "px";
+    img.style.transform = `translate(${cropState.x}px, ${cropState.y}px)`;
+  }
+}
+function closeCropModal() {
+  const modal = $("crop-modal");
+  if (modal) modal.classList.add("hidden");
+  if (cropState && cropState.url) URL.revokeObjectURL(cropState.url);
+  cropState = null;
+  const input = $("profile-pic-input");
+  if (input) input.value = "";
+}
+async function openCropModal(file, owner) {
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("bad image"));
+    el.src = url;
+  }).catch((e) => { URL.revokeObjectURL(url); throw e; });
+  const viewport = $("crop-viewport");
+  const view = viewport ? viewport.clientWidth || 260 : 260;
+  cropState = { file, owner, url, w: img.naturalWidth, h: img.naturalHeight,
+    view, zoom: 1, x: 0, y: 0, scale: 1 };
+  const scale = view / Math.min(cropState.w, cropState.h);
+  cropState.x = (view - cropState.w * scale) / 2;
+  cropState.y = (view - cropState.h * scale) / 2;
+  const preview = $("crop-img");
+  if (preview) preview.src = url;
+  const zoom = $("crop-zoom");
+  if (zoom) zoom.value = "1";
+  const modal = $("crop-modal");
+  if (modal) modal.classList.remove("hidden");
+  cropLayout();
+  const saveBtn = $("crop-save");
+  if (saveBtn) saveBtn.focus({ preventScroll: true });
+}
+function wireCropModal() {
+  const modal = $("crop-modal");
+  if (!modal || modal.dataset.wired) return;
+  modal.dataset.wired = "1";
+  modal.querySelectorAll("[data-crop-cancel]").forEach((el) =>
+    el.addEventListener("click", closeCropModal));
+  const viewport = $("crop-viewport");
+  let drag = null;
+  if (viewport) {
+    viewport.addEventListener("pointerdown", (e) => {
+      if (!cropState) return;
+      drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY,
+        x: cropState.x, y: cropState.y };
+      try { viewport.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    viewport.addEventListener("pointermove", (e) => {
+      if (!drag || !cropState || e.pointerId !== drag.id) return;
+      cropState.x = drag.x + (e.clientX - drag.startX);
+      cropState.y = drag.y + (e.clientY - drag.startY);
+      cropLayout();
+    });
+    const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+    viewport.addEventListener("pointerup", endDrag);
+    viewport.addEventListener("pointercancel", endDrag);
+  }
+  const zoom = $("crop-zoom");
+  if (zoom) zoom.addEventListener("input", () => {
+    if (!cropState) return;
+    const oldScale = cropState.scale || 1;
+    cropState.zoom = Math.min(3, Math.max(1, Number(zoom.value) || 1));
+    // Keep the centre of the circle fixed while zooming.
+    const newScale = (cropState.view /
+      Math.min(cropState.w, cropState.h)) * cropState.zoom;
+    const cx = (cropState.view / 2 - cropState.x) / oldScale;
+    const cy = (cropState.view / 2 - cropState.y) / oldScale;
+    cropState.x = cropState.view / 2 - cx * newScale;
+    cropState.y = cropState.view / 2 - cy * newScale;
+    cropLayout();
+  });
+  const saveBtn = $("crop-save");
+  if (saveBtn) saveBtn.addEventListener("click", async () => {
+    if (!cropState) return;
+    const { file, owner } = cropState;
+    const crop = { sx: -cropState.x / cropState.scale,
+      sy: -cropState.y / cropState.scale,
+      side: cropState.view / cropState.scale };
+    const msg = $("profile-pic-msg");
+    saveBtn.disabled = true;
+    try {
+      const dataUrl = await compressProfilePic(file, crop);
+      if (!user || user.uid !== owner || progressOwner !== owner || !progress) {
+        closeCropModal(); return;
+      }
+      progress.profilePic = dataUrl;
+      await persist();
+      renderProfileAvatars();
+      closeCropModal();
+      if (msg) { msg.className = "msg ok"; msg.textContent = "হয়ে গেছে! Profile picture save হয়েছে। 📷"; }
+    } catch (e) {
+      closeCropModal();
+      if (msg) { msg.className = "msg error"; msg.textContent = "এই ছবিটা পড়া গেল না। অন্য একটা ছবি দিয়ে চেষ্টা করো।"; }
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && cropState) closeCropModal();
+  });
+}
+
 function firstName() {
   return displayName().split(" ")[0] || "";
 }
@@ -3269,14 +3399,14 @@ function renderMyWords() {
   const list = $("my-words-list");
   if (!list || !progress) return;
   const words = myWords();
-  const countEl = $("my-words-count");
-  if (countEl) countEl.textContent = words.length
-    ? `· সব মিলিয়ে ${bn(words.length)}টা (${["A1", "A2", "B1"].map((lv) => `${lv} ${bn(levelStats(lv).learned)}`).join(" · ")})`
-    : "";
-  // My Words practice is per level too: pick a level, only its learned
-  // words are practiced, stars/weak stay in that level.
+  // The selector filters BOTH the practice pool and the word list below:
+  // A1/A2/B1 show only that level's learned words, ALL shows everything.
   const mwLevel = myWordsLevel();
   const levelWords = myWordsPool(mwLevel);
+  const countEl = $("my-words-count");
+  if (countEl) countEl.textContent = words.length
+    ? `· ${myWordsLevelLabel(mwLevel)} ${bn(levelWords.length)}টা`
+    : "";
   const selector = $("my-words-levels");
   if (selector) {
     const allWeak = Object.keys(progress.weak)
@@ -3313,18 +3443,19 @@ function renderMyWords() {
   }
   renderGameStars();
 
-  if (!words.length) {
+  if (!levelWords.length) {
     list.innerHTML = `<div class="search-empty my-words-empty">
       <div class="search-empty-icon" aria-hidden="true">🦜</div>
-      <h3>এখনো কোনো শব্দ শেখা হয়নি</h3>
-      <p class="muted">আজকের শব্দ পড়ে “শিখেছি” চাপ দাও, বা Learning Path থেকে শেখো —
-      শেখা প্রতিটা শব্দ এখানে তোমার নামে জমা হবে, তারপর এগুলো দিয়েই flashcard আর practice করতে পারবে।</p>
+      <h3>${words.length
+        ? `${myWordsLevelLabel(mwLevel)}-এ এখনো কোনো শব্দ শেখা হয়নি`
+        : "এখনো কোনো শব্দ শেখা হয়নি"}</h3>
+      <p class="muted">আজকের শব্দ পড়ে “শিখেছি” চাপ দিলে শেখা শব্দ এখানে জমা হবে।</p>
     </div>`;
     return;
   }
   const q = normalizeSearch(myWordsQuery);
   const qExpanded = expandedSearch(myWordsQuery);
-  const filtered = !q ? words : words.filter((w) => {
+  const filtered = !q ? levelWords : levelWords.filter((w) => {
     const fields = [w.word, displayWord(w), `${w.article || ""} ${w.word}`, w.meaning, w.english || "", w.example,
       w.exampleBn, w.topic, w.level, w.plural || "", wordType(w), typeLabelDe(wordType(w)),
       w.separable ? "trennbar trennbare verben separable" : ""];
@@ -3335,7 +3466,7 @@ function renderMyWords() {
     list.innerHTML = `<div class="search-empty">
       <div class="search-empty-icon" aria-hidden="true">🔍</div>
       <h3>আমার শব্দে পাওয়া যায়নি</h3>
-      <p class="muted">“${esc(myWordsQuery.trim())}” তোমার শেখা ${bn(words.length)}টা শব্দের মধ্যে নেই। বানান বদলে দেখো।</p>
+      <p class="muted">“${esc(myWordsQuery.trim())}” ${myWordsLevelLabel(mwLevel)}-এর শেখা ${bn(levelWords.length)}টা শব্দের মধ্যে নেই। বানান বদলে দেখো।</p>
     </div>`;
     return;
   }
@@ -3346,11 +3477,13 @@ function renderMyWords() {
     a.word.localeCompare(b.word, "de");
   let html = filtered.length > shown.length
     ? `<p class="muted my-words-note">${bn(filtered.length)}টার মধ্যে প্রথম ${bn(shown.length)}টা দেখাচ্ছি — search দিয়ে নির্দিষ্ট শব্দ খুঁজো।</p>` : "";
-  for (const level of ["A1", "A2", "B1"]) {
+  for (const level of mwLevel === "ALL" ? ["A1", "A2", "B1"] : [mwLevel]) {
     const inLevel = shown.filter((w) => w.level === level);
     if (!inLevel.length) continue;
-    const st = levelStats(level);
-    html += `<h3 class="library-topic my-words-level">${level} <span class="muted">শেখা ${bn(st.learned)}/${bn(st.total)}টা · weak ${bn(st.weak)}টা${inLevel.length !== st.learned ? ` · search-এ ${bn(inLevel.length)}টা` : ""}</span></h3>`;
+    if (mwLevel === "ALL") {
+      const st = levelStats(level);
+      html += `<h3 class="library-topic my-words-level">${level} <span class="muted">শেখা ${bn(st.learned)}টা</span></h3>`;
+    }
     for (const topic of [...new Set(inLevel.map((w) => w.topic))]) {
       const inTopic = inLevel.filter((w) => w.topic === topic).sort(byDate);
       html += `<h4 class="my-words-topic">${esc(topic)} <span class="muted">(${bn(inTopic.length)}টা)</span></h4>
@@ -3565,33 +3698,30 @@ function startSentenceMaking(words) {
 }
 
 function renderProgress() {
-  const total = WORDS.filter((w) => w.level === progress.level).length;
-  const levelLearned = progress.learned
-    .filter((id) => wordById(id) && wordById(id).level === progress.level).length;
-  const pct = total ? Math.round((levelLearned / total) * 100) : 0;
   const perLevel = ["A1", "A2", "B1"].map((lv) => levelStats(lv));
+  const grammarDone = ["A1", "A2", "B1"].reduce((n, lv) =>
+    n + GRAMMAR_LEVELS[lv].filter((t) =>
+      progress.grammar && progress.grammar.done.includes(t.id)).length, 0);
+  const grammarTotal = ["A1", "A2", "B1"].reduce((n, lv) => n + GRAMMAR_LEVELS[lv].length, 0);
   $("progress-summary").innerHTML = `
-    <p class="progress-summary-line">এখন <strong>${progress.level}</strong> চলছে · সব level মিলিয়ে মোট শেখা <strong>${bn(progress.learned.length)}টা</strong> ·
-    Grammar <strong>${["A1", "A2", "B1"].map((lv) => GRAMMAR_LEVELS[lv].length ? `${lv} ${bn(GRAMMAR_LEVELS[lv].filter((t) => progress.grammar && progress.grammar.done.includes(t.id)).length)}/${bn(GRAMMAR_LEVELS[lv].length)}` : `${lv} শীঘ্রই`).join(" · ")}</strong> ·
-    Streak <strong>${bn(progress.streak)} দিন</strong> 🔥</p>
-    <p class="muted level-stats-hint">Level card-এ tap করলেই নিচে “আমার শব্দ”-এ ওই level-এর শেখা শব্দ দিয়ে practice করা যাবে।</p>
+    <div class="progress-top-stats">
+      <div class="progress-top-stat"><strong>${bn(progress.learned.length)}</strong><span>শব্দ শেখা</span></div>
+      <div class="progress-top-stat"><strong>${bn(progress.streak)} 🔥</strong><span>দিনের streak</span></div>
+      <div class="progress-top-stat"><strong>${bn(grammarDone)}/${bn(grammarTotal)}</strong><span>Grammar topic</span></div>
+    </div>
     <div class="level-stats-grid">${perLevel.map((st) => `
       <button class="level-stat-card${st.level === progress.level ? " active" : ""}" type="button"
-        data-progress-level="${st.level}" aria-label="${st.level}-এর শেখা ${bn(st.learned)}টা শব্দ practice করো">
-        <strong>${st.level}${st.level === progress.level ? " · এখন চলছে" : ""}</strong>
-        <span>${st.level} ${bn(st.learned)}টা শেখা · মোট ${bn(st.total)}টা (${bn(st.pct)}%)</span>
-        <span>Weak ${bn(st.weak)}টা · প্রতিদিন ${bn(st.target)}টা</span>
-        <span>${st.todayTotal ? `আজ ${bn(st.todayDone)}/${bn(st.todayTotal)} হয়ে গেছে` : "আজকের set এখনো শুরু হয়নি"}</span>
-        <span class="level-stat-cta">▶ এই level practice করো</span>
+        data-progress-level="${st.level}" aria-label="${st.level}-এর শেখা ${bn(st.learned)}টা শব্দ দেখো">
+        <strong>${st.level}${st.level === progress.level ? " · চলছে" : ""}</strong>
+        <span class="level-stat-count">${bn(st.learned)}<small>/${bn(st.total)}টা শেখা</small></span>
         <span class="progress-track"><span class="progress-fill" style="width:${st.pct}%"></span></span>
+        ${st.weak ? `<span class="level-stat-weak">weak ${bn(st.weak)}টা</span>` : ""}
       </button>`).join("")}
       <button class="level-stat-card level-stat-mix" type="button" data-progress-level="ALL"
-        aria-label="সব level মিলিয়ে শেখা ${bn(progress.learned.length)}টা শব্দ একসাথে practice করো">
-        <strong>সব একসাথে মিক্স</strong>
-        <span>সব মিলিয়ে ${bn(progress.learned.length)}টা শেখা</span>
-        <span>${perLevel.map((st) => `${st.level} ${bn(st.learned)}টা`).join(" · ")}</span>
-        <span>Weak ${bn(perLevel.reduce((n, st) => n + st.weak, 0))}টা</span>
-        <span class="level-stat-cta">▶ সব মিক্স practice করো</span>
+        aria-label="সব level মিলিয়ে শেখা ${bn(progress.learned.length)}টা শব্দ দেখো">
+        <strong>সব মিক্স</strong>
+        <span class="level-stat-count">${bn(progress.learned.length)}<small>টা শেখা</small></span>
+        <span class="level-stat-weak">${perLevel.map((st) => `${st.level} ${bn(st.learned)}`).join(" · ")}</span>
       </button>
     </div>`;
   document.querySelectorAll("[data-progress-level]").forEach((card) =>
@@ -3604,15 +3734,6 @@ function renderProgress() {
     }));
   renderLeague();
   renderMyWords();
-  const weakIds = Object.keys(progress.weak);
-  $("weak-list").innerHTML = weakIds.length
-    ? ["A1", "A2", "B1"].map((lv) => {
-        const ids = weakIds.filter((id) => wordById(id) && wordById(id).level === lv);
-        if (!ids.length) return "";
-        return `<div class="weak-level-group"><h4 class="my-words-topic">${lv} weak (${bn(ids.length)}টা)</h4>
-          <div class="chip-list">${ids.map((id) => { const w = wordById(id); return `<span class="chip weak">${articleChip(w)}${esc(displayWord(w))}${typePill(w)} ${speakBtn(spokenWord(w))} (${bn(progress.weak[id])} বার ভুল)</span>`; }).join("")}</div></div>`;
-      }).join("")
-    : `<span class="muted">কোনো weak শব্দ নেই। দারুণ!</span>`;
 }
 
 function validCustomTarget(value) {
@@ -6474,6 +6595,7 @@ function wireApp() {
     renderHeaderName();
     renderHome();
   });
+  wireCropModal();
   const profileInput = $("profile-pic-input");
   if (profileInput) profileInput.addEventListener("change", async () => {
     const msg = $("profile-pic-msg");
@@ -6486,20 +6608,11 @@ function wireApp() {
     const problem = validateProfileFile(file);
     if (problem) { fail(problem); return; }
     if (!progress || progressOwner !== owner) { fail("আগে login করো, তারপর ছবি দাও।"); return; }
-    if (msg) { msg.className = "msg"; msg.textContent = "ছবিটা বসাচ্ছি…"; }
     try {
-      const dataUrl = await compressProfilePic(file);
-      // Account may have switched while compressing — never write one
-      // user's picture into another user's document.
-      if (!user || user.uid !== owner || progressOwner !== owner || !progress) return;
-      progress.profilePic = dataUrl;
-      await persist();
-      renderProfileAvatars();
-      if (msg) { msg.className = "msg ok"; msg.textContent = "হয়ে গেছে! Profile picture save হয়েছে। 📷"; }
+      await openCropModal(file, owner);
     } catch (e) {
       fail("এই ছবিটা পড়া গেল না। অন্য একটা ছবি দিয়ে চেষ্টা করো।");
     }
-    profileInput.value = "";
   });
   const profileRemove = $("profile-pic-remove");
   if (profileRemove) profileRemove.addEventListener("click", async () => {
