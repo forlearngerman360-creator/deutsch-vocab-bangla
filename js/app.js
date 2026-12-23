@@ -973,7 +973,14 @@ const exampleCycle = {}; // wordId -> next cached example index to serve
 // change). Guests/demo without an account keep them in localStorage.
 // Caps keep the progress document small.
 const ASK_CHAT_MAX = 30, ASK_MSG_MAX = 60;
+// Deleted chats sit in a recycle bin (progress.tiaTrash, same per-user
+// isolation as tiaChats) for 7 days, then purge themselves.
+const ASK_TRASH_MAX = 30, ASK_TRASH_MS = 7 * 24 * 60 * 60 * 1000;
 let askChats = null; // { activeId, chats: [{id,title,createdAt,updatedAt,context,messages}] }
+let askTrash = []; // [{deletedAt, chat}] newest first
+let askTrashDirty = false; // storage still holds entries load already purged
+let askRenamingId = ""; // chat being renamed inline in the drawer
+let askTrashOpen = false; // recycle-bin section expanded in the drawer
 let askChatsOwner = "__unset__";
 // Isolation guard (AL): progress in memory belongs to exactly one uid.
 // During an account switch the old progress object must never be read as
@@ -985,45 +992,68 @@ function currentAskOwner() {
   return (typeof user !== "undefined" && user && user.uid) || "guest";
 }
 
-function cleanAskChats(raw) {
-  const cleanCtx = (c) => {
-    if (!c || typeof c !== "object") return null;
-    return {
-      source: typeof c.source === "string" ? c.source.slice(0, 30) : "home",
-      answered: c.answered !== false,
-      questionType: typeof c.questionType === "string" ? c.questionType.slice(0, 30) : "",
-      wordId: typeof c.wordId === "string" && wordById(c.wordId) ? c.wordId : "",
-      grammar: c.grammar && typeof c.grammar === "object" && c.grammar.id ? {
-        id: String(c.grammar.id).slice(0, 80),
-        title: String(c.grammar.title || "").slice(0, 160),
-        chapter: String(c.grammar.chapter || "").slice(0, 120),
-        level: ["A1", "A2", "B1"].includes(c.grammar.level) ? c.grammar.level : "A1",
-      } : null,
-    };
+function cleanAskContext(c) {
+  if (!c || typeof c !== "object") return null;
+  return {
+    source: typeof c.source === "string" ? c.source.slice(0, 30) : "home",
+    answered: c.answered !== false,
+    questionType: typeof c.questionType === "string" ? c.questionType.slice(0, 30) : "",
+    wordId: typeof c.wordId === "string" && wordById(c.wordId) ? c.wordId : "",
+    grammar: c.grammar && typeof c.grammar === "object" && c.grammar.id ? {
+      id: String(c.grammar.id).slice(0, 80),
+      title: String(c.grammar.title || "").slice(0, 160),
+      chapter: String(c.grammar.chapter || "").slice(0, 120),
+      level: ["A1", "A2", "B1"].includes(c.grammar.level) ? c.grammar.level : "A1",
+    } : null,
   };
+}
+function cleanAskChat(c) {
+  if (!c || typeof c !== "object" || typeof c.id !== "string") return null;
+  return {
+    id: c.id.slice(0, 60),
+    title: typeof c.title === "string" && c.title.trim()
+      ? c.title.trim().slice(0, 80) : "নতুন chat",
+    createdAt: Number(c.createdAt) || Date.now(),
+    updatedAt: Number(c.updatedAt) || Number(c.createdAt) || Date.now(),
+    context: cleanAskContext(c.context),
+    messages: (Array.isArray(c.messages) ? c.messages : [])
+      .filter((m) => m && typeof m.text === "string" && m.text.trim())
+      .slice(-ASK_MSG_MAX)
+      .map((m) => ({
+        role: m.role === "user" ? "user" : "model",
+        text: m.text.slice(0, 3000),
+        ts: Number(m.ts) || 0,
+        ...(m.local ? { local: true } : {}),
+      })),
+  };
+}
+function cleanAskChats(raw) {
   const chats = (raw && Array.isArray(raw.chats) ? raw.chats : [])
-    .filter((c) => c && typeof c === "object" && typeof c.id === "string")
-    .slice(0, ASK_CHAT_MAX)
-    .map((c) => ({
-      id: c.id.slice(0, 60),
-      title: typeof c.title === "string" && c.title.trim()
-        ? c.title.trim().slice(0, 80) : "নতুন chat",
-      createdAt: Number(c.createdAt) || Date.now(),
-      updatedAt: Number(c.updatedAt) || Number(c.createdAt) || Date.now(),
-      context: cleanCtx(c.context),
-      messages: (Array.isArray(c.messages) ? c.messages : [])
-        .filter((m) => m && typeof m.text === "string" && m.text.trim())
-        .slice(-ASK_MSG_MAX)
-        .map((m) => ({
-          role: m.role === "user" ? "user" : "model",
-          text: m.text.slice(0, 3000),
-          ts: Number(m.ts) || 0,
-          ...(m.local ? { local: true } : {}),
-        })),
-    }));
+    .map(cleanAskChat).filter(Boolean).slice(0, ASK_CHAT_MAX);
   const activeId = chats.some((c) => c.id === (raw && raw.activeId))
     ? raw.activeId : (chats[0] ? chats[0].id : "");
   return { activeId, chats };
+}
+// Recycle bin entries: {deletedAt, chat}. Anything deleted 7+ days ago
+// is dropped here, so every load/render/save auto-purges expired chats.
+function cleanAskTrash(raw, now = Date.now()) {
+  const seen = new Set();
+  return (Array.isArray(raw) ? raw : [])
+    .map((e) => {
+      if (!e || typeof e !== "object") return null;
+      const chat = cleanAskChat(e.chat && typeof e.chat === "object" ? e.chat : e);
+      const deletedAt = Number(e.deletedAt) || 0;
+      if (!chat || !deletedAt || now - deletedAt >= ASK_TRASH_MS) return null;
+      return { deletedAt: Math.min(deletedAt, now), chat };
+    })
+    .filter((e) => e && !seen.has(e.chat.id) && seen.add(e.chat.id))
+    .sort((a, b) => b.deletedAt - a.deletedAt)
+    .slice(0, ASK_TRASH_MAX);
+}
+function purgeAskTrash() {
+  const before = askTrash.length;
+  askTrash = cleanAskTrash(askTrash);
+  return askTrash.length !== before;
 }
 
 function askContextSnapshot() {
@@ -1064,8 +1094,9 @@ function restoreAskContext(ctx) {
 
 function loadAskChats() {
   const owner = currentAskOwner();
-  if (askChats && askChatsOwner === owner) return askChats;
+  if (askChats && askChatsOwner === owner) { purgeAskTrash(); return askChats; }
   askChatsOwner = owner;
+  askTrashDirty = false;
   if (owner !== "guest") {
     // Only ever read chats from progress loaded for THIS uid. While the
     // new account's progress is still loading, start empty rather than
@@ -1073,14 +1104,30 @@ function loadAskChats() {
     if (typeof progress !== "undefined" && progress && progressOwner === owner) {
       askChats = cleanAskChats(progress.tiaChats);
       progress.tiaChats = askChats;
+      const rawTrash = Array.isArray(progress.tiaTrash) ? progress.tiaTrash : [];
+      askTrash = cleanAskTrash(rawTrash);
+      askTrashDirty = askTrash.length !== rawTrash.length;
+      progress.tiaTrash = askTrash;
     } else {
       askChats = cleanAskChats(null);
+      askTrash = [];
     }
   } else {
     // Guest chats stay in their own key: never merged into an account,
     // and an account's chats never fall back into the guest store.
     try { askChats = cleanAskChats(JSON.parse(localStorage.getItem("dw-tia-chats-guest") || "null")); }
     catch (e) { askChats = cleanAskChats(null); }
+    try {
+      const rawTrash = JSON.parse(localStorage.getItem("dw-tia-trash-guest") || "null");
+      askTrash = cleanAskTrash(rawTrash);
+      askTrashDirty = Array.isArray(rawTrash) && askTrash.length !== rawTrash.length;
+    } catch (e) { askTrash = []; }
+  }
+  // A chat can't be both live and in the bin (stale/merged saves).
+  const liveIds = new Set(askChats.chats.map((c) => c.id));
+  if (askTrash.some((e) => liveIds.has(e.chat.id))) {
+    askTrash = askTrash.filter((e) => !liveIds.has(e.chat.id));
+    askTrashDirty = true;
   }
   const active = askChats.chats.find((c) => c.id === askChats.activeId);
   askHistory = active ? active.messages : [];
@@ -1089,6 +1136,8 @@ function loadAskChats() {
 let askSaveTimer = null;
 function saveAskChats() {
   loadAskChats();
+  purgeAskTrash();
+  askTrashDirty = false;
   askChats.chats = askChats.chats.slice(0, ASK_CHAT_MAX);
   const owner = askChatsOwner;
   if (owner !== "guest") {
@@ -1096,6 +1145,7 @@ function saveAskChats() {
     if (typeof progress !== "undefined" && progress && progressOwner === owner &&
         currentAskOwner() === owner) {
       progress.tiaChats = askChats;
+      progress.tiaTrash = askTrash;
       clearTimeout(askSaveTimer);
       askSaveTimer = setTimeout(() => {
         if (currentAskOwner() === owner && progressOwner === owner)
@@ -1103,7 +1153,10 @@ function saveAskChats() {
       }, 400);
     }
   } else if (currentAskOwner() === "guest") {
-    try { localStorage.setItem("dw-tia-chats-guest", JSON.stringify(askChats)); } catch (e) {}
+    try {
+      localStorage.setItem("dw-tia-chats-guest", JSON.stringify(askChats));
+      localStorage.setItem("dw-tia-trash-guest", JSON.stringify(askTrash));
+    } catch (e) {}
   }
   renderAskChatList();
 }
@@ -1174,10 +1227,14 @@ function renderAskMessages() {
   }
   chat.messages.forEach((m) => askBubble(m.role, m.text));
 }
+function askTrashDaysLeft(deletedAt) {
+  return Math.max(1, Math.ceil((deletedAt + ASK_TRASH_MS - Date.now()) / 86400000));
+}
 function renderAskChatList() {
   const box = $("ask-chat-list");
   if (!box) return;
   loadAskChats();
+  const purged = purgeAskTrash();
   const noteText = askChatsOwner === "guest"
     ? "login করলে chat account-এ save থাকবে"
     : "chat তোমার account-এ save থাকে";
@@ -1187,9 +1244,14 @@ function renderAskChatList() {
   if (drawerNote) drawerNote.textContent = noteText;
   if (!askChats.chats.length) {
     box.innerHTML = `<div class="ask-chat-empty">এখনো কোনো chat নেই — প্রশ্ন করলেই save হয়ে যাবে।</div>`;
-    return;
-  }
-  box.innerHTML = askChats.chats.map((c) => `
+  } else {
+    box.innerHTML = askChats.chats.map((c) => c.id === askRenamingId ? `
+    <div class="ask-chat-item active ask-renaming">
+      <input class="ask-rename-input" data-ask-rename-input="${esc(c.id)}" type="text"
+        maxlength="80" value="${esc(c.title)}" aria-label="Chat-এর নতুন নাম">
+      <button class="ask-chat-icon" data-ask-rename-save="${esc(c.id)}" type="button" title="Save করো" aria-label="নাম save করো">✓</button>
+      <button class="ask-chat-icon" data-ask-rename-cancel="${esc(c.id)}" type="button" title="বাতিল" aria-label="নাম বদল বাতিল করো">✕</button>
+    </div>` : `
     <div class="ask-chat-item${c.id === askChats.activeId ? " active" : ""}">
       <button class="ask-chat-main" data-ask-chat="${esc(c.id)}" type="button">
         <span class="ask-chat-title">${esc(c.title)}</span>
@@ -1198,13 +1260,114 @@ function renderAskChatList() {
       <button class="ask-chat-icon" data-ask-rename="${esc(c.id)}" type="button" title="নাম বদলাও" aria-label="Chat-এর নাম বদলাও">✏️</button>
       <button class="ask-chat-icon" data-ask-delete="${esc(c.id)}" type="button" title="Chat মুছে ফেলো" aria-label="Chat মুছে ফেলো">🗑️</button>
     </div>`).join("");
-  if (!isAskDrawerOpen())
-    box.querySelectorAll("button").forEach((b) => { b.tabIndex = -1; });
+  }
+  // Recycle bin: deleted chats, restorable for 7 days.
+  const trashToggle = $("ask-trash-toggle");
+  const trashBox = $("ask-trash-list");
+  if (trashToggle && trashBox) {
+    const count = $("ask-trash-count");
+    if (count) count.textContent = askTrash.length ? `(${bn(askTrash.length)})` : "";
+    trashToggle.setAttribute("aria-expanded", String(askTrashOpen));
+    trashBox.classList.toggle("hidden", !askTrashOpen);
+    trashBox.innerHTML = askTrash.length ? askTrash.map((e) => `
+    <div class="ask-chat-item ask-trash-item">
+      <span class="ask-chat-main ask-trash-main">
+        <span class="ask-chat-title">${esc(e.chat.title)}</span>
+        <span class="ask-chat-meta">${bn(e.chat.messages.length)}টা message · আর ${bn(askTrashDaysLeft(e.deletedAt))} দিন থাকবে</span>
+      </span>
+      <button class="ask-chat-icon" data-ask-restore="${esc(e.chat.id)}" type="button" title="Chat ফিরিয়ে আনো" aria-label="Chat ফিরিয়ে আনো">↩️</button>
+      <button class="ask-chat-icon" data-ask-trash-delete="${esc(e.chat.id)}" type="button" title="একেবারে মুছে ফেলো" aria-label="একেবারে মুছে ফেলো">✕</button>
+    </div>`).join("")
+      : `<div class="ask-chat-empty">Recycle bin খালি।</div>`;
+  }
+  // Keep closed-drawer controls out of the tab order.
+  const drawer = $("ask-drawer");
+  if (drawer)
+    drawer.querySelectorAll("button, input").forEach((b) => {
+      b.tabIndex = isAskDrawerOpen() ? 0 : -1;
+    });
+  // Expired entries load already purged; write that purge back once.
+  if ((purged || askTrashDirty) && !renderAskChatList._purging) {
+    renderAskChatList._purging = true;
+    saveAskChats();
+    renderAskChatList._purging = false;
+  }
+}
+// Delete is instant (no browser confirm popup): the chat moves to the
+// recycle bin and a bottom toast inside the panel offers Undo for 5s.
+let askUndoTimer = null;
+let askUndoState = null; // {owner, generation, chatId, index, wasActive}
+function hideAskUndoToast() {
+  clearTimeout(askUndoTimer);
+  askUndoState = null;
+  const toast = $("ask-undo-toast");
+  if (toast) toast.classList.add("hidden");
+}
+function showAskUndoToast(text, undoState = null) {
+  const toast = $("ask-undo-toast");
+  if (!toast) return;
+  clearTimeout(askUndoTimer);
+  askUndoState = undoState;
+  $("ask-undo-text").textContent = text;
+  $("ask-undo-btn").classList.toggle("hidden", !undoState);
+  toast.classList.remove("hidden");
+  // Restart the slide-up animation on repeat deletes.
+  toast.classList.remove("show");
+  void toast.offsetWidth;
+  toast.classList.add("show");
+  askUndoTimer = setTimeout(hideAskUndoToast, 5000);
+}
+function deleteAskChat(id) {
+  loadAskChats();
+  const index = askChats.chats.findIndex((c) => c.id === id);
+  if (index < 0) return;
+  const [chat] = askChats.chats.splice(index, 1);
+  askTrash = cleanAskTrash([{ deletedAt: Date.now(), chat }, ...askTrash]);
+  if (askRenamingId === id) askRenamingId = "";
+  const wasActive = askChats.activeId === id;
+  if (wasActive) {
+    askChats.activeId = askChats.chats[0] ? askChats.chats[0].id : "";
+    const next = activeAskChat();
+    askHistory = next ? next.messages : [];
+    if (next) restoreAskContext(next.context);
+    renderAskMessages();
+  }
+  saveAskChats();
+  showAskUndoToast(`"${chat.title}" chat মুছে গেছে — ৭ দিন recycle bin-এ থাকবে।`,
+    { owner: askChatsOwner, generation: askGeneration, chatId: id, index, wasActive });
+}
+function restoreAskChat(id, { atIndex = 0, activate = true } = {}) {
+  loadAskChats();
+  const entry = askTrash.find((e) => e.chat.id === id);
+  if (!entry) return false;
+  if (askChats.chats.length >= ASK_CHAT_MAX) {
+    showAskUndoToast(`Chat list ভরা (${bn(ASK_CHAT_MAX)}টা) — আগে একটা chat মুছো, তারপর ফিরিয়ে আনো।`);
+    return false;
+  }
+  askTrash = askTrash.filter((e) => e.chat.id !== id);
+  askChats.chats.splice(Math.min(atIndex, askChats.chats.length), 0, entry.chat);
+  if (activate) {
+    askChats.activeId = entry.chat.id;
+    askHistory = entry.chat.messages;
+    restoreAskContext(entry.chat.context);
+    renderAskMessages();
+  }
+  saveAskChats();
+  return true;
+}
+function undoDeleteAskChat() {
+  const st = askUndoState;
+  hideAskUndoToast();
+  // Account changed since the delete: the toast belonged to the
+  // previous user, never restore into this user's chats.
+  if (!st || st.owner !== currentAskOwner() || st.generation !== askGeneration) return;
+  restoreAskChat(st.chatId, { atIndex: st.index, activate: st.wasActive });
 }
 function switchAskChat(id) {
   loadAskChats();
   const chat = askChats.chats.find((c) => c.id === id);
   if (!chat || askBusy) return;
+  askRenamingId = "";
   askChats.activeId = chat.id;
   askHistory = chat.messages;
   restoreAskContext(chat.context);
@@ -1221,6 +1384,8 @@ function resetAskChats() {
   askGeneration++;
   clearTimeout(askSaveTimer);
   askChats = null; askChatsOwner = "__unset__"; askHistory = [];
+  askTrash = []; askTrashDirty = false; askRenamingId = ""; askTrashOpen = false;
+  hideAskUndoToast();
   askBusy = false; askPendingAction = "chat";
   for (const k of Object.keys(exampleCycle)) delete exampleCycle[k];
   currentContext = { source: "home", answered: true, word: null, grammar: null };
@@ -1471,40 +1636,67 @@ function wireAskTia() {
   });
   $("ask-drawer-close").addEventListener("click", () => setAskDrawer(false));
   $("ask-drawer-scrim").addEventListener("click", () => setAskDrawer(false));
-  $("ask-chat-list").addEventListener("click", (e) => {
+  $("ask-trash-toggle").addEventListener("click", () => {
+    askTrashOpen = !askTrashOpen;
+    renderAskChatList();
+  });
+  $("ask-undo-btn").addEventListener("click", undoDeleteAskChat);
+  $("ask-undo-close").addEventListener("click", hideAskUndoToast);
+  const finishRename = (id, save) => {
+    loadAskChats();
+    const chat = askChats.chats.find((c) => c.id === id);
+    const input = [...document.querySelectorAll("[data-ask-rename-input]")]
+      .find((el) => el.dataset.askRenameInput === id);
+    askRenamingId = "";
+    if (save && chat && input && input.value.trim()) {
+      chat.title = input.value.trim().slice(0, 80);
+      chat.updatedAt = Date.now();
+      saveAskChats();
+    } else {
+      renderAskChatList();
+    }
+  };
+  $("ask-drawer").addEventListener("click", (e) => {
     const openBtn = e.target.closest("[data-ask-chat]");
     if (openBtn) { switchAskChat(openBtn.dataset.askChat); return; }
     const renameBtn = e.target.closest("[data-ask-rename]");
     if (renameBtn) {
-      loadAskChats();
-      const chat = askChats.chats.find((c) => c.id === renameBtn.dataset.askRename);
-      if (!chat) return;
-      let name = null;
-      try { name = window.prompt("Chat-এর নতুন নাম লেখো:", chat.title); } catch (err) {}
-      if (name && name.trim()) {
-        chat.title = name.trim().slice(0, 80);
-        chat.updatedAt = Date.now();
-        saveAskChats();
-      }
+      askRenamingId = renameBtn.dataset.askRename;
+      renderAskChatList();
+      const input = [...document.querySelectorAll("[data-ask-rename-input]")]
+        .find((el) => el.dataset.askRenameInput === askRenamingId);
+      if (input) { input.focus(); input.select(); }
       return;
     }
+    const renameSave = e.target.closest("[data-ask-rename-save]");
+    if (renameSave) { finishRename(renameSave.dataset.askRenameSave, true); return; }
+    const renameCancel = e.target.closest("[data-ask-rename-cancel]");
+    if (renameCancel) { finishRename(renameCancel.dataset.askRenameCancel, false); return; }
     const deleteBtn = e.target.closest("[data-ask-delete]");
-    if (deleteBtn) {
+    if (deleteBtn) { deleteAskChat(deleteBtn.dataset.askDelete); return; }
+    const restoreBtn = e.target.closest("[data-ask-restore]");
+    if (restoreBtn) {
+      if (restoreAskChat(restoreBtn.dataset.askRestore))
+        showAskUndoToast("Chat ফিরে এসেছে ✓");
+      return;
+    }
+    const trashDeleteBtn = e.target.closest("[data-ask-trash-delete]");
+    if (trashDeleteBtn) {
       loadAskChats();
-      const chat = askChats.chats.find((c) => c.id === deleteBtn.dataset.askDelete);
-      if (!chat) return;
-      let ok = true;
-      try { ok = window.confirm(`"${chat.title}" chat-টা মুছে ফেলবে?`); } catch (err) {}
-      if (!ok) return;
-      askChats.chats = askChats.chats.filter((c) => c.id !== chat.id);
-      if (askChats.activeId === chat.id) {
-        askChats.activeId = askChats.chats[0] ? askChats.chats[0].id : "";
-        const next = activeAskChat();
-        askHistory = next ? next.messages : [];
-        if (next) restoreAskContext(next.context);
-        renderAskMessages();
-      }
+      askTrash = askTrash.filter((en) => en.chat.id !== trashDeleteBtn.dataset.askTrashDelete);
       saveAskChats();
+    }
+  });
+  $("ask-drawer").addEventListener("keydown", (e) => {
+    const input = e.target.closest("[data-ask-rename-input]");
+    if (!input) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      finishRename(input.dataset.askRenameInput, true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation(); // cancel the rename, don't close the panel
+      finishRename(input.dataset.askRenameInput, false);
     }
   });
   $("ask-overlay").addEventListener("click", (e) => {
@@ -1557,7 +1749,7 @@ function defaultProgress() {
     streak: 0, lastActive: null, history: {}, chests: [], path: { done: {}, scores: {} },
     grammar: { done: [] }, stars: {}, dailyStars: {},
     weeklyXp: { weekKey: "", xp: 0, lastTotal: 0 },
-    tiaChats: { activeId: "", chats: [] },
+    tiaChats: { activeId: "", chats: [] }, tiaTrash: [],
   };
 }
 
@@ -1676,6 +1868,8 @@ function sanitizeProgress(raw) {
       ? Math.floor(Number(wx.lastTotal)) : 0,
   };
   p.tiaChats = cleanAskChats(p.tiaChats);
+  p.tiaTrash = cleanAskTrash(p.tiaTrash)
+    .filter((e) => !p.tiaChats.chats.some((c) => c.id === e.chat.id));
   p.streak = Number.isFinite(p.streak) ? p.streak : 0;
   p.name = typeof p.name === "string" ? p.name.trim().slice(0, 40) : "";
   return p;

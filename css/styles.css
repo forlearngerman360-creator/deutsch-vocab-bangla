@@ -1186,6 +1186,48 @@ body.ask-open { overflow: hidden; }
 .ask-chat-meta { display: block; font-size: .78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-chat-icon { flex: none; width: 32px; height: 32px; border-radius: 999px; border: 0; background: var(--surface); color: var(--ink); cursor: pointer; }
 .ask-chat-empty { color: var(--muted); font-weight: 700; padding: 8px 2px; }
+.ask-rename-input {
+  flex: 1; min-width: 0; margin: 0; padding: 8px 11px; border-radius: 11px;
+  border: 1.5px solid var(--primary); background: var(--surface);
+  color: var(--ink); font: inherit; font-weight: 700;
+}
+.ask-trash { flex: none; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ask-trash-toggle {
+  display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer;
+  background: transparent; color: var(--muted); font: inherit; font-weight: 800;
+  font-size: .88rem; padding: 4px 2px;
+}
+.ask-trash-arrow { display: inline-block; font-size: 1.05rem; line-height: 1; transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
+.ask-trash-toggle[aria-expanded="true"] .ask-trash-arrow { transform: rotate(90deg); }
+.ask-trash-list {
+  margin-top: 8px; max-height: 190px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px; padding-right: 2px;
+}
+.ask-trash-item { opacity: .82; }
+.ask-trash-main { cursor: default; }
+.ask-trash-note { margin-top: 8px; font-size: .76rem; color: var(--muted); font-weight: 700; padding: 0 2px; }
+/* Instant-delete toast: bottom of the panel (not a browser popup),
+   with a 5-second Undo. */
+.ask-undo-toast {
+  position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 7; transform: translate(-50%, 14px); opacity: 0;
+  display: flex; align-items: center; gap: 12px;
+  width: max-content; max-width: calc(100% - 28px);
+  background: var(--ink); color: var(--bg); font-weight: 700; font-size: .92rem;
+  padding: 11px 12px 11px 18px; border-radius: 999px; box-shadow: var(--shadow-hover);
+  transition: opacity .24s ease, transform .3s cubic-bezier(.22, 1, .36, 1);
+}
+.ask-undo-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.ask-undo-toast #ask-undo-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-undo-toast button {
+  flex: none; border: 0; cursor: pointer; font: inherit; font-weight: 800;
+  border-radius: 999px; padding: 6px 14px;
+  background: var(--primary); color: #fff;
+}
+.ask-undo-toast #ask-undo-close { background: transparent; color: inherit; padding: 6px 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .ask-undo-toast, .ask-trash-arrow { transition: none; }
+}
 .ask-messages {
   margin-top: 14px; overflow-y: auto; display: flex; flex-direction: column;
   gap: 10px; min-height: 140px; padding-right: 2px;

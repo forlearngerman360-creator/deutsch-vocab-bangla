@@ -545,6 +545,11 @@
           <button class="ask-drawer-close" id="ask-drawer-close" type="button" aria-label="Chat list বন্ধ করো" title="Chat list বন্ধ করো"><span aria-hidden="true">‹</span></button>
         </div>
         <div id="ask-chat-list" class="ask-chat-list" aria-label="Saved Ask Tia chats"></div>
+        <div class="ask-trash">
+          <button class="ask-trash-toggle" id="ask-trash-toggle" type="button" aria-expanded="false" aria-controls="ask-trash-list"><span aria-hidden="true">🗑️</span> Recycle bin <span id="ask-trash-count"></span> <span class="ask-trash-arrow" aria-hidden="true">›</span></button>
+          <div id="ask-trash-list" class="ask-trash-list hidden" aria-label="মুছে ফেলা chat"></div>
+          <p class="ask-trash-note">মুছে ফেলা chat ৭ দিন recycle bin-এ থাকে, তারপর নিজে নিজে মুছে যায়।</p>
+        </div>
         <p class="ask-drawer-note" id="ask-drawer-note">chat তোমার account-এ save থাকে</p>
       </div>
     </aside>
@@ -576,6 +581,11 @@
              placeholder="Tia-কে কিছু জিজ্ঞেস করো…">
       <button id="ask-send" class="btn btn-primary" type="submit">পাঠাও</button>
     </form>
+    </div>
+    <div id="ask-undo-toast" class="ask-undo-toast hidden" role="status" aria-live="polite">
+      <span id="ask-undo-text"></span>
+      <button id="ask-undo-btn" type="button">Undo</button>
+      <button id="ask-undo-close" type="button" aria-label="বন্ধ করো">✕</button>
     </div>
   </div>
 </div>
