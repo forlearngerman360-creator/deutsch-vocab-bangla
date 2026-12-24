@@ -12,11 +12,8 @@
   var WORKER_API_BASE = "https://deutschtia-api.forlearngerman360.workers.dev";
   var USE_WORKER = true; // <-- flip only after worker is live+tested
   var host = (typeof location !== "undefined" && location.hostname) || "";
-  var onFirebase = /\.(web\.app|firebaseapp\.com)$/.test(host);
-  var base = onFirebase
-    ? (USE_WORKER ? WORKER_API_BASE
-                  : "https://deutsch-vocab-bangla.vercel.app")
-    : "";
+  var onVercel = host === "deutsch-vocab-bangla.vercel.app";
+  var base = onVercel ? "" : (USE_WORKER ? WORKER_API_BASE : "");
   window.DW_API_BASE = base;
   window.dwApi = function (path) { return base + path; };
 })();

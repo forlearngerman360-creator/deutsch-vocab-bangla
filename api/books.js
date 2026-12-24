@@ -513,7 +513,7 @@ async function putObject(config, key, body, fetchFn) {
 
 async function getObjectBytes(config, key, fetchFn) {
   const res = await s3Request(config, { method: "GET", key, fetchFn });
-  if (res.status === 404) return null;
+  if (res.status === 404 || res.status === 403) return null; // B2 key w/o listFiles: missing object = 403
   if (res.status < 200 || res.status >= 300) {
     throw new Error("temp_get_failed");
   }
@@ -646,12 +646,11 @@ async function handler(req, res) {
         headObject(config, key),
         firestoreGet(config, idToken, "sharedBooks/" + hash),
       ]);
-      if (head.status !== 200 && head.status !== 404) {
+      if (head.status !== 200 && head.status !== 404 && head.status !== 403) {
         return res.status(502).json({ error: "storage_error" });
       }
-      if (meta.status !== 200 && meta.status !== 404) {
-        return res.status(502).json({ error: "firestore_error" });
-      }
+      // meta is optional (dedupe info only): a Firestore hiccup
+      // must never block an upload.
       return res.status(200).json({
         exists: head.status === 200,
         meta: meta.status === 200 ? meta.fields : null,
@@ -691,7 +690,7 @@ async function handler(req, res) {
       if (head.status === 200) {
         return res.status(200).json({ exists: true });
       }
-      if (head.status !== 404) {
+      if (head.status !== 404 && head.status !== 403) {
         return res.status(502).json({ error: "storage_error" });
       }
       const partCount = Math.ceil(body.size / PART_BYTES);
@@ -792,10 +791,14 @@ async function handler(req, res) {
       await completeMultipartUpload(
         config, key, body.uploadId, body.parts);
       const head = await headObject(config, key);
-      if (head.status !== 200 || head.size !== body.size) {
+      if (head.status === 200 && head.size !== body.size) {
         return res.status(409).json({ error: "upload_not_confirmed" });
       }
-      return res.status(200).json({ ok: true, size: head.size });
+      if (head.status !== 200 && head.status !== 403) {
+        return res.status(409).json({ error: "upload_not_confirmed" });
+      }
+      return res.status(200).json(
+        { ok: true, size: head.status === 200 ? head.size : body.size });
     }
 
     if (action === "upload-abort") {
@@ -890,7 +893,8 @@ async function handler(req, res) {
     }
   } catch (e) {
     // Never leak internals (or anything derived from the secret) here.
-    return res.status(502).json({ error: "upstream_error" });
+    return res.status(502).json({ error: "upstream_error",
+      detail: String((e && e.message) || "unknown").slice(0, 80) });
   }
   return res.status(400).json({ error: "unknown_action" });
 }

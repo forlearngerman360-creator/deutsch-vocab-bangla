@@ -8,7 +8,7 @@ window.FIREBASE_CONFIG = {
   // domain (cross-site authDomain storage gets partitioned/blocked).
   authDomain: /\.(web\.app|firebaseapp\.com)$/.test(location.hostname)
     ? location.hostname // Firebase Hosting serves /__/auth itself
-    : "deutsch-vocab-bangla.vercel.app",
+    : "deutschtia.web.app",
   projectId: "deutsch-vocab-bangla",
   storageBucket: "deutsch-vocab-bangla.firebasestorage.app",
   messagingSenderId: "1067677484161",

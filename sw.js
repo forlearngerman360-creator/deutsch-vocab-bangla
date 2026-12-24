@@ -3,7 +3,7 @@
 // website update reaches the installed app on next launch; cache is only
 // an offline fallback. Images/fonts: stale-while-revalidate.
 // API calls, Firebase and auth are never cached.
-const VERSION = "dw-v14";
+const VERSION = "dw-v15";
 const SHELL_CACHE = VERSION + "-shell";
 const RUNTIME_CACHE = VERSION + "-runtime";
 
@@ -26,6 +26,9 @@ const PRECACHE = [
   "/js/app.js",
   "/js/data.js",
   "/js/course.js",
+  "/js/course-a2.js",
+  "/js/course-b1.js",
+  "/js/pronounce.js",
   "/js/grammar.js",
   "/js/tia-model.js"
   // js/tia-glb.js (~4.7MB) is runtime-cached on first load, not precached.
