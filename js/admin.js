@@ -45,6 +45,18 @@ export function isAdminIdentity(user, adminUid) {
 export function pendingRequestCount(requests) {
   return (requests || []).filter((r) => r.status === "pending").length;
 }
+// Bulk approve/reject: selection holds pending hashes only; a hash
+// that is no longer pending (already decided) drops out.
+export function toggleRequestSelection(selected, hash) {
+  const next = new Set(selected || []);
+  if (next.has(hash)) next.delete(hash); else next.add(hash);
+  return next;
+}
+export function pendingSelectedHashes(requests, selected) {
+  const pending = new Set((requests || [])
+    .filter((r) => r.status === "pending").map((r) => r.hash));
+  return [...(selected || [])].filter((h) => pending.has(h));
+}
 // "@Rafik " -> "rafik"; "" when it cannot be a username.
 export function normalizeUsernameInput(raw) {
   const name = String(raw || "").trim().replace(/^@+/, "").toLowerCase();
@@ -118,6 +130,7 @@ if (app) {
     announcementDraft: "", justVerifiedUid: "",
     accessHash: "", accessDraft: "", shelfEntries: null,
     usernames: null, revokeConfirm: "", publishConfirm: "",
+    selectedRequests: new Set(), bulkBusy: false, bulkConfirm: "",
   };
 
   function readUnlock() {
@@ -220,8 +233,9 @@ if (app) {
     }
     render();
   }
-  function itemCard({ cover, thumb, title, meta, actions }) {
+  function itemCard({ cover, thumb, title, meta, actions, select = "" }) {
     return `<article class="item">
+      ${select}
       <div class="cover">${validCover(thumb)
         ? `<img src="${thumb}" alt="">` : esc(cover || "📕")}</div>
       <div class="body"><h3>${esc(title)}</h3>
@@ -241,7 +255,34 @@ if (app) {
     const approved = state.requests.filter((r) => r.status === "approved");
     const rest = state.requests.filter((r) =>
       r.status !== "pending" && r.status !== "approved");
-    const card = (r, actions) => itemCard({
+    const selected = pendingSelectedHashes(state.requests, state.selectedRequests);
+    const bulkBar = pending.length ? `<div class="bulk-bar" role="region"
+        aria-label="একসাথে সিদ্ধান্ত">
+      <strong>বেছে নেওয়া: ${bn(selected.length)}/${bn(pending.length)}টা</strong>
+      <button class="btn btn-small" type="button" id="bulk-req-all"
+        ${state.bulkBusy ? "disabled" : ""}>সব pending বেছে নাও</button>
+      <button class="btn btn-small" type="button" id="bulk-req-clear"
+        ${state.bulkBusy || !selected.length ? "disabled" : ""}>Clear</button>
+      ${state.bulkConfirm === "approve"
+        ? `<button class="btn btn-small btn-primary" type="button"
+             id="bulk-req-approve-yes" ${state.bulkBusy ? "disabled" : ""}>
+             সত্যি ${bn(selected.length)}টা approve করবে?</button>
+           <button class="btn btn-small" type="button" id="bulk-req-confirm-no">না</button>`
+        : state.bulkConfirm === "reject"
+        ? `<button class="btn btn-small" type="button"
+             id="bulk-req-reject-yes" ${state.bulkBusy ? "disabled" : ""}>
+             সত্যি ${bn(selected.length)}টা reject করবে?</button>
+           <button class="btn btn-small" type="button" id="bulk-req-confirm-no">না</button>`
+        : `<button class="btn btn-small btn-primary" type="button"
+             id="bulk-req-approve" ${state.bulkBusy || !selected.length ? "disabled" : ""}>
+             ✅ বেছে নেওয়া approve</button>
+           <button class="btn btn-small" type="button"
+             id="bulk-req-reject" ${state.bulkBusy || !selected.length ? "disabled" : ""}>
+             ❌ বেছে নেওয়া reject</button>`}
+      ${state.bulkBusy ? `<span class="muted">কাজ চলছে…</span>` : ""}
+    </div>` : "";
+    const card = (r, actions, select = "") => itemCard({
+      select,
       cover: "📕", thumb: r.cover, title: r.title || "বই",
       meta: [r.username ? `@${esc(r.username)}` : "",
         r.pages ? `${bn(r.pages)} পৃষ্ঠা` : "",
@@ -251,9 +292,15 @@ if (app) {
     });
     return `
       <h2 class="sec">⏳ Pending আবেদন (${bn(pending.length)})</h2>
+      ${bulkBar}
       ${pending.length ? `<div class="list">${pending.map((r) => card(r,
         actionBtn("approve", r.hash, "✅ Approve", true) +
-        actionBtn("reject", r.hash, "❌ Reject"))).join("")}</div>`
+        actionBtn("reject", r.hash, "❌ Reject"),
+        `<label class="item-select" title="একসাথে সিদ্ধান্তের জন্য বেছে নাও">
+          <input type="checkbox" data-req-select="${esc(r.hash)}"
+            ${state.selectedRequests.has(r.hash) ? "checked" : ""}
+            ${state.bulkBusy ? "disabled" : ""}
+            aria-label="${esc(r.title || "বই")} বেছে নাও"></label>`)).join("")}</div>`
         : `<p class="muted">কোনো pending আবেদন নেই।</p>`}
       <h2 class="sec">🌍 প্রকাশিত (${bn(approved.length)})</h2>
       ${approved.length ? `<div class="list">${approved.map((r) => card(r,
@@ -448,6 +495,39 @@ if (app) {
     app.querySelectorAll("[data-action]").forEach((b) =>
       b.addEventListener("click", () =>
         doAction(b.dataset.action, b.dataset.id)));
+    app.querySelectorAll("[data-req-select]").forEach((box) =>
+      box.addEventListener("change", () => {
+        state.selectedRequests = toggleRequestSelection(
+          state.selectedRequests, box.dataset.reqSelect);
+        state.bulkConfirm = "";
+        render();
+      }));
+    const wireBulk = (id, fn) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", fn);
+    };
+    wireBulk("bulk-req-all", () => {
+      state.selectedRequests = new Set((state.requests || [])
+        .filter((r) => r.status === "pending").map((r) => r.hash));
+      state.bulkConfirm = "";
+      render();
+    });
+    wireBulk("bulk-req-clear", () => {
+      state.selectedRequests = new Set();
+      state.bulkConfirm = "";
+      render();
+    });
+    wireBulk("bulk-req-approve", () => {
+      state.bulkConfirm = "approve"; render();
+    });
+    wireBulk("bulk-req-reject", () => {
+      state.bulkConfirm = "reject"; render();
+    });
+    wireBulk("bulk-req-confirm-no", () => {
+      state.bulkConfirm = ""; render();
+    });
+    wireBulk("bulk-req-approve-yes", () => bulkDecide("approve"));
+    wireBulk("bulk-req-reject-yes", () => bulkDecide("reject"));
     const input = document.getElementById("announce-input");
     if (input) input.addEventListener("input", () => {
       state.announcementDraft = input.value;
@@ -550,6 +630,47 @@ if (app) {
     }
     state.revokeConfirm = "";
     state.busy = "";
+    render();
+  }
+
+  // Bulk approve/reject selected pending requests, one doc at a
+  // time (rules unchanged). Partial failures stay selected.
+  async function bulkDecide(kind) {
+    if (!unlocked() || state.bulkBusy) return;
+    const hashes = pendingSelectedHashes(
+      state.requests, state.selectedRequests);
+    if (!hashes.length) { state.bulkConfirm = ""; render(); return; }
+    state.bulkBusy = true;
+    state.bulkConfirm = "";
+    state.error = ""; state.notice = "";
+    render();
+    let done = 0, failed = 0;
+    for (const hash of hashes) {
+      try {
+        if (kind === "approve") {
+          await setSharedBookPublic(hash, true);
+          await updatePublicRequest(hash, { status: "approved",
+            reviewedAt: Date.now(), reviewedBy: state.user.uid });
+        } else {
+          await updatePublicRequest(hash, { status: "rejected",
+            reviewedAt: Date.now(), reviewedBy: state.user.uid });
+        }
+        done += 1;
+        state.selectedRequests.delete(hash);
+      } catch (e) { failed += 1; }
+    }
+    state.bulkBusy = false;
+    if (kind === "approve" && done) state.allBooks = null;
+    state.requests = await listPublicRequests().catch(
+      () => state.requests);
+    // Drop selections that are no longer pending after refresh.
+    state.selectedRequests = new Set(pendingSelectedHashes(
+      state.requests, state.selectedRequests));
+    state.notice = kind === "approve"
+      ? `✅ ${bn(done)}টা বই সবার জন্য প্রকাশিত হয়েছে।`
+      : `${bn(done)}টা আবেদন reject করা হয়েছে।`;
+    if (failed) state.error =
+      `${bn(failed)}টা করা গেল না — আবার চেষ্টা করো।`;
     render();
   }
 
