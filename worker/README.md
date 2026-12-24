@@ -40,3 +40,4 @@ Only then delete the Vercel project/domain.
 Note: book upload chunks stay 3 MiB (client-compatible); Workers
 allow bigger bodies, chunk size can be raised later in both
 client and worker if wanted.
+
