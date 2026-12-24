@@ -2328,6 +2328,13 @@ function stopMediaPlayer() {
   box.querySelectorAll("audio,video").forEach((m) => {
     try { m.pause(); m.removeAttribute("src"); m.load(); } catch {}
   });
+  if (box.classList.contains("bw-word-card") && !box.classList.contains("hidden")
+      && !reducedMotion()) {
+    box.classList.add("bw-closing");
+    setTimeout(() => { box.classList.add("hidden");
+      box.classList.remove("bw-closing"); box.innerHTML = ""; }, 180);
+    return;
+  }
   box.classList.add("hidden");
   box.innerHTML = "";
 }
@@ -2689,7 +2696,7 @@ function openWordCard(w) {
     <li><span lang="de">${esc(e.de)}</span>
       <button class="bw-speak" type="button" data-speak-text="${esc(e.de)}"
         aria-label="বাক্যটা শোনো">🔊</button><br><small>${esc(e.bn)}</small></li>`).join("");
-  box.className = "book-media-player bw-word-card";
+  box.className = "book-media-player bw-word-card bw-opening";
   box.innerHTML = `
     <div class="book-media-player-head">
       <strong>${art} <span lang="de">${esc(w.word)}</span>
@@ -2701,8 +2708,12 @@ function openWordCard(w) {
     </div>
     <p class="bw-meaning">${esc(w.meaning)}${w.english ? ` <small lang="en">· ${esc(w.english)}</small>` : ""}</p>
     <ul class="bw-examples">${exs}</ul>
-    ${w.id ? `<button class="bw-ask" type="button" data-ask-word="${esc(w.id)}"
-      data-ask-source="library">🦜 Ask Tia</button>` : ""}`;
+    <button class="bw-ask" type="button" ${w.id
+      ? `data-ask-word="${esc(w.id)}"`
+      : `data-ask-custom="${esc(JSON.stringify({ word: w.word, article: w.article || "",
+          plural: w.plural || "", meaning: w.meaning || "", english: w.english || "",
+          level: w.level || "A1" }))}"`}
+      data-ask-source="library">🦜 Ask Tia</button>`;
   box.querySelector(".book-media-close")
     .addEventListener("click", stopMediaPlayer);
 }
@@ -2712,7 +2723,7 @@ async function openAiWordCard(article, word) {
   if (!box) { box = document.createElement("div"); box.id = "book-media-player";
     box.className = "book-media-player hidden"; overlay.appendChild(box); }
   const seq = ++mediaPlayerSeq;
-  box.className = "book-media-player bw-word-card";
+  box.className = "book-media-player bw-word-card bw-opening";
   box.innerHTML = `<div class="book-media-player-head"><strong>
     ${article ? `<span class="bw-art bw-art-${esc(article)}">${esc(article)}</span>` : ""}
     <span lang="de">${esc(word)}</span></strong>
@@ -3912,6 +3923,8 @@ function wireReader() {
   });
   document.addEventListener("keydown", (e) => {
     if (!reader.open) return;
+    const ask = $("ask-overlay");
+    if (ask && !ask.classList.contains("hidden")) return; // Ask Tia over the book owns keys
     if (e.target === els.jump || (e.target && e.target.closest &&
         e.target.closest("#book-media-panel,#book-media-player"))) {
       if (e.key === "Escape") {

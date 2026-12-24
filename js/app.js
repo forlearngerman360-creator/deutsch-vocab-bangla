@@ -1896,6 +1896,20 @@ function wireAskTia() {
         openAskTia();
       }
     }
+    const askCustom = e.target.closest("[data-ask-custom]");
+    if (askCustom) {
+      try {
+        const d = JSON.parse(askCustom.dataset.askCustom);
+        if (d && d.word) {
+          setContext({ id: "ai-dict", word: d.word, article: d.article || "",
+            plural: d.plural || "", meaning: d.meaning || "",
+            english: d.english || "", topic: "Bildwörterbuch", type: "noun",
+            level: ["A1", "A2", "B1"].includes(d.level) ? d.level : "A1" },
+            askCustom.dataset.askSource || "library", true);
+          openAskTia();
+        }
+      } catch (err) { /* malformed card data: leave panel closed */ }
+    }
   });
   $("ask-close").addEventListener("click", closeAskTia);
   $("ask-new-chat").addEventListener("click", () => {
