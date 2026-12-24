@@ -7,7 +7,11 @@ import {
   FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle, linkPassword,
   resetPassword, signOutUser, loadProgress, saveProgress,
   publishLeaderboard, fetchLeaderboard,
+  lookupUsername, claimUsername, releaseUsername,
 } from "./auth.js";
+import {
+  normalizeUsername, usernameProblem, suggestUsername,
+} from "./social.js";
 import { initBooks, renderBooks, resetBooks } from "./books.js";
 
 const $ = (id) => document.getElementById(id);
@@ -2021,6 +2025,8 @@ function defaultProgress() {
     tiaChats: { activeId: "", chats: [] }, tiaTrash: [],
     bookPages: {}, // bookId (or public:<id>) -> last page read
     friendCode: "", // my code for adding friends / sharing Shared books
+    username: "", // unique @username friends find me by (never email)
+    usernamePromptDismissed: false,
   };
 }
 
@@ -2151,6 +2157,10 @@ function sanitizeProgress(raw) {
           Number.isFinite(Number(v)) && Number(v) > 0)
         .map(([k, v]) => [k, Math.floor(Number(v))])
         .slice(0, 200)) : {};
+  p.username = normalizeUsername(p.username);
+  p.usernamePromptDismissed = p.usernamePromptDismissed === true;
+  p.friendCode = typeof p.friendCode === "string"
+    ? p.friendCode.slice(0, 12) : "";
   // Old book-storage choice flags are ignored and dropped.
   delete p.driveConnected;
   delete p.drivePromptDismissed;
@@ -2318,7 +2328,12 @@ function displayName() {
 }
 function renderHeaderName() {
   const el = $("user-name");
-  if (el) el.textContent = displayName() || "শিক্ষার্থী";
+  const username = normalizeUsername(progress && progress.username);
+  if (el) el.textContent = (displayName() || "শিক্ষার্থী") +
+    (username ? ` @${username}` : "");
+  const usernameInput = $("settings-username");
+  if (usernameInput && document.activeElement !== usernameInput)
+    usernameInput.value = username ? "@" + username : "";
   const em = $("settings-email");
   if (em) em.textContent = (user && user.email) || "";
   renderProfileAvatars();
@@ -6873,6 +6888,114 @@ function maybeAskName(u, onDone) {
   input.select();
 }
 
+
+// Username: unique @name friends find each other by (never email).
+// Asked once after the name card; skipping is fine — Settings ->
+// Profile can claim it later. Required only for friend/share.
+async function claimMyUsername(u, raw) {
+  const problem = usernameProblem(raw);
+  if (problem) return { error: problem };
+  const username = normalizeUsername(raw);
+  const previous = normalizeUsername(progress && progress.username);
+  if (username === previous) return { username };
+  const found = await lookupUsername(username);
+  if (found && found.uid !== u.uid)
+    return { error: `@${username} আগেই অন্য কেউ নিয়েছে। অন্য একটা username বেছে নাও।` };
+  try {
+    await claimUsername(username, u.uid, displayName().slice(0, 40));
+  } catch (e) {
+    if (e && e.code === "username_taken")
+      return { error: `@${username} আগেই অন্য কেউ নিয়েছে। অন্য একটা username বেছে নাও।` };
+    return { error: "Username রাখা গেল না। একটু পরে আবার চেষ্টা করো।" };
+  }
+  if (!user || user.uid !== u.uid || progressOwner !== u.uid || !progress)
+    return { error: "আবার login করে চেষ্টা করো।" };
+  progress.username = username;
+  progress.usernamePromptDismissed = false;
+  await persist();
+  if (previous && previous !== username)
+    releaseUsername(previous, u.uid).catch(() => {});
+  renderHeaderName();
+  return { username };
+}
+
+function maybeAskUsername(u, onDone) {
+  const done = () => { if (onDone) onDone(); };
+  if (!u || !progress || normalizeUsername(progress.username) ||
+      progress.usernamePromptDismissed) { done(); return; }
+  if (document.querySelector(".username-overlay")) { done(); return; }
+  const overlay = document.createElement("div");
+  overlay.className = "ask-overlay pw-overlay username-overlay";
+  overlay.innerHTML = `
+    <div class="ask-sheet pw-sheet" role="dialog" aria-modal="true" aria-label="তোমার username বেছে নাও">
+      <h2 class="pw-title">তোমার @username বেছে নাও 👥</h2>
+      <p class="pw-text">বন্ধুরা এই username দিয়ে তোমাকে খুঁজে পাবে, বন্ধু যোগ করতে আর বই share করতে পারবে। যেমন @alamin</p>
+      <label class="pw-label" for="username-input">Username (ইংরেজি অক্ষর, সংখ্যা, _)</label>
+      <input class="pw-input username-input" id="username-input" type="text" maxlength="21"
+        autocomplete="off" autocapitalize="none" spellcheck="false"
+        placeholder="@username" value="${esc(suggestUsername(displayName()))}">
+      <p class="msg pw-msg username-msg" role="status"></p>
+      <button class="btn btn-primary btn-wide username-save" type="button">এই username টাই রাখো</button>
+      <button class="btn btn-ghost btn-wide pw-skip username-skip" type="button">পরে দেবো</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  const input = overlay.querySelector(".username-input");
+  const msg = overlay.querySelector(".username-msg");
+  const saveBtn = overlay.querySelector(".username-save");
+  let checkSeq = 0;
+  input.addEventListener("input", async () => {
+    const seq = ++checkSeq;
+    const problem = usernameProblem(input.value);
+    if (problem) {
+      msg.className = "msg pw-msg username-msg";
+      msg.textContent = input.value.trim() ? problem : "";
+      return;
+    }
+    const username = normalizeUsername(input.value);
+    msg.className = "msg pw-msg username-msg";
+    msg.textContent = "দেখছি @"+username+" ফাঁকা আছে কিনা…";
+    try {
+      const found = await lookupUsername(username);
+      if (seq !== checkSeq) return;
+      if (found && found.uid !== u.uid) {
+        msg.className = "msg pw-msg username-msg error";
+        msg.textContent = `@${username} আগেই অন্য কেউ নিয়েছে।`;
+      } else {
+        msg.className = "msg pw-msg username-msg ok";
+        msg.textContent = `@${username} ফাঁকা আছে ✓`;
+      }
+    } catch (e) {
+      if (seq === checkSeq) msg.textContent = "";
+    }
+  });
+  saveBtn.addEventListener("click", async () => {
+    saveBtn.disabled = true;
+    const result = await claimMyUsername(u, input.value);
+    if (result.error) {
+      msg.className = "msg pw-msg username-msg error";
+      msg.textContent = result.error;
+      saveBtn.disabled = false;
+      input.focus();
+      return;
+    }
+    overlay.remove();
+    done();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") saveBtn.click();
+  });
+  overlay.querySelector(".username-skip").addEventListener("click", async () => {
+    if (user && user.uid === u.uid && progressOwner === u.uid && progress) {
+      progress.usernamePromptDismissed = true;
+      await persist();
+    }
+    overlay.remove();
+    done();
+  });
+  input.focus();
+  input.select();
+}
+
 // After Google sign-in, offer to set a password for the same email so
 // email + password login also works (fixed username/password).
 function maybeOfferPassword(u) {
@@ -7070,6 +7193,28 @@ function wireApp() {
     renderHeaderName();
     renderHome();
   });
+  const usernameBtn = $("settings-username-btn");
+  if (usernameBtn) usernameBtn.addEventListener("click", async () => {
+    const input = $("settings-username");
+    const msg = $("settings-username-msg");
+    if (!user || !progress || progressOwner !== user.uid) {
+      msg.className = "msg error";
+      msg.textContent = "আগে login করো।";
+      return;
+    }
+    usernameBtn.disabled = true;
+    const result = await claimMyUsername(user, input.value);
+    usernameBtn.disabled = false;
+    if (result.error) {
+      msg.className = "msg error";
+      msg.textContent = result.error;
+      input.focus();
+      return;
+    }
+    input.value = "@" + result.username;
+    msg.className = "msg ok";
+    msg.textContent = `হয়ে গেছে! তোমার username এখন @${result.username} 👥 বন্ধুদের এই নামটা দিলেই তারা তোমাকে খুঁজে পাবে।`;
+  });
   wireCropModal();
   const profileInput = $("profile-pic-input");
   if (profileInput) profileInput.addEventListener("change", async () => {
@@ -7191,7 +7336,7 @@ initAuth(async (u) => {
   progressOwner = "";
   resetLeagueState();
   resetBooks(); // previous account's private books leave the screen
-  document.querySelectorAll(".name-overlay, .pw-overlay")
+  document.querySelectorAll(".name-overlay, .pw-overlay, .username-overlay")
     .forEach((el) => el.remove());
   resetAskChats();
   renderHeaderName();
@@ -7213,7 +7358,7 @@ initAuth(async (u) => {
     show("app-view");
     renderAll();
   }
-  maybeAskName(u, () => maybeOfferPassword(u));
+  maybeAskName(u, () => maybeAskUsername(u, () => maybeOfferPassword(u)));
 }, (err) => {
   // Redirect Google sign-in failed — show why, in Bengali.
   authMsg(friendlyError(err));

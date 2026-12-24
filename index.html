@@ -482,6 +482,12 @@
             <button id="settings-name-btn" class="btn btn-ghost" type="button">নাম save করো</button>
           </div>
           <p class="msg" id="settings-name-msg" role="status"></p>
+          <div class="custom-target-row settings-name-row">
+            <label for="settings-username">তোমার @username (বন্ধুরা এই নামে তোমাকে খুঁজবে):</label>
+            <input id="settings-username" type="text" maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username">
+            <button id="settings-username-btn" class="btn btn-ghost" type="button">Username রাখো</button>
+          </div>
+          <p class="msg" id="settings-username-msg" role="status"></p>
           <p class="muted settings-account-email">Account email: <span id="settings-email"></span></p>
         </div>
         <div class="setup-step">
@@ -676,6 +682,11 @@
       <button class="btn btn-ghost btn-small" id="book-jump-btn" type="button">যাও</button>
     </span>
     <button class="btn btn-primary book-nav-btn" id="book-next" type="button">পরের →</button>
+    <span class="book-zoom" role="group" aria-label="Zoom">
+      <button class="btn btn-ghost btn-small" id="book-zoom-out" type="button" aria-label="ছোট করো">−</button>
+      <button class="btn btn-ghost btn-small book-zoom-level" id="book-zoom-reset" type="button" aria-label="Zoom আগের মতো করো">১০০%</button>
+      <button class="btn btn-ghost btn-small" id="book-zoom-in" type="button" aria-label="বড় করো">＋</button>
+    </span>
   </div>
 </div>
 

@@ -480,3 +480,107 @@ export async function deleteBookShare(id, deps) {
   const { db, fsMod } = await bookDb(deps);
   await fsMod.deleteDoc(fsMod.doc(db, "shares", id));
 }
+
+// ---------- Usernames + friend chat (Firestore side) ----------
+// usernames/{username} {uid,name,updatedAt} — unique claim, signed-in
+// read so friends can find each other by @username (never email).
+// chats/{pairId} {participants:[uidA,uidB],updatedAt} +
+// chats/{pairId}/messages/{id} {fromUid,fromName,fromUsername,type,
+//   text,shareId,hash,title,size,pages,createdAt}
+// type "text" is a plain message; type "book" is a share card whose
+// accept/decline lives on the shares/{shareId} doc. Rules allow only
+// the two participants to read/write a chat.
+export async function lookupUsername(username, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDoc(fsMod.doc(db, "usernames", username));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return data && data.uid
+    ? { uid: data.uid, name: data.name || "", username } : null;
+}
+
+// Claim (or refresh) a username. A transaction makes the claim
+// atomic: if someone else already owns it, throws code
+// "username_taken" and nothing is written.
+export async function claimUsername(username, uid, name, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const ref = fsMod.doc(db, "usernames", username);
+  const entry = { uid, name: name || "", updatedAt: Date.now() };
+  if (typeof fsMod.runTransaction === "function") {
+    await fsMod.runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (snap.exists() && snap.data().uid !== uid) {
+        const err = new Error("username_taken");
+        err.code = "username_taken";
+        throw err;
+      }
+      tx.set(ref, entry);
+    });
+  } else {
+    const snap = await fsMod.getDoc(ref);
+    if (snap.exists() && snap.data().uid !== uid) {
+      const err = new Error("username_taken");
+      err.code = "username_taken";
+      throw err;
+    }
+    await fsMod.setDoc(ref, entry);
+  }
+  return { username, ...entry };
+}
+
+export async function releaseUsername(username, uid, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const ref = fsMod.doc(db, "usernames", username);
+  const snap = await fsMod.getDoc(ref);
+  if (snap.exists() && snap.data().uid === uid)
+    await fsMod.deleteDoc(ref);
+}
+
+const chatDoc = (fsMod, db, pairId) => fsMod.doc(db, "chats", pairId);
+const chatMessagesCol = (fsMod, db, pairId) =>
+  fsMod.collection(db, "chats", pairId, "messages");
+
+export async function ensureChat(pairId, participants, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(chatDoc(fsMod, db, pairId), {
+    participants: [...participants].sort(),
+    updatedAt: Date.now(),
+  }, { merge: true });
+}
+
+export async function listChatMessages(pairId, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDocs(chatMessagesCol(fsMod, db, pairId));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+    .slice(-200);
+}
+
+// Live updates when the SDK offers onSnapshot; returns unsubscribe.
+// Falls back to a single fetch (tests / older SDK shape).
+export async function subscribeChatMessages(pairId, onMessages, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  if (typeof fsMod.onSnapshot === "function") {
+    return fsMod.onSnapshot(chatMessagesCol(fsMod, db, pairId), (snap) => {
+      onMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+        .slice(-200));
+    }, () => {});
+  }
+  onMessages(await listChatMessages(pairId, deps));
+  return () => {};
+}
+
+export async function sendChatMessage(pairId, message, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const id = `m-${Date.now().toString(36)}-${
+    Math.random().toString(36).slice(2, 10)}`;
+  await fsMod.setDoc(
+    fsMod.doc(db, "chats", pairId, "messages", id), message);
+  // Touch the chat doc so it sorts as recently active (best effort).
+  try {
+    await fsMod.setDoc(chatDoc(fsMod, db, pairId),
+      { updatedAt: Date.now() }, { merge: true });
+  } catch (e) { /* message itself already landed */ }
+  return { id, ...message };
+}

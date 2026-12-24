@@ -3,7 +3,7 @@
 // website update reaches the installed app on next launch; cache is only
 // an offline fallback. Images/fonts: stale-while-revalidate.
 // API calls, Firebase and auth are never cached.
-const VERSION = "dw-v3";
+const VERSION = "dw-v4";
 const SHELL_CACHE = VERSION + "-shell";
 const RUNTIME_CACHE = VERSION + "-runtime";
 
@@ -21,6 +21,7 @@ const PRECACHE = [
   "/js/auth.js",
   "/js/books.js",
   "/js/shared-books.js",
+  "/js/social.js",
   "/js/app.js",
   "/js/data.js",
   "/js/course.js",

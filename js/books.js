@@ -30,8 +30,12 @@ import {
   publishFriendCode, lookupFriendCode, listFriends, putFriend,
   deleteFriend, createFriendRequest, listIncomingFriendRequests,
   updateFriendRequest, createBookShare, listIncomingBookShares,
-  updateBookShare,
+  updateBookShare, lookupUsername, ensureChat, listChatMessages,
+  subscribeChatMessages, sendChatMessage,
 } from "./auth.js";
+import {
+  normalizeUsername, usernameProblem, chatPairId, cleanChatText,
+} from "./social.js";
 import {
   createSharedBooksClient, generateFriendCode, normalizeFriendCode,
 } from "./shared-books.js";
@@ -145,6 +149,58 @@ export function formatBookSize(bytes, bn) {
   return bn ? bn(text) : text;
 }
 
+// ---------- Reader drag / zoom math (unit-tested) ----------
+export const READER_MIN_ZOOM = 1;
+export const READER_MAX_ZOOM = 4;
+export function clampZoom(scale) {
+  const n = Number(scale);
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(READER_MIN_ZOOM, Math.min(READER_MAX_ZOOM, n));
+}
+// Dragging left (dx<0) turns to next page, right (dx>0) to previous.
+// Progress 0..1 across ~90% of a page width, so the leaf edge tracks
+// the finger instead of lagging behind it.
+export function dragFlipProgress(dx, pageW) {
+  const w = Math.max(1, Number(pageW) || 1);
+  return Math.max(0, Math.min(1, Math.abs(Number(dx) || 0) / (w * 0.9)));
+}
+export function flipAngle(progress, direction) {
+  const p = Math.max(0, Math.min(1, Number(progress) || 0));
+  return (direction > 0 ? -180 : 180) * p;
+}
+// Release: complete the turn past 35%, or on a flick toward the turn
+// (velocity in px/ms, signed like dx); otherwise spring back.
+export function dragReleaseCompletes(progress, velocity, direction) {
+  const toward = direction > 0 ? -(Number(velocity) || 0)
+    : (Number(velocity) || 0);
+  return progress >= 0.35 || (progress > 0.04 && toward > 0.45);
+}
+// Keep the zoomed book covering the stage: pan is clamped so an edge
+// never drifts inside the stage. At zoom 1 pan is always 0.
+export function clampPan(x, y, scale, bookW, bookH, stageW, stageH) {
+  const s = clampZoom(scale);
+  if (s <= 1) return { x: 0, y: 0 };
+  const maxX = Math.max(0, (bookW * s - stageW) / 2);
+  const maxY = Math.max(0, (bookH * s - stageH) / 2);
+  return {
+    x: Math.max(-maxX, Math.min(maxX, Number(x) || 0)),
+    y: Math.max(-maxY, Math.min(maxY, Number(y) || 0)),
+  };
+}
+// Zoom keeping the point under the fingers/cursor in place.
+// Point is relative to stage centre; pan is the current translate.
+export function zoomAtPoint(state, nextScale, pointX, pointY) {
+  const scale = clampZoom(nextScale);
+  const prev = clampZoom(state && state.scale);
+  if (scale <= 1) return { scale: 1, x: 0, y: 0 };
+  const ratio = scale / prev;
+  return {
+    scale,
+    x: pointX - (pointX - (Number(state.x) || 0)) * ratio,
+    y: pointY - (pointY - (Number(state.y) || 0)) * ratio,
+  };
+}
+
 // ---------- Module state ----------
 let deps = null; // { getUser, getProgress, persist, esc, bn, showToast }
 let shelfTab = "mine"; // "public" | "mine"
@@ -170,6 +226,13 @@ let friendBusy = false;
 let friendCodeDraft = "";
 let friendCodeOwner = ""; // code ensured + published for this account
 let sharePickerBookId = "";
+let openMenuBookId = ""; // book row whose ⋯ menu (right side) is open
+let shareUsernameDraft = "";
+let friendUsernameDraft = "";
+let chatState = null; // { owner, friendUid, messages }
+let chatUnsubscribe = null;
+let chatDraft = "";
+let chatBusy = false;
 let myBooksLoadSeq = 0; // stale shelf loads never overwrite newer ones
 
 const $ = (id) => document.getElementById(id);
@@ -263,6 +326,12 @@ export function resetBooks() {
   friendCodeDraft = "";
   friendCodeOwner = "";
   sharePickerBookId = "";
+  openMenuBookId = "";
+  shareUsernameDraft = "";
+  friendUsernameDraft = "";
+  closeChat();
+  chatDraft = "";
+  chatBusy = false;
 }
 
 export function renderBooks() {
@@ -287,15 +356,17 @@ export function renderBooks() {
   else renderMyShelf(user);
 }
 
-function bookCardHtml({ cover, title, meta, lastPage, actions }) {
-  return `<article class="book-card">
+function bookCardHtml({ cover, title, meta, lastPage, actions, menu = "", extra = "" }) {
+  return `<article class="book-card book-row">
     <div class="book-cover" aria-hidden="true"><span>${esc(cover)}</span></div>
     <div class="book-card-body">
       <h3 class="book-title">${esc(title)}</h3>
       <p class="book-meta muted">${meta}</p>
       ${lastPage > 1 ? `<p class="book-last">শেষ পড়েছো: পৃষ্ঠা ${bn(lastPage)}</p>` : ""}
-      <div class="book-actions">${actions}</div>
+      ${actions ? `<div class="book-actions">${actions}</div>` : ""}
+      ${extra}
     </div>
+    ${menu}
   </article>`;
 }
 
@@ -307,7 +378,7 @@ function renderPublicShelf() {
       <h3>শীঘ্রই আসছে</h3><p class="muted">সবার জন্য ফ্রি বই এখানে আসবে।</p></div>`;
     return;
   }
-  shelf.innerHTML = `<div class="books-grid">${PUBLIC_BOOKS.map((b) =>
+  shelf.innerHTML = `<div class="books-list">${PUBLIC_BOOKS.map((b) =>
     bookCardHtml({
       cover: b.cover || "📕", title: b.title,
       meta: esc(b.author || ""),
@@ -352,7 +423,7 @@ function renderMyShelf(user) {
       ${destHtml}
       <p class="muted books-upload-note">${dest === "shared"
         ? "Shared-এ রাখলে বন্ধুদের share করতে পারবে। একই বই আগেই থাকলে আবার উঠবে না, সরাসরি তোমার shelf-এ যোগ হবে।"
-        : "তোমার বই শুধু তুমিই দেখতে পাবে।"} ${bn(500)}MB পর্যন্ত PDF যোগ করতে পারবে।</p>
+        : "তোমার বই শুধু তুমিই দেখতে পাবে।"}</p>
       ${uploading ? `<div class="books-progress" role="status">
           <div class="books-progress-bar"><span style="width:${uploading.total
             ? Math.round((uploading.done / uploading.total) * 100) : 0}%"></span></div>
@@ -373,7 +444,7 @@ function renderMyShelf(user) {
       <h3>এখনো কোনো বই নেই</h3>
       <p class="muted">উপরে “PDF বই যোগ করো” চেপে তোমার বইটা যোগ করো — তারপর যেকোনো জায়গা থেকে পড়তে পারবে।</p></div>`;
   } else {
-    listHtml = `<div class="books-grid">${myBooks.map((b) => myBookCard(b)).join("")}</div>`;
+    listHtml = `<div class="books-list">${myBooks.map((b) => myBookCard(b)).join("")}</div>`;
   }
   const undoHtml = pendingDelete ? `<div class="books-undo" role="status">
       <span>“${esc(pendingDelete.book.title)}” মুছে ফেলা হচ্ছে…</span>
@@ -406,36 +477,43 @@ function myBookCard(b) {
     b.size ? formatBookSize(b.size, bn) : "",
     date ? `যোগ করেছো ${esc(date)}` : "",
   ].filter(Boolean).join(" · ");
-  let actions;
+  let extra = "";
   if (renameId === b.id) {
-    actions = `<span class="book-rename">
+    extra = `<span class="book-rename">
       <input class="book-rename-input" data-rename-input="${esc(b.id)}" type="text"
         maxlength="120" value="${esc(b.title)}" aria-label="বইয়ের নতুন নাম">
       <button class="btn btn-primary btn-small" type="button" data-rename-save="${esc(b.id)}">রাখো ✓</button>
       <button class="btn btn-ghost btn-small" type="button" data-rename-cancel>বাতিল</button>
     </span>`;
   } else if (confirmDeleteId === b.id) {
-    actions = `<span class="book-confirm">
+    extra = `<span class="book-confirm">
       <span>সত্যিই মুছে ফেলবে?</span>
       <button class="btn btn-small book-delete-yes" type="button" data-delete-yes="${esc(b.id)}">হ্যাঁ, মুছো</button>
       <button class="btn btn-ghost btn-small" type="button" data-delete-no>না</button>
     </span>`;
-  } else {
-    actions = `
-      <button class="btn btn-primary btn-small" type="button" data-read-mine="${esc(b.id)}">📖 পড়ো</button>
-      ${b.source === "shared" ? `<button class="btn btn-ghost btn-small" type="button"
-        data-share="${esc(b.id)}" aria-label="বন্ধুকে share করো"
-        title="বন্ধুকে share করো">🤝</button>` : ""}
-      <button class="btn btn-ghost btn-small" type="button" data-rename="${esc(b.id)}"
-        aria-label="নাম বদলাও" title="নাম বদলাও">✏️</button>
-      <button class="btn btn-ghost btn-small" type="button" data-delete="${esc(b.id)}"
-        aria-label="বই মুছে ফেলো" title="বই মুছে ফেলো">🗑️</button>
-      ${b.source === "shared" && sharePickerBookId === b.id
-        ? sharePickerHtml(b) : ""}`;
+  } else if (b.source === "shared" && sharePickerBookId === b.id) {
+    extra = sharePickerHtml(b);
   }
+  const menuOpen = openMenuBookId === b.id;
+  const menu = `<div class="book-menu-wrap">
+      <button class="book-menu-btn" type="button" data-book-menu="${esc(b.id)}"
+        aria-haspopup="menu" aria-expanded="${menuOpen}"
+        aria-label="বইয়ের option" title="Option">⋯</button>
+      ${menuOpen ? `<div class="book-menu" role="menu">
+        <button type="button" role="menuitem" data-read-mine="${esc(b.id)}">📖 পড়ো</button>
+        ${b.source === "shared" ? `<button type="button" role="menuitem"
+          data-share="${esc(b.id)}">🤝 Share করো</button>` : ""}
+        <button type="button" role="menuitem" data-rename="${esc(b.id)}">✏️ নাম বদলাও</button>
+        <button type="button" role="menuitem" class="book-menu-danger"
+          data-delete="${esc(b.id)}">🗑️ মুছে ফেলো</button>
+      </div>` : ""}
+    </div>`;
   return bookCardHtml({
     cover: "📕", title: b.title, meta,
-    lastPage: lastPageOf(b.id), actions,
+    lastPage: lastPageOf(b.id),
+    actions: `<button class="btn btn-primary btn-small" type="button"
+      data-read-mine="${esc(b.id)}">📖 পড়ো</button>`,
+    menu, extra,
   });
 }
 
@@ -495,6 +573,13 @@ function wireMyShelf(user) {
     pendingDelete = null;
     renderBooks();
   });
+  shelf.querySelectorAll("[data-book-menu]").forEach((btn) =>
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openMenuBookId =
+        openMenuBookId === btn.dataset.bookMenu ? "" : btn.dataset.bookMenu;
+      renderBooks();
+    }));
   shelf.querySelectorAll("[data-read-mine]").forEach((btn) =>
     btn.addEventListener("click", () => {
       const book = (myBooks || []).find((b) => b.id === btn.dataset.readMine);
@@ -502,7 +587,7 @@ function wireMyShelf(user) {
     }));
   shelf.querySelectorAll("[data-rename]").forEach((btn) =>
     btn.addEventListener("click", () => {
-      renameId = btn.dataset.rename; confirmDeleteId = ""; renderBooks();
+      renameId = btn.dataset.rename; confirmDeleteId = ""; openMenuBookId = ""; renderBooks();
       const el = shelf.querySelector("[data-rename-input]");
       if (el) { el.focus(); el.select(); }
     }));
@@ -533,7 +618,7 @@ function wireMyShelf(user) {
     }));
   shelf.querySelectorAll("[data-delete]").forEach((btn) =>
     btn.addEventListener("click", () => {
-      confirmDeleteId = btn.dataset.delete; renameId = ""; renderBooks();
+      confirmDeleteId = btn.dataset.delete; renameId = ""; openMenuBookId = ""; renderBooks();
     }));
   shelf.querySelectorAll("[data-delete-no]").forEach((btn) =>
     btn.addEventListener("click", () => { confirmDeleteId = ""; renderBooks(); }));
@@ -838,37 +923,112 @@ function loadFriends(user) {
   })();
 }
 
+function myUsername() {
+  const p = deps && deps.getProgress();
+  return normalizeUsername(p && p.username);
+}
+
 function sharePickerHtml(book) {
   const user = deps.getUser();
   const friends = friendsState && user &&
       friendsState.owner === user.uid ? friendsState.friends : null;
-  if (!friends)
-    return `<span class="book-share-picker">
-      <span class="muted">বন্ধুদের তালিকা আনা হচ্ছে…</span></span>`;
-  if (!friends.length)
-    return `<span class="book-share-picker">
-      <span>আগে নিচে 👥 বন্ধুরা থেকে code দিয়ে বন্ধু যোগ করো, তারপর এই বইটা share করতে পারবে।</span>
-      <button class="btn btn-ghost btn-small" type="button"
-        data-share-cancel>বন্ধ করো</button></span>`;
+  const friendBtns = friends && friends.length
+    ? `<span class="book-share-picker-label">বন্ধু বেছে নাও:</span>
+      ${friends.map((f) => `<button class="btn btn-ghost btn-small"
+        type="button" data-share-to="${esc(f.uid)}"
+        data-share-book="${esc(book.id)}" ${friendBusy ? "disabled" : ""}
+        >🤝 ${esc(f.name || "বন্ধু")}${f.username ? ` <span class="friend-username">@${esc(f.username)}</span>` : ""}</button>`).join("")}`
+    : friends
+      ? `<span class="muted">বন্ধুদের তালিকায় এখনো কেউ নেই — username লিখেই পাঠাতে পারো।</span>`
+      : `<span class="muted">বন্ধুদের তালিকা আনা হচ্ছে…</span>`;
   return `<span class="book-share-picker">
     <span class="book-share-picker-label">কাকে share করবে?</span>
-    ${friends.map((f) => `<button class="btn btn-ghost btn-small"
-      type="button" data-share-to="${esc(f.uid)}"
-      data-share-book="${esc(book.id)}" ${friendBusy ? "disabled" : ""}
-      >🤝 ${esc(f.name || "বন্ধু")}</button>`).join("")}
+    <span class="book-share-username">
+      <input class="friend-username-input" id="share-username-input" type="text"
+        maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false"
+        placeholder="@username লেখো" value="${esc(shareUsernameDraft)}"
+        aria-label="যাকে share করবে তার username">
+      <button class="btn btn-primary btn-small" type="button"
+        data-share-username data-share-book="${esc(book.id)}"
+        ${friendBusy ? "disabled" : ""}>পাঠাও 🤝</button>
+    </span>
+    ${friendBtns}
     <button class="btn btn-ghost btn-small" type="button"
       data-share-cancel>বাতিল</button>
   </span>`;
 }
 
+function friendLabel(f) {
+  return `${esc(f.name || "বন্ধু")}${f.username
+    ? ` <span class="friend-username">@${esc(f.username)}</span>` : ""}`;
+}
+
+function chatHtml(user) {
+  if (!chatState || chatState.owner !== user.uid) return "";
+  const friend = friendsState && friendsState.owner === user.uid
+    ? friendsState.friends.find((f) => f.uid === chatState.friendUid)
+    : null;
+  const name = (friend && friend.name) || chatState.friendName || "বন্ধু";
+  const pendingShares = friendsState && friendsState.owner === user.uid
+    ? friendsState.shares : [];
+  const msgs = chatState.messages || [];
+  const body = msgs.length ? msgs.map((m) => {
+    const mine = m.fromUid === user.uid;
+    if (m.type === "book") {
+      const pending = !mine &&
+        pendingShares.some((sh) => sh.id === m.shareId);
+      return `<div class="chat-msg ${mine ? "mine" : "theirs"}">
+        <div class="chat-book-card">
+          <span class="chat-book-icon" aria-hidden="true">📖</span>
+          <span class="chat-book-body">
+            <strong>${esc(m.title || "একটা বই")}</strong>
+            <span class="muted">${mine
+              ? "তুমি এই বইটা share করেছো"
+              : `${esc(m.fromName || name)} তোমাকে এই বইটা share করেছে`}${m.pages ? ` · ${bn(m.pages)} পৃষ্ঠা` : ""}</span>
+            ${pending ? `<span class="friend-row-actions">
+              <button class="btn btn-primary btn-small" type="button"
+                data-share-accept="${esc(m.shareId)}"
+                ${friendBusy ? "disabled" : ""}>Shelf-এ যোগ করো ✓</button>
+              <button class="btn btn-ghost btn-small" type="button"
+                data-share-decline="${esc(m.shareId)}"
+                ${friendBusy ? "disabled" : ""}>না</button>
+            </span>` : ""}
+          </span>
+        </div>
+      </div>`;
+    }
+    return `<div class="chat-msg ${mine ? "mine" : "theirs"}">
+      <div class="chat-bubble">${esc(m.text || "")}</div>
+    </div>`;
+  }).join("") : `<p class="muted chat-empty">এখনো কোনো message নেই। প্রথম message টা পাঠাও 💬</p>`;
+  return `<section class="books-chat-card" aria-label="বন্ধুর সঙ্গে chat">
+    <div class="chat-head">
+      <strong>💬 ${esc(name)}${friend && friend.username
+        ? ` <span class="friend-username">@${esc(friend.username)}</span>` : ""}</strong>
+      <button class="btn btn-ghost btn-small" type="button"
+        data-chat-close>বন্ধ করো ✕</button>
+    </div>
+    <div class="chat-messages" id="chat-messages">${body}</div>
+    <div class="chat-compose">
+      <input class="chat-input" id="chat-input" type="text" maxlength="2000"
+        autocomplete="off" placeholder="Message লেখো…"
+        value="${esc(chatDraft)}" aria-label="Message লেখো">
+      <button class="btn btn-primary btn-small" type="button"
+        data-chat-send ${chatBusy ? "disabled" : ""}>পাঠাও</button>
+    </div>
+  </section>`;
+}
+
 function friendsCardHtml(user) {
   const code = myFriendCode();
+  const username = myUsername();
   const state = friendsState && friendsState.owner === user.uid
     ? friendsState : null;
   const requestsHtml = state && state.requests.length ? `
     <div class="friend-list">
       ${state.requests.map((r) => `<div class="friend-row">
-        <span>👋 <strong>${esc(r.fromName || "বন্ধু")}</strong> তোমার বন্ধু হতে চায়</span>
+        <span>👋 <strong>${esc(r.fromName || "বন্ধু")}</strong>${r.fromUsername
+          ? ` <span class="friend-username">@${esc(r.fromUsername)}</span>` : ""} তোমার বন্ধু হতে চায়</span>
         <span class="friend-row-actions">
           <button class="btn btn-primary btn-small" type="button"
             data-request-accept="${esc(r.id)}"
@@ -880,15 +1040,16 @@ function friendsCardHtml(user) {
     </div>` : "";
   const sharesHtml = state && state.shares.length ? `
     <div class="friend-list">
-      ${state.shares.map((s) => `<div class="friend-row">
-        <span>📖 <strong>${esc(s.fromName || "বন্ধু")}</strong> তোমাকে
-          “${esc(s.title || "একটা বই")}” share করেছে</span>
+      ${state.shares.map((sh) => `<div class="friend-row">
+        <span>📖 <strong>${esc(sh.fromName || "বন্ধু")}</strong>${sh.fromUsername
+          ? ` <span class="friend-username">@${esc(sh.fromUsername)}</span>` : ""} তোমাকে
+          “${esc(sh.title || "একটা বই")}” share করেছে</span>
         <span class="friend-row-actions">
           <button class="btn btn-primary btn-small" type="button"
-            data-share-accept="${esc(s.id)}"
+            data-share-accept="${esc(sh.id)}"
             ${friendBusy ? "disabled" : ""}>Shelf-এ যোগ করো ✓</button>
           <button class="btn btn-ghost btn-small" type="button"
-            data-share-decline="${esc(s.id)}"
+            data-share-decline="${esc(sh.id)}"
             ${friendBusy ? "disabled" : ""}>না</button>
         </span></div>`).join("")}
     </div>` : "";
@@ -897,37 +1058,57 @@ function friendsCardHtml(user) {
     : state.friends.length ? `
     <div class="friend-list">
       ${state.friends.map((f) => `<div class="friend-row">
-        <span>🧑 ${esc(f.name || "বন্ধু")}</span>
+        <span>🧑 ${friendLabel(f)}</span>
         <span class="friend-row-actions">
+          <button class="btn btn-ghost btn-small" type="button"
+            data-chat-open="${esc(f.uid)}"
+            ${friendBusy ? "disabled" : ""}>💬 Chat</button>
           <button class="btn btn-ghost btn-small" type="button"
             data-friend-remove="${esc(f.uid)}"
             ${friendBusy ? "disabled" : ""}>সরিয়ে দাও</button>
         </span></div>`).join("")}
     </div>`
-    : `<p class="muted">এখনো কোনো বন্ধু নেই। তোমার code টা বন্ধুকে দাও, অথবা বন্ধুর code উপরে লিখে যোগ করো।</p>`;
+    : `<p class="muted">এখনো কোনো বন্ধু নেই। বন্ধুর @username উপরে লিখে যোগ করো।</p>`;
   return `
   <section class="books-friends-card" aria-label="বন্ধুরা">
     <h3>👥 বন্ধুরা</h3>
-    <p class="muted">Code দিয়ে বন্ধু যোগ করো, তারপর তোমার ☁️ Shared বই বন্ধুদের share করতে পারবে। বন্ধুরা শুধু তুমি যেই বই share করবে, সেটাই পাবে।</p>
-    <div class="friend-my-code">
-      <span class="friend-my-code-label">তোমার code:</span>
-      <code class="friend-code-chip">${esc(code || "তৈরি হচ্ছে…")}</code>
-      <button class="btn btn-ghost btn-small" type="button" data-friend-copy
-        ${code ? "" : "disabled"}>📋 Copy করো</button>
-    </div>
+    <p class="muted">@username দিয়ে বন্ধু যোগ করো, chat করো, আর তোমার ☁️ Shared বই বন্ধুদের share করো। বন্ধুরা শুধু তুমি যেই বই share করবে, সেটাই পাবে।</p>
+    ${username ? `<div class="friend-my-code">
+      <span class="friend-my-code-label">তোমার username:</span>
+      <code class="friend-code-chip">@${esc(username)}</code>
+      <button class="btn btn-ghost btn-small" type="button" data-username-copy>📋 Copy করো</button>
+    </div>` : `<p class="friend-username-missing">বন্ধু যোগ আর বই share করতে আগে একটা <strong>@username</strong> নাও — Settings → Profile থেকে নিতে পারবে।</p>`}
     <div class="friend-add">
-      <input class="friend-code-input" id="friend-code-input" type="text"
-        maxlength="12" autocomplete="off" autocapitalize="characters"
-        placeholder="বন্ধুর code লেখো (যেমন ABCD-EFGH)"
-        value="${esc(friendCodeDraft)}" aria-label="বন্ধুর code">
-      <button class="btn btn-primary btn-small" type="button" data-friend-add
+      <input class="friend-username-input" id="friend-username-input" type="text"
+        maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false"
+        placeholder="বন্ধুর @username লেখো"
+        value="${esc(friendUsernameDraft)}" aria-label="বন্ধুর username">
+      <button class="btn btn-primary btn-small" type="button" data-friend-add-username
         ${friendBusy ? "disabled" : ""}>বন্ধু যোগ করো</button>
     </div>
+    <details class="friend-code-details">
+      <summary>Code দিয়েও যোগ করা যায়</summary>
+      <div class="friend-my-code">
+        <span class="friend-my-code-label">তোমার code:</span>
+        <code class="friend-code-chip">${esc(code || "তৈরি হচ্ছে…")}</code>
+        <button class="btn btn-ghost btn-small" type="button" data-friend-copy
+          ${code ? "" : "disabled"}>📋 Copy করো</button>
+      </div>
+      <div class="friend-add">
+        <input class="friend-code-input" id="friend-code-input" type="text"
+          maxlength="12" autocomplete="off" autocapitalize="characters"
+          placeholder="বন্ধুর code লেখো (যেমন ABCD-EFGH)"
+          value="${esc(friendCodeDraft)}" aria-label="বন্ধুর code">
+        <button class="btn btn-ghost btn-small" type="button" data-friend-add
+          ${friendBusy ? "disabled" : ""}>Code দিয়ে যোগ করো</button>
+      </div>
+    </details>
     ${friendError ? `<p class="msg error books-error">${esc(friendError)}</p>` : ""}
     ${requestsHtml}
     ${sharesHtml}
     ${friendsHtml}
-  </section>`;
+  </section>
+  ${chatHtml(user)}`;
 }
 
 // One friend-card action at a time; specific problems set friendError
@@ -988,6 +1169,7 @@ async function addFriendByCode(user) {
   await createFriendRequest(`${user.uid}_${found.uid}`, {
     fromUid: user.uid, toUid: found.uid,
     fromName: displayName().slice(0, 40), fromCode: myFriendCode(),
+    fromUsername: myUsername(),
     status: "pending", createdAt: Date.now(),
   });
   friendCodeDraft = "";
@@ -1012,6 +1194,37 @@ async function copyFriendCode() {
     "Code copy হয়েছে 📋 বন্ধুকে পাঠিয়ে দাও, সে এই code দিয়ে তোমাকে যোগ করতে পারবে।");
 }
 
+async function shareBookToRecipient(user, book, recipient) {
+  // recipient: { uid, name, username }
+  const shareId = `${user.uid}_${recipient.uid}_${book.hash}`;
+  await createBookShare(shareId, {
+    fromUid: user.uid, toUid: recipient.uid,
+    fromName: displayName().slice(0, 40),
+    fromUsername: myUsername(),
+    toUsername: recipient.username || "",
+    hash: book.hash, title: book.title,
+    size: book.size || 0, pages: book.pages || 0,
+    status: "pending", createdAt: Date.now(),
+  });
+  // The same share lands in our 1:1 chat as a book card, so the
+  // recipient can accept it right there too. Best effort: the share
+  // request above already works on its own.
+  try {
+    const pairId = chatPairId(user.uid, recipient.uid);
+    await ensureChat(pairId, [user.uid, recipient.uid]);
+    await sendChatMessage(pairId, {
+      fromUid: user.uid,
+      fromName: displayName().slice(0, 40),
+      fromUsername: myUsername(),
+      type: "book", text: "",
+      shareId, hash: book.hash, title: book.title,
+      size: book.size || 0, pages: book.pages || 0,
+      createdAt: Date.now(),
+    });
+  } catch (e) { /* share request still stands */ }
+  return shareId;
+}
+
 async function shareBookToFriend(user, bookId, friendUid) {
   const book = (myBooks || [])
     .find((b) => b.id === bookId && b.source === "shared");
@@ -1021,11 +1234,9 @@ async function shareBookToFriend(user, bookId, friendUid) {
   friendBusy = true;
   renderBooks();
   try {
-    await createBookShare(`${user.uid}_${friendUid}_${book.hash}`, {
-      fromUid: user.uid, toUid: friendUid,
-      fromName: displayName().slice(0, 40),
-      hash: book.hash, title: book.title,
-      status: "pending", createdAt: Date.now(),
+    await shareBookToRecipient(user, book, {
+      uid: friendUid, name: friend.name || "বন্ধু",
+      username: friend.username || "",
     });
     sharePickerBookId = "";
     deps.showToast(
@@ -1038,12 +1249,183 @@ async function shareBookToFriend(user, bookId, friendUid) {
   }
 }
 
+async function shareBookByUsername(user, bookId) {
+  const book = (myBooks || [])
+    .find((b) => b.id === bookId && b.source === "shared");
+  if (!book || friendBusy) return;
+  const problem = usernameProblem(shareUsernameDraft);
+  if (problem) { shelfError = problem; renderBooks(); return; }
+  const username = normalizeUsername(shareUsernameDraft);
+  if (username && username === myUsername()) {
+    shelfError = "এটা তো তোমার নিজের username! যাকে পাঠাবে তার username লেখো।";
+    renderBooks(); return;
+  }
+  friendBusy = true;
+  shelfError = "";
+  renderBooks();
+  try {
+    const found = await lookupUsername(username);
+    if (!found) {
+      shelfError = `@${username} নামে কাউকে পাওয়া গেল না। Username টা আবার দেখে লেখো।`;
+      return;
+    }
+    if (found.uid === user.uid) {
+      shelfError = "এটা তো তোমার নিজের username!";
+      return;
+    }
+    await shareBookToRecipient(user, book, {
+      uid: found.uid, name: found.name || "বন্ধু", username,
+    });
+    sharePickerBookId = "";
+    shareUsernameDraft = "";
+    deps.showToast(
+      `“${book.title}” @${username}-কে পাঠানো হয়েছে 🤝 সে accept করলেই তার shelf-এ যোগ হবে।`);
+  } catch (e) {
+    shelfError = "বইটা share করা গেল না। একটু পরে আবার চেষ্টা করো।";
+  } finally {
+    friendBusy = false;
+    if (shelfTab === "mine") renderBooks();
+  }
+}
+
+async function addFriendByUsername(user) {
+  if (!myUsername()) {
+    friendError =
+      "আগে নিজের @username নাও — Settings → Profile থেকে নিতে পারবে।";
+    return;
+  }
+  const problem = usernameProblem(friendUsernameDraft);
+  if (problem) { friendError = problem; return; }
+  const username = normalizeUsername(friendUsernameDraft);
+  if (username === myUsername()) {
+    friendError = "এটা তো তোমার নিজের username! বন্ধুর username টা লেখো।";
+    return;
+  }
+  const found = await lookupUsername(username);
+  if (!stillMe(user)) return;
+  if (!found) {
+    friendError =
+      `@${username} নামে কাউকে পাওয়া গেল না। Username টা আবার দেখে লেখো।`;
+    return;
+  }
+  if (found.uid === user.uid) {
+    friendError = "এটা তো তোমার নিজের username!";
+    return;
+  }
+  const name = found.name || "বন্ধু";
+  if (friendsState.friends.some((f) => f.uid === found.uid)) {
+    friendError = `${name} (@${username}) আগেই তোমার বন্ধু।`;
+    return;
+  }
+  if (friendsState.requests.some((r) => r.fromUid === found.uid)) {
+    friendError =
+      `${name} আগেই তোমাকে বন্ধু হতে চেয়েছে — নিচে Accept করো।`;
+    return;
+  }
+  await createFriendRequest(`${user.uid}_${found.uid}`, {
+    fromUid: user.uid, toUid: found.uid,
+    fromName: displayName().slice(0, 40), fromCode: myFriendCode(),
+    fromUsername: myUsername(), toUsername: username,
+    status: "pending", createdAt: Date.now(),
+  });
+  friendUsernameDraft = "";
+  deps.showToast(
+    `${name} (@${username})-কে বন্ধু হওয়ার অনুরোধ পাঠানো হয়েছে 👥 সে accept করলেই তোমরা বন্ধু।`);
+}
+
+// ---------- Friend chat (1:1) ----------
+function closeChat() {
+  if (chatUnsubscribe) {
+    try { chatUnsubscribe(); } catch (e) { /* already gone */ }
+    chatUnsubscribe = null;
+  }
+  chatState = null;
+}
+
+async function openChat(user, friendUid) {
+  const friend = friendsState && friendsState.owner === user.uid
+    ? friendsState.friends.find((f) => f.uid === friendUid) : null;
+  if (!friend) return;
+  closeChat();
+  chatState = {
+    owner: user.uid, friendUid,
+    friendName: friend.name || "বন্ধু", messages: [],
+  };
+  chatDraft = "";
+  renderBooks();
+  const pairId = chatPairId(user.uid, friendUid);
+  try {
+    await ensureChat(pairId, [user.uid, friendUid]);
+    if (!chatState || chatState.owner !== user.uid ||
+        chatState.friendUid !== friendUid) return;
+    chatUnsubscribe = await subscribeChatMessages(pairId, (messages) => {
+      if (!chatState || chatState.owner !== user.uid ||
+          chatState.friendUid !== friendUid) return;
+      chatState.messages = messages;
+      if (shelfTab === "mine") {
+        const draft = chatDraft;
+        renderBooks();
+        chatDraft = draft;
+        const box = $("chat-messages");
+        if (box) box.scrollTop = box.scrollHeight;
+        const input = $("chat-input");
+        if (input && document.activeElement !== input &&
+            draft) input.value = draft;
+      }
+    });
+  } catch (e) {
+    friendError = "Chat খোলা গেল না। একটু পরে আবার চেষ্টা করো।";
+    if (shelfTab === "mine") renderBooks();
+  }
+  const box = $("chat-messages");
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+async function sendChatText(user) {
+  if (!chatState || chatState.owner !== user.uid || chatBusy) return;
+  const text = cleanChatText(chatDraft);
+  if (!text) return;
+  const friendUid = chatState.friendUid;
+  chatBusy = true;
+  renderBooks();
+  try {
+    const pairId = chatPairId(user.uid, friendUid);
+    await ensureChat(pairId, [user.uid, friendUid]);
+    const sent = await sendChatMessage(pairId, {
+      fromUid: user.uid,
+      fromName: displayName().slice(0, 40),
+      fromUsername: myUsername(),
+      type: "text", text,
+      shareId: "", hash: "", title: "", size: 0, pages: 0,
+      createdAt: Date.now(),
+    });
+    if (chatState && chatState.owner === user.uid &&
+        chatState.friendUid === friendUid &&
+        !chatState.messages.some((m) => m.id === sent.id))
+      chatState.messages = [...chatState.messages, sent];
+    chatDraft = "";
+  } catch (e) {
+    friendError = "Message পাঠানো গেল না। একটু পরে আবার চেষ্টা করো।";
+  } finally {
+    chatBusy = false;
+    if (shelfTab === "mine" && deps.getUser() &&
+        deps.getUser().uid === user.uid) {
+      renderBooks();
+      const box = $("chat-messages");
+      if (box) box.scrollTop = box.scrollHeight;
+      const input = $("chat-input");
+      if (input) input.focus();
+    }
+  }
+}
+
+
 function wireSharing(user, shelf) {
   shelf.querySelectorAll("[data-share]").forEach((btn) =>
     btn.addEventListener("click", () => {
       sharePickerBookId =
         sharePickerBookId === btn.dataset.share ? "" : btn.dataset.share;
-      confirmDeleteId = ""; renameId = "";
+      confirmDeleteId = ""; renameId = ""; openMenuBookId = "";
       loadFriends(user);
       renderBooks();
     }));
@@ -1083,9 +1465,11 @@ function wireSharing(user, shelf) {
       const now = Date.now();
       // Both sides, so the book picker works for each of us.
       await putFriend(user.uid, req.fromUid,
-        { name: req.fromName || "বন্ধু", code: req.fromCode || "", addedAt: now });
+        { name: req.fromName || "বন্ধু", code: req.fromCode || "",
+          username: req.fromUsername || "", addedAt: now });
       await putFriend(req.fromUid, user.uid,
-        { name: displayName().slice(0, 40), code: myFriendCode(), addedAt: now });
+        { name: displayName().slice(0, 40), code: myFriendCode(),
+          username: myUsername(), addedAt: now });
       await updateFriendRequest(req.id,
         { status: "accepted" });
       if (!stillMe(user)) return;
@@ -1093,7 +1477,8 @@ function wireSharing(user, shelf) {
         friendsState.requests.filter((r) => r.id !== req.id);
       if (!friendsState.friends.some((f) => f.uid === req.fromUid))
         friendsState.friends.push(
-          { uid: req.fromUid, name: req.fromName || "বন্ধু", addedAt: now });
+          { uid: req.fromUid, name: req.fromName || "বন্ধু",
+            username: req.fromUsername || "", addedAt: now });
       deps.showToast(
         `${req.fromName || "বন্ধু"} এখন তোমার বন্ধু 👥 Shared বই share করতে পারবে।`);
     })));
@@ -1156,6 +1541,80 @@ function wireSharing(user, shelf) {
       friendsState.shares =
         friendsState.shares.filter((s) => s.id !== share.id);
     })));
+  // Share by username (from the book ⋯ menu picker)
+  const shareUserInput = $("share-username-input");
+  if (shareUserInput) {
+    shareUserInput.addEventListener("input", () => {
+      shareUsernameDraft = shareUserInput.value;
+    });
+    shareUserInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        shareUsernameDraft = shareUserInput.value;
+        const btn = shelf.querySelector("[data-share-username]");
+        if (btn) shareBookByUsername(user, btn.dataset.shareBook);
+      }
+    });
+  }
+  shelf.querySelectorAll("[data-share-username]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      if (shareUserInput) shareUsernameDraft = shareUserInput.value;
+      shareBookByUsername(user, btn.dataset.shareBook);
+    }));
+  // Friend by username + copy my username
+  const usernameCopy = shelf.querySelector("[data-username-copy]");
+  if (usernameCopy) usernameCopy.addEventListener("click", async () => {
+    const username = myUsername();
+    if (!username) return;
+    try { await navigator.clipboard.writeText("@" + username); }
+    catch (e) { /* shown on screen anyway */ }
+    deps.showToast("Username copy হয়েছে 📋 বন্ধুকে পাঠিয়ে দাও।");
+  });
+  const friendUserInput = $("friend-username-input");
+  if (friendUserInput) {
+    friendUserInput.addEventListener("input", () => {
+      friendUsernameDraft = friendUserInput.value;
+    });
+    friendUserInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        friendUsernameDraft = friendUserInput.value;
+        friendAction(user, () => addFriendByUsername(user));
+      }
+    });
+  }
+  const addByUsername = shelf.querySelector("[data-friend-add-username]");
+  if (addByUsername) addByUsername.addEventListener("click", () => {
+    if (friendUserInput) friendUsernameDraft = friendUserInput.value;
+    friendAction(user, () => addFriendByUsername(user));
+  });
+  // Friend chat
+  shelf.querySelectorAll("[data-chat-open]").forEach((btn) =>
+    btn.addEventListener("click", () => openChat(user, btn.dataset.chatOpen)));
+  const chatClose = shelf.querySelector("[data-chat-close]");
+  if (chatClose) chatClose.addEventListener("click", () => {
+    closeChat();
+    chatDraft = "";
+    renderBooks();
+  });
+  const chatInput = $("chat-input");
+  if (chatInput) {
+    chatInput.addEventListener("input", () => {
+      chatDraft = chatInput.value;
+    });
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        chatDraft = chatInput.value;
+        sendChatText(user);
+      }
+    });
+  }
+  const chatSend = shelf.querySelector("[data-chat-send]");
+  if (chatSend) chatSend.addEventListener("click", () => {
+    if (chatInput) chatDraft = chatInput.value;
+    sendChatText(user);
+  });
 }
 
 // ---------- Reader ----------
@@ -1163,6 +1622,7 @@ const reader = {
   open: false, key: "", title: "", doc: null, total: 0, page: 1,
   flipping: false, renderSeq: 0, pageCache: new Map(),
   savedScrollY: 0, ownerUid: "",
+  zoom: { scale: 1, x: 0, y: 0 }, geo: null,
 };
 const isSpread = () => window.innerWidth >= 820;
 
@@ -1263,6 +1723,8 @@ async function openReader({ key, title, loadBytes, onOpened, ownerUid = "", cach
   reader.total = 0;
   reader.page = lastPageOf(key);
   reader.flipping = false;
+  reader.zoom = { scale: 1, x: 0, y: 0 };
+  reader.geo = null;
   reader.pageCache.clear();
   titleEl.textContent = title;
   overlay.classList.remove("hidden");
@@ -1317,6 +1779,7 @@ function closeReader({ instant = false } = {}) {
   reader.open = false;
   reader.doc = null;
   reader.flipping = false;
+  reader.zoom = { scale: 1, x: 0, y: 0 };
   reader.renderSeq += 1;
   reader.pageCache.clear();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1417,9 +1880,63 @@ async function renderSpread(page) {
   const { book } = readerEls();
   book.className = `book-spread${geo.spread ? " is-spread" : " is-single"}`;
   book.replaceChildren(frag);
+  reader.geo = geo;
   reader.page = spreadStart(page, reader.total, geo.spread);
+  applyZoom();
   rememberPage(reader.key, reader.page);
   updateReaderControls();
+  prefetchNeighbors(geo);
+}
+
+// Neighbour pages render in idle time so a drag/flip never waits on
+// PDF.js mid-gesture (the old mid-flip stick).
+let prefetchTimer = null;
+function prefetchNeighbors(geo) {
+  clearTimeout(prefetchTimer);
+  prefetchTimer = setTimeout(() => {
+    if (!reader.open || !reader.doc || reader.flipping) return;
+    const next = nextSpreadPage(reader.page, reader.total, geo.spread);
+    const prev = prevSpreadPage(reader.page, reader.total, geo.spread);
+    const pages = [...new Set([
+      ...spreadPages(next, reader.total, geo.spread),
+      ...spreadPages(prev, reader.total, geo.spread),
+    ])];
+    for (const p of pages)
+      renderPageCanvas(p, geo.pageW, geo.pageH).catch(() => {});
+  }, 60);
+}
+
+// ---------- Zoom / pan ----------
+function applyZoom() {
+  const { book, stage } = readerEls();
+  if (!book) return;
+  const geo = reader.geo;
+  if (geo && stage) {
+    const bookW = geo.spread ? geo.pageW * 2 : geo.pageW;
+    const clamped = clampPan(reader.zoom.x, reader.zoom.y,
+      reader.zoom.scale, bookW, geo.pageH,
+      stage.clientWidth, stage.clientHeight);
+    reader.zoom.x = clamped.x;
+    reader.zoom.y = clamped.y;
+  }
+  const { scale, x, y } = reader.zoom;
+  book.style.transform = scale > 1
+    ? `translate3d(${x}px, ${y}px, 0) scale(${scale})` : "";
+  book.classList.toggle("is-zoomed", scale > 1);
+  const level = $("book-zoom-reset");
+  if (level) level.textContent = bn(Math.round(scale * 100)) + "%";
+  const out = $("book-zoom-out");
+  if (out) out.disabled = scale <= 1;
+  const inn = $("book-zoom-in");
+  if (inn) inn.disabled = scale >= READER_MAX_ZOOM;
+}
+function setZoom(nextScale, pointX = 0, pointY = 0) {
+  reader.zoom = zoomAtPoint(reader.zoom, nextScale, pointX, pointY);
+  applyZoom();
+}
+function resetZoom() {
+  reader.zoom = { scale: 1, x: 0, y: 0 };
+  applyZoom();
 }
 
 function updateReaderControls() {
@@ -1444,90 +1961,124 @@ function updateReaderControls() {
 
 // Premium flip: a 3D leaf (front = page leaving, back = page
 // arriving) rotates around the spine with a moving shade, while the
-// target spread is already underneath. Falls back to an instant
-// render for reduced motion.
-async function flipTo(target, direction) {
-  if (!reader.doc || reader.flipping || target === reader.page) return;
+// target spread is already underneath. Animation is rAF +
+// transform/opacity only (compositor work, 60fps), and the final
+// spread is built from already-rendered canvases — no PDF render or
+// layout work happens mid-flip, which is what used to stick halfway.
+async function buildFlipScene(target, direction) {
   const geo = await pageGeometry();
   const from = reader.page;
+  const fromPages = spreadPages(from, reader.total, geo.spread);
+  const toPages = spreadPages(target, reader.total, geo.spread);
+  const needed = [...new Set([...fromPages, ...toPages])];
+  const rendered = {};
+  await Promise.all(needed.map(async (p) => {
+    rendered[p] = await renderPageCanvas(p, geo.pageW, geo.pageH);
+  }));
+  if (!reader.open) return null;
+  const { book } = readerEls();
+  const under = document.createDocumentFragment();
+  let leafFront, leafBack, leafSide;
+  if (!geo.spread) {
+    under.appendChild(pageSlot("single", rendered[target], geo.pageW, geo.pageH));
+    leafFront = rendered[from];
+    leafBack = rendered[target];
+    leafSide = "single";
+  } else if (direction > 0) {
+    const oldRight = fromPages[fromPages.length - 1];
+    const newLeft = toPages[0];
+    const newRight = toPages[1];
+    under.appendChild(pageSlot("left",
+      fromPages.length === 2 ? rendered[fromPages[0]] : null,
+      geo.pageW, geo.pageH));
+    under.appendChild(pageSlot("right",
+      newRight ? rendered[newRight] : null, geo.pageW, geo.pageH));
+    leafFront = rendered[oldRight];
+    leafBack = rendered[newLeft];
+    leafSide = "right";
+  } else {
+    const oldLeft = fromPages[0];
+    const newRight = toPages[toPages.length - 1];
+    under.appendChild(pageSlot("left",
+      toPages.length === 2 ? rendered[toPages[0]] : null,
+      geo.pageW, geo.pageH));
+    under.appendChild(pageSlot("right",
+      fromPages.length === 2 ? rendered[fromPages[1]] : null,
+      geo.pageW, geo.pageH));
+    leafFront = rendered[oldLeft];
+    leafBack = rendered[newRight];
+    leafSide = "left";
+  }
+  book.className = `book-spread${geo.spread ? " is-spread" : " is-single"}`;
+  book.replaceChildren(under);
+  reader.geo = geo;
+  applyZoom();
+  const leaf = document.createElement("div");
+  leaf.className = `book-leaf book-leaf-${leafSide} ${
+    direction > 0 ? "flip-next" : "flip-prev"}`;
+  leaf.style.width = `${geo.pageW}px`;
+  leaf.style.height = `${geo.pageH}px`;
+  const front = document.createElement("div");
+  front.className = "book-leaf-face book-leaf-front";
+  front.appendChild(cloneCanvas(leafFront));
+  const back = document.createElement("div");
+  back.className = "book-leaf-face book-leaf-back";
+  back.appendChild(cloneCanvas(leafBack));
+  const shade = document.createElement("div");
+  shade.className = "book-leaf-shade";
+  leaf.append(front, back, shade);
+  book.appendChild(leaf);
+  return { leaf, shade, geo, rendered, from, target, direction };
+}
+
+function setLeafProgress(scene, progress) {
+  const p = Math.max(0, Math.min(1, progress));
+  const angle = flipAngle(p, scene.direction);
+  const lift = 1 + 0.012 * Math.sin(Math.PI * p);
+  scene.leaf.style.transform = `rotateY(${angle}deg) scale(${lift})`;
+  scene.shade.style.opacity = String(Math.sin(Math.PI * p) * 0.95);
+  scene.progress = p;
+}
+
+// rAF tween of leaf progress; transform/opacity only.
+function animateLeaf(scene, toProgress, duration) {
+  return new Promise((resolve) => {
+    const fromProgress = scene.progress || 0;
+    if (duration <= 0 || fromProgress === toProgress) {
+      setLeafProgress(scene, toProgress);
+      resolve();
+      return;
+    }
+    const start = performance.now();
+    const ease = (t) => 1 - Math.pow(1 - t, 3); // easeOutCubic
+    const frame = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      setLeafProgress(scene,
+        fromProgress + (toProgress - fromProgress) * ease(t));
+      if (t < 1 && reader.open) requestAnimationFrame(frame);
+      else resolve();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+async function finishFlip(scene, completed) {
+  reader.page = completed ? scene.target : scene.from;
+  await renderSpread(reader.page);
+}
+
+async function flipTo(target, direction) {
+  if (!reader.doc || reader.flipping || target === reader.page) return;
   if (reducedMotion()) { await renderSpread(target); return; }
   reader.flipping = true;
   updateReaderControls();
   try {
-    const fromPages = spreadPages(from, reader.total, geo.spread);
-    const toPages = spreadPages(target, reader.total, geo.spread);
-    const needed = [...new Set([...fromPages, ...toPages])];
-    const rendered = {};
-    await Promise.all(needed.map(async (p) => {
-      rendered[p] = await renderPageCanvas(p, geo.pageW, geo.pageH);
-    }));
+    const scene = await buildFlipScene(target, direction);
+    if (!scene) return;
+    setLeafProgress(scene, 0);
+    await animateLeaf(scene, 1, 560);
     if (!reader.open) return;
-    const { book } = readerEls();
-    // Underneath: the target spread, except the side the leaf lands
-    // on keeps showing the old page until the leaf covers it.
-    const under = document.createDocumentFragment();
-    let leafFront, leafBack, leafSide;
-    if (!geo.spread) {
-      under.appendChild(pageSlot("single", rendered[target], geo.pageW, geo.pageH));
-      leafFront = rendered[from];
-      leafBack = rendered[target];
-      leafSide = "single";
-    } else if (direction > 0) {
-      // Right page turns left: leaf front = old right (or cover),
-      // back = new left; underneath left stays old, right is new.
-      const oldRight = fromPages[fromPages.length - 1];
-      const newLeft = toPages[0];
-      const newRight = toPages[1];
-      under.appendChild(pageSlot("left",
-        fromPages.length === 2 ? rendered[fromPages[0]] : null,
-        geo.pageW, geo.pageH));
-      under.appendChild(pageSlot("right",
-        newRight ? rendered[newRight] : null, geo.pageW, geo.pageH));
-      leafFront = rendered[oldRight];
-      leafBack = rendered[newLeft];
-      leafSide = "right";
-    } else {
-      // Left page turns right: leaf front = old left, back = new
-      // right (or cover); underneath right stays old, left is new.
-      const oldLeft = fromPages[0];
-      const newRight = toPages[toPages.length - 1];
-      under.appendChild(pageSlot("left",
-        toPages.length === 2 ? rendered[toPages[0]] : null,
-        geo.pageW, geo.pageH));
-      under.appendChild(pageSlot("right",
-        fromPages.length === 2 ? rendered[fromPages[1]] : null,
-        geo.pageW, geo.pageH));
-      leafFront = rendered[oldLeft];
-      leafBack = rendered[newRight];
-      leafSide = "left";
-    }
-    book.className = `book-spread${geo.spread ? " is-spread" : " is-single"}`;
-    book.replaceChildren(under);
-    const leaf = document.createElement("div");
-    leaf.className = `book-leaf book-leaf-${leafSide} ${
-      direction > 0 ? "flip-next" : "flip-prev"}`;
-    leaf.style.width = `${geo.pageW}px`;
-    leaf.style.height = `${geo.pageH}px`;
-    const front = document.createElement("div");
-    front.className = "book-leaf-face book-leaf-front";
-    front.appendChild(cloneCanvas(leafFront));
-    const back = document.createElement("div");
-    back.className = "book-leaf-face book-leaf-back";
-    back.appendChild(cloneCanvas(leafBack));
-    const shade = document.createElement("div");
-    shade.className = "book-leaf-shade";
-    leaf.append(front, back, shade);
-    book.appendChild(leaf);
-    // Force layout, then run the turn.
-    void leaf.offsetWidth;
-    leaf.classList.add("turning");
-    await new Promise((resolve) => {
-      const done = () => resolve();
-      leaf.addEventListener("animationend", done, { once: true });
-      setTimeout(done, 780); // safety if animationend is missed
-    });
-    reader.page = target;
-    await renderSpread(target);
+    await finishFlip(scene, true);
   } finally {
     reader.flipping = false;
     updateReaderControls();
@@ -1578,17 +2129,209 @@ function wireReader() {
     else if (e.key === "ArrowRight") { e.preventDefault(); goNext(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); goPrev(); }
   });
-  let touchX = null;
-  els.stage.addEventListener("touchstart", (e) => {
-    touchX = e.changedTouches[0].clientX;
-  }, { passive: true });
-  els.stage.addEventListener("touchend", (e) => {
-    if (touchX == null) return;
-    const dx = e.changedTouches[0].clientX - touchX;
-    touchX = null;
-    if (Math.abs(dx) < 48) return;
-    if (dx < 0) goNext(); else goPrev();
-  }, { passive: true });
+  // Zoom buttons (flip buttons still work while zoomed; drag/tap
+  // flip is disabled then, drag pans instead).
+  const zoomIn = $("book-zoom-in");
+  const zoomOut = $("book-zoom-out");
+  const zoomReset = $("book-zoom-reset");
+  if (zoomIn) zoomIn.addEventListener("click", () =>
+    setZoom(reader.zoom.scale * 1.35));
+  if (zoomOut) zoomOut.addEventListener("click", () =>
+    setZoom(reader.zoom.scale / 1.35));
+  if (zoomReset) zoomReset.addEventListener("click", resetZoom);
+
+  // ---- Hand gestures: drag page edge to flip, pinch / double-tap
+  // to zoom, drag to pan while zoomed. Pointer Events cover touch
+  // and mouse with one path.
+  const pointers = new Map();
+  let drag = null;
+  let lastTap = { time: 0, x: 0, y: 0 };
+  let tapTimer = null;
+  const stagePoint = (e) => {
+    const rect = els.stage.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left - rect.width / 2,
+      y: e.clientY - rect.top - rect.height / 2,
+      relX: rect.width ? (e.clientX - rect.left) / rect.width : 0.5,
+    };
+  };
+  const cancelFlipDrag = async () => {
+    if (!drag || drag.mode !== "flip" || !drag.scene) return;
+    const scene = drag.scene;
+    drag.scene = null;
+    await animateLeaf(scene, 0, 220);
+    if (reader.open) await finishFlip(scene, false);
+    reader.flipping = false;
+    updateReaderControls();
+  };
+  els.stage.addEventListener("pointerdown", (e) => {
+    if (!reader.open || !reader.doc) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    els.stage.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const wasFlip = drag && drag.mode === "flip";
+      drag = {
+        mode: "pinch",
+        startDist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        startScale: reader.zoom.scale,
+        lastMid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      };
+      if (wasFlip) cancelFlipDrag();
+      return;
+    }
+    if (pointers.size > 2) return;
+    drag = {
+      mode: reader.zoom.scale > 1 ? "pan" : "undecided",
+      startX: e.clientX, startY: e.clientY,
+      lastX: e.clientX, lastY: e.clientY,
+      lastT: performance.now(), velocity: 0,
+      startTime: performance.now(), moved: 0,
+      panLastX: e.clientX, panLastY: e.clientY,
+      scene: null, direction: 0, target: reader.page,
+    };
+  });
+  els.stage.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId) || !drag) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (drag.mode === "pinch" && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const pt = stagePoint({ clientX: mid.x, clientY: mid.y });
+      setZoom(drag.startScale * (dist / drag.startDist), pt.x, pt.y);
+      reader.zoom.x += mid.x - drag.lastMid.x;
+      reader.zoom.y += mid.y - drag.lastMid.y;
+      drag.lastMid = mid;
+      applyZoom();
+      return;
+    }
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+    const now = performance.now();
+    if (now > drag.lastT)
+      drag.velocity = (e.clientX - drag.lastX) / (now - drag.lastT);
+    drag.lastX = e.clientX; drag.lastY = e.clientY; drag.lastT = now;
+    if (drag.mode === "pan") {
+      reader.zoom.x += e.clientX - (drag.panLastX ?? e.clientX);
+      reader.zoom.y += e.clientY - (drag.panLastY ?? e.clientY);
+      drag.panLastX = e.clientX;
+      drag.panLastY = e.clientY;
+      applyZoom();
+      return;
+    }
+    if (drag.mode === "undecided") {
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+      if (reader.flipping) { drag.mode = "none"; return; }
+      drag.direction = dx < 0 ? 1 : -1;
+      drag.target = drag.direction > 0
+        ? nextSpreadPage(reader.page, reader.total, isSpread())
+        : prevSpreadPage(reader.page, reader.total, isSpread());
+      if (drag.target === reader.page) { drag.mode = "none"; return; }
+      drag.mode = "flip";
+      reader.flipping = true;
+      updateReaderControls();
+      const d = drag;
+      buildFlipScene(d.target, d.direction).then((scene) => {
+        if (!scene) return;
+        if (drag !== d || d.mode !== "flip") {
+          // Gesture already ended / turned into pinch before the
+          // scene was ready: settle back to the current page.
+          reader.flipping = false;
+          if (reader.open) renderSpread(reader.page);
+          updateReaderControls();
+          return;
+        }
+        d.scene = scene;
+        setLeafProgress(scene,
+          dragFlipProgress(d.lastX - d.startX, scene.geo.pageW));
+      }).catch(() => {
+        reader.flipping = false;
+        updateReaderControls();
+      });
+      return;
+    }
+    if (drag.mode === "flip" && drag.scene) {
+      setLeafProgress(drag.scene,
+        dragFlipProgress(dx, drag.scene.geo.pageW));
+    }
+  });
+  const endPointer = async (e, cancelled) => {
+    const wasDrag = drag;
+    pointers.delete(e.pointerId);
+    if (pointers.size) return;
+    drag = null;
+    if (!wasDrag || cancelled) {
+      if (wasDrag && wasDrag.mode === "flip") {
+        drag = wasDrag;
+        await cancelFlipDrag();
+        drag = null;
+      }
+      return;
+    }
+    if (wasDrag.mode === "flip") {
+      const scene = wasDrag.scene;
+      if (!scene) {
+        // Released before the scene rendered: treat as a flick.
+        reader.flipping = false;
+        const dx = wasDrag.lastX - wasDrag.startX;
+        if (Math.abs(dx) > 48) {
+          if (wasDrag.direction > 0) goNext(); else goPrev();
+        } else updateReaderControls();
+        return;
+      }
+      const progress = scene.progress || 0;
+      const complete = dragReleaseCompletes(
+        progress, wasDrag.velocity, wasDrag.direction);
+      const remaining = complete ? 1 - progress : progress;
+      await animateLeaf(scene, complete ? 1 : 0,
+        Math.max(140, Math.min(420, remaining * 520)));
+      if (reader.open) await finishFlip(scene, complete);
+      reader.flipping = false;
+      updateReaderControls();
+      return;
+    }
+    if (wasDrag.mode === "pinch" || wasDrag.mode === "pan") {
+      if (reader.zoom.scale <= 1.02) resetZoom();
+      return;
+    }
+    // Tap: double-tap toggles zoom at the tap point; single tap on
+    // the left/right edge turns the page (not while zoomed).
+    if (wasDrag.moved < 8 &&
+        performance.now() - wasDrag.startTime < 350) {
+      const now = performance.now();
+      const pt = stagePoint(e);
+      const isDouble = now - lastTap.time < 330 &&
+        Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 44;
+      if (isDouble) {
+        clearTimeout(tapTimer);
+        lastTap = { time: 0, x: 0, y: 0 };
+        if (reader.zoom.scale > 1) resetZoom();
+        else setZoom(2.25, pt.x, pt.y);
+        return;
+      }
+      lastTap = { time: now, x: e.clientX, y: e.clientY };
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => {
+        if (!reader.open || reader.zoom.scale > 1 || reader.flipping)
+          return;
+        if (pt.relX < 0.35) goPrev();
+        else if (pt.relX > 0.65) goNext();
+      }, 280);
+    }
+  };
+  els.stage.addEventListener("pointerup", (e) => endPointer(e, false));
+  els.stage.addEventListener("pointercancel", (e) => endPointer(e, true));
+  els.stage.addEventListener("wheel", (e) => {
+    if (!reader.open || !reader.doc) return;
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const pt = stagePoint(e);
+    setZoom(reader.zoom.scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12),
+      pt.x, pt.y);
+  }, { passive: false });
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     if (!reader.open || !reader.doc || reader.flipping) return;
