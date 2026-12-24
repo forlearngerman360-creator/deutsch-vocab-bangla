@@ -9,8 +9,8 @@
 //   3. Push + redeploy Firebase Hosting. Vercel can then be deleted.
 (function () {
   "use strict";
-  var WORKER_API_BASE = "https://deutschtia-api.<subdomain>.workers.dev";
-  var USE_WORKER = false; // <-- flip only after worker is live+tested
+  var WORKER_API_BASE = "https://deutschtia-api.forlearngerman360.workers.dev";
+  var USE_WORKER = true; // <-- flip only after worker is live+tested
   var host = (typeof location !== "undefined" && location.hostname) || "";
   var onFirebase = /\.(web\.app|firebaseapp\.com)$/.test(host);
   var base = onFirebase
