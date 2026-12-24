@@ -1955,7 +1955,10 @@ async function openMediaPlayer(item) {
   }
   if (!isAv) {
     body.innerHTML = `<iframe class="book-media-frame" src="${esc(url)}"
-      title="${esc(item.title)}" loading="lazy"></iframe>`;
+      title="${esc(item.title)}" loading="lazy"></iframe>
+      <p class="book-media-note">ভেতরে না খুললে
+      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">নতুন tab-এ খোলো ↗</a>
+      · শেষ হলে ✕ চাপলেই বইয়ে ফিরবে।</p>`;
     return;
   }
   const tag = item.type;
@@ -2020,14 +2023,21 @@ function openMediaChooser(items, label) {
   box.querySelector(".book-media-close").addEventListener("click",stopMediaPlayer);
   box.querySelectorAll("[data-choose]").forEach(el=>el.addEventListener("click",()=>{
     const it=items[Number(el.dataset.choose)];
-    if(it.type==="link"&&it.url)window.open(it.url,"_blank","noopener,noreferrer");
-    else openMediaPlayer(it);
+    openMediaPlayer(it);
   }));
 }
 // Clickable speaker/video icons ON the page (Blink-style). Hotspot
 // coords are normalized, buttons live inside the page slot, so
 // spread/mobile/zoom transforms carry them with the page.
 export function hotspotItems(book, bookPage, kind, kindIndex, kindCount, spec) {
+  if(kind==="exercise"||kind==="speaking"||kind==="writing"){
+    const items=allangoItemsForPages(book,[bookPage])
+      .filter(it=>it.type!=="audio"&&it.type!=="video");
+    if(spec){const ids=spec.split("|");
+      const exact=ids.map(id=>items.find(it=>it.assetId===id)).filter(Boolean);
+      if(exact.length) return exact;}
+    return kind==="exercise"?items:[];
+  }
   const items=allangoItemsForPages(book,[bookPage]).filter(it=>it.type===kind);
   // Exact printed track label read from the page (e.g. "Audio 1.12",
   // or "Audio 1.09|Audio 1.10" for a printed range): single track
@@ -2048,6 +2058,31 @@ export function hotspotItems(book, bookPage, kind, kindIndex, kindCount, spec) {
     : Math.min(kindIndex,groups.length-1);
   return groups[Math.max(0,Math.min(gi,groups.length-1))];
 }
+function openPracticePanel(kind, bookPage) {
+  const overlay=$("book-reader"); if(!overlay) return;
+  let box=$("book-media-player");
+  if(!box){box=document.createElement("div");box.id="book-media-player";
+    box.className="book-media-player hidden";overlay.appendChild(box);}
+  mediaPlayerSeq++; box.classList.remove("hidden");
+  const speak=kind==="speaking";
+  const key=`dw-book-practice-${reader.title}-${bookPage}-${kind}`;
+  box.innerHTML=`<div class="book-media-player-head"><strong>${speak?"🗣️ Speaking":"✏️ Writing"} · পৃষ্ঠা ${bn(bookPage)}</strong>
+    <button class="book-media-close" type="button" aria-label="বন্ধ করো">✕</button></div>
+    <div class="book-media-practice"><p>${speak
+      ?"বইয়ের এই exercise-টা জোরে বলে practice করো। Timer চালিয়ে ১ মিনিট বলো।"
+      :"বইয়ের এই exercise-টা এখানে লিখে practice করো। লেখা এই device-এ save থাকবে।"}</p>
+    ${speak?'<button type="button" class="book-media-go" data-timer>▶ ১ মিনিট timer</button> <strong data-clock></strong>'
+      :`<textarea rows="7" aria-label="তোমার লেখা" placeholder="Hier schreiben…">${esc(localStorage.getItem(key)||"")}</textarea>`}
+    </div>`;
+  box.querySelector(".book-media-close").addEventListener("click",stopMediaPlayer);
+  const ta=box.querySelector("textarea");
+  if(ta) ta.addEventListener("input",()=>localStorage.setItem(key,ta.value));
+  const tb=box.querySelector("[data-timer]");
+  if(tb) tb.addEventListener("click",()=>{let n=60;const c=box.querySelector("[data-clock]");
+    c.textContent="1:00";tb.disabled=true;const iv=setInterval(()=>{n--;
+      c.textContent=`${Math.floor(n/60)}:${String(n%60).padStart(2,"0")}`;
+      if(n<=0||box.classList.contains("hidden")){clearInterval(iv);tb.disabled=false;}},1000);});
+}
 function addHotspots(slot, pdfPage) {
   const book=allangoBookForTitle(reader.title); if(!book||!pdfPage) return;
   const bookPage=pdfPage-book.pdfPageOffset;
@@ -2061,13 +2096,18 @@ function addHotspots(slot, pdfPage) {
     // generous tap target around the small printed icon
     b.style.left=`${Math.max(0,x-0.012)*100}%`; b.style.top=`${Math.max(0,y-0.008)*100}%`;
     b.style.width=`${(w+0.024)*100}%`; b.style.height=`${(h+0.016)*100}%`;
-    b.setAttribute("aria-label",kind==="video"?"Video চালাও":"Audio শোনো");
-    b.title=kind==="video"?"▶ Video":"▶ Audio";
+    const labels={audio:["Audio শোনো","▶ Audio"],video:["Video চালাও","▶ Video"],
+      exercise:["Practice খোলো","✏️ Practice"],speaking:["Speaking practice","🗣️ Speaking"],
+      writing:["Writing practice","✏️ Writing"]};
+    b.setAttribute("aria-label",(labels[kind]||labels.audio)[0]);
+    b.title=(labels[kind]||labels.audio)[1];
     for(const ev of ["pointerdown","pointerup","touchstart"])
       b.addEventListener(ev,e=>e.stopPropagation(),{passive:true});
     b.addEventListener("click",e=>{e.stopPropagation();e.preventDefault();
-      openMediaChooser(hotspotItems(book,bookPage,kind,idx-1,counts[kind],spec),
-        `${kind==="video"?"🎬 Video":"🎧 Audio"} · পৃষ্ঠা ${bn(bookPage)}`);});
+      const found=hotspotItems(book,bookPage,kind,idx-1,counts[kind],spec);
+      if(found.length) openMediaChooser(found,
+        `${b.title} · পৃষ্ঠা ${bn(bookPage)}`);
+      else openPracticePanel(kind,bookPage);});
     slot.appendChild(b);
   }
 }
@@ -2126,9 +2166,7 @@ function renderMediaPanel() {
   panel.querySelectorAll("[data-media-idx]").forEach((el) =>
     el.addEventListener("click", () => {
       const it = items[Number(el.dataset.mediaIdx)];
-      if (it.type === "link" && it.url) {
-        window.open(it.url, "_blank", "noopener,noreferrer");
-      } else openMediaPlayer(it);
+      openMediaPlayer(it);
     }));
   const go = () => {
     const n = Math.floor(Number(panel.querySelector("input").value));
