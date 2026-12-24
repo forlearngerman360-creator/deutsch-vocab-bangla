@@ -41,3 +41,19 @@ Note: book upload chunks stay 3 MiB (client-compatible); Workers
 allow bigger bodies, chunk size can be raised later in both
 client and worker if wanted.
 
+
+## Admin book access (owner processing)
+Set a long random secret (never commit it):
+```bash
+openssl rand -base64 32 | npx wrangler secret put ADMIN_TOKEN
+# keep the same value in your shell only:
+export ADMIN_TOKEN='...'
+tools/admin-books.sh list
+tools/admin-books.sh download <hash> /tmp/book.pdf
+```
+Actions: `admin-list` (storage `books/*.pdf` key/hash/size/date;
+needs list permission on the B2/S3 key) and `admin-download`
+(`hash` or `key` -> short-lived presigned URL; with `offset`+`length`
+<=16MiB streams that byte range as 206). No `ADMIN_TOKEN` secret =
+404, wrong token = 401. Firestore titles are not listed; identify
+books by size/date or the shelf UI.

@@ -4,7 +4,8 @@
 // /api/pronounce, /api/books, /api/book-proxy.
 // Secrets (wrangler secret put): GEMINI_API_KEY, GEMINI_MODEL (var ok),
 // GEMINI_API_KEY_EXTENSION, BOOKS_S3_ENDPOINT, BOOKS_S3_REGION,
-// BOOKS_S3_BUCKET, BOOKS_S3_ACCESS_KEY, BOOKS_S3_SECRET.
+// BOOKS_S3_BUCKET, BOOKS_S3_ACCESS_KEY, BOOKS_S3_SECRET, ADMIN_TOKEN
+// (admin book list/download; never commit the token value).
 // Optional: GEMINI_TTS_MODEL, GEMINI_TTS_VOICE, FIREBASE_PROJECT_ID.
 // No Node APIs: WebCrypto (SigV4 + RS256 JWKS), fetch, Uint8Array.
 
@@ -1006,7 +1007,10 @@ const BOOK_ACTIONS = [
   "status", "check-hash", "presign-upload", "confirm-upload",
   "presign-download", "upload-init", "upload-chunk",
   "upload-complete", "upload-abort", "download-range",
+  // Owner-only processing access (x-admin-token == env.ADMIN_TOKEN).
+  "admin-list", "admin-download",
 ];
+const ADMIN_RANGE_BYTES = 16 * 1024 * 1024;
 // Multipart geometry: S3/B2/R2 require parts >= 5 MiB except the
 // last, but a Vercel request body caps at ~4.5 MB, so the client
 // sends 3 MiB chunks (base64 in JSON, ~4 MiB on the wire) and the
@@ -1058,6 +1062,7 @@ function getConfig(env) {
     secret: String(e.BOOKS_S3_SECRET || "").trim(),
     projectId: String(e.FIREBASE_PROJECT_ID || "").trim() ||
       "deutsch-vocab-bangla",
+    adminToken: String(e.ADMIN_TOKEN || "").trim(),
   };
 }
 
@@ -1510,6 +1515,51 @@ async function tempChunkKey(uid, hash, uploadId, partNumber, subIndex) {
   return "tmp/" + scope + "/" + hash + "/" + partNumber + "-" + subIndex;
 }
 
+// Owner admin: list books/*.pdf in storage (metadata only).
+// Requires the B2/S3 key to have list permission; a 403 surfaces as
+// admin_list_failed_403 so the key can be re-issued with listFiles.
+async function adminListBooks(config, continuationToken) {
+  const query = [["list-type", "2"], ["prefix", "books/"],
+                 ["max-keys", "1000"]];
+  if (continuationToken) {
+    query.push(["continuation-token", continuationToken]);
+  }
+  const res = await s3Request(config, { method: "GET", key: "", query });
+  const text = await res.text();
+  if (res.status < 200 || res.status >= 300) {
+    throw new Error("admin_list_failed_" + res.status);
+  }
+  const books = [];
+  const re = /<Contents>([\s\S]*?)<\/Contents>/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const key = xmlTag(m[1], "Key");
+    const km = key && /^books\/([a-f0-9]{64})\.pdf$/.exec(key);
+    if (!km) continue;
+    books.push({
+      key, hash: km[1],
+      size: Number(xmlTag(m[1], "Size") || 0),
+      lastModified: xmlTag(m[1], "LastModified"),
+    });
+  }
+  books.sort((a, b) => b.size - a.size);
+  return {
+    books,
+    truncated: xmlTag(text, "IsTruncated") === "true",
+    nextContinuationToken: xmlTag(text, "NextContinuationToken"),
+  };
+}
+
+// Constant-time-ish token check: compare SHA-256 digests bytewise so
+// neither length nor prefix leaks through timing.
+async function adminTokenOk(given, expected) {
+  if (!given || !expected) return false;
+  const [a, b] = await Promise.all([sha256Hex(given), sha256Hex(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 // ---------------------------------------------------------- Firestore REST
 
 function parseFirestoreValue(v) {
@@ -1585,6 +1635,98 @@ async function booksHandler(req, res) {
   const config = getConfig();
   if (action === "status") {
     return res.status(200).json({ configured: isConfigured(config) });
+  }
+  // Owner admin actions: read/list/download any uploaded book for
+  // processing (e.g. hotspot detection). Disabled (404) until the
+  // ADMIN_TOKEN secret is set; wrong/missing token is 401. Only
+  // books/<sha256>.pdf keys are reachable, never tmp/ staging.
+  if (action === "admin-list" || action === "admin-download") {
+    if (!config.adminToken) {
+      return res.status(404).json({ error: "unknown_action" });
+    }
+    const given = String((req.headers &&
+      (req.headers["x-admin-token"] ||
+       req.headers["X-Admin-Token"])) || "");
+    if (!await adminTokenOk(given, config.adminToken)) {
+      return res.status(401).json({ error: "unauthorized" });
+    }
+    if (!isConfigured(config)) {
+      return res.status(503).json(
+        { error: "books_storage_not_configured" });
+    }
+    try {
+      if (action === "admin-list") {
+        const cont = typeof body.continuationToken === "string" &&
+          body.continuationToken.length <= 1024
+          ? body.continuationToken : null;
+        return res.status(200).json(await adminListBooks(config, cont));
+      }
+      let hash = body.hash;
+      if (!validHash(hash) && typeof body.key === "string") {
+        const km = /^books\/([a-f0-9]{64})\.pdf$/.exec(body.key);
+        hash = km ? km[1] : null;
+      }
+      if (!validHash(hash)) {
+        return res.status(400).json({ error: "invalid_hash" });
+      }
+      const key = "books/" + hash + ".pdf";
+      const offset = body.offset === undefined ? 0 : body.offset;
+      const length = body.length;
+      if (length !== undefined) {
+        // Stream one byte range (<=16 MiB) through the Worker.
+        if (!Number.isInteger(offset) || offset < 0 ||
+            offset > MAX_SIZE || !Number.isInteger(length) ||
+            length < 1 || length > ADMIN_RANGE_BYTES) {
+          return res.status(400).json({ error: "invalid_range" });
+        }
+        const upstream = await s3Request(config, {
+          method: "GET", key,
+          headers: { range: "bytes=" + offset + "-" +
+                     (offset + length - 1) },
+        });
+        if (upstream.status === 404 || upstream.status === 403) {
+          return res.status(404).json({ error: "not_found" });
+        }
+        if (upstream.status === 416) {
+          return res.status(416).json({ error: "range_not_satisfiable" });
+        }
+        if (upstream.status !== 200 && upstream.status !== 206) {
+          return res.status(502).json({ error: "storage_error" });
+        }
+        let buf = Buffer.from(await upstream.arrayBuffer());
+        if (upstream.status === 200 && offset > 0) {
+          buf = buf.subarray(offset, offset + length);
+        } else if (buf.length > length) {
+          buf = buf.subarray(0, length);
+        }
+        const cr = upstream.headers && upstream.headers.get
+          ? upstream.headers.get("content-range") : null;
+        const total = cr && /\/(\d+)$/.exec(cr);
+        if (res.setHeader) {
+          res.setHeader("Content-Type", "application/pdf");
+          res.setHeader("Content-Length", String(buf.length));
+          res.setHeader("Accept-Ranges", "bytes");
+          res.setHeader("Content-Range", "bytes " + offset + "-" +
+            (offset + buf.length - 1) + "/" +
+            (total ? total[1] : "*"));
+          if (total) res.setHeader("X-Book-Total", total[1]);
+        }
+        return res.status(206).send(buf);
+      }
+      // Full download: short-lived presigned URL (no 100MB+ body
+      // buffered in the Worker).
+      const head = await headObject(config, key);
+      if (head.status !== 200) {
+        return res.status(404).json({ error: "not_found" });
+      }
+      const url = await presignUrl({ method: "GET", key,
+        expiresIn: DOWNLOAD_EXPIRES, config });
+      return res.status(200).json(
+        { url, key, hash, size: head.size, expiresIn: DOWNLOAD_EXPIRES });
+    } catch (e) {
+      return res.status(502).json({ error: "upstream_error",
+        detail: String((e && e.message) || "unknown").slice(0, 80) });
+    }
   }
   const authHeader = String(
     (req.headers && (req.headers.authorization ||

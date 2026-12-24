@@ -29,6 +29,7 @@ const TOKEN = header + "." + payload + "." + b64u(sig);
 // ---- mock fetch routing ----
 const pdfBytes = new TextEncoder().encode("%PDF-1.4 fake book bytes here");
 let s3Calls = [];
+let headCalls = 0;
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url);
   if (u.includes("service_accounts/v1/jwk"))
@@ -57,8 +58,23 @@ globalThis.fetch = async (url, opts = {}) => {
       return new Response("<x><UploadId>up-1</UploadId></x>");
     if (u.includes("partNumber="))
       return new Response("", { headers: { etag: '"etag1"' } });
-    if ((opts.method || "GET") === "HEAD")
-      return new Response(null, { status: 404 });
+    if (u.includes("list-type=2"))
+      return new Response("<ListBucketResult><Contents><Key>books/" +
+        "a".repeat(64) + ".pdf</Key><Size>1000</Size>" +
+        "<LastModified>2026-12-24T00:00:00Z</LastModified></Contents>" +
+        "<Contents><Key>tmp/staging</Key><Size>1</Size></Contents>" +
+        "<IsTruncated>false</IsTruncated></ListBucketResult>");
+    if ((opts.method || "GET") === "HEAD") {
+      headCalls++;
+      // upload-init probe: not there yet; admin-download: exists.
+      return headCalls === 1
+        ? new Response(null, { status: 404 })
+        : new Response(null, { status: 200,
+            headers: { "content-length": "1000" } });
+    }
+    if (opts.headers && opts.headers.range)
+      return new Response(pdfBytes.subarray(0, 4), { status: 206,
+        headers: { "content-range": "bytes 0-3/1000" } });
     return new Response("<x></x>");
   }
   throw new Error("unexpected fetch " + u);
@@ -71,6 +87,7 @@ const ENV = {
   BOOKS_S3_BUCKET: "books-bucket",
   BOOKS_S3_ACCESS_KEY: "AKID",
   BOOKS_S3_SECRET: "secret",
+  ADMIN_TOKEN: "test-admin-token",
 };
 const HASH = "a".repeat(64);
 
@@ -116,6 +133,11 @@ ok("proxy range 206", r.status === 206 &&
 // Books: unauthorized, status, presign-download (shelf), upload-init
 r = await worker.fetch(req("/api/books", { method: "POST",
   body: JSON.stringify({ action: "status" }) }), ENV);
+j = await r.json();
+ok("books status unauth configured boolean", r.status === 200 &&
+  typeof j.configured === "boolean");
+r = await worker.fetch(req("/api/books", { method: "POST",
+  body: JSON.stringify({ action: "presign-download", hash: HASH }) }), ENV);
 ok("books unauthorized 401", r.status === 401);
 const auth = { ...ORIGIN, Authorization: "Bearer " + TOKEN };
 r = await worker.fetch(req("/api/books", { method: "POST", headers: auth,
@@ -133,6 +155,38 @@ r = await worker.fetch(req("/api/books", { method: "POST", headers: auth,
 j = await r.json();
 ok("upload-init multipart", r.status === 200 && j.uploadId === "up-1" &&
   s3Calls.every((c) => !c.auth || c.auth.startsWith("AWS4-HMAC-SHA256")));
+
+// Admin: disabled without env token, 401 wrong, list/download/range
+const admin = { "x-admin-token": "test-admin-token" };
+r = await worker.fetch(req("/api/books", { method: "POST", headers: admin,
+  body: JSON.stringify({ action: "admin-list" }) }),
+  { ...ENV, ADMIN_TOKEN: "" });
+ok("admin disabled 404 without env token", r.status === 404);
+r = await worker.fetch(req("/api/books", { method: "POST",
+  headers: { "x-admin-token": "wrong" },
+  body: JSON.stringify({ action: "admin-list" }) }), ENV);
+ok("admin wrong token 401", r.status === 401);
+r = await worker.fetch(req("/api/books", { method: "POST", headers: admin,
+  body: JSON.stringify({ action: "admin-list" }) }), ENV);
+j = await r.json();
+ok("admin-list books only", r.status === 200 && j.books.length === 1 &&
+  j.books[0].hash === HASH && j.books[0].size === 1000);
+r = await worker.fetch(req("/api/books", { method: "POST", headers: admin,
+  body: JSON.stringify({ action: "admin-download",
+    key: "books/" + HASH + ".pdf" }) }), ENV);
+j = await r.json();
+ok("admin-download presigned", r.status === 200 && j.size === 1000 &&
+  j.url.includes("X-Amz-Signature="));
+r = await worker.fetch(req("/api/books", { method: "POST", headers: admin,
+  body: JSON.stringify({ action: "admin-download", hash: HASH,
+    offset: 0, length: 4 }) }), ENV);
+ok("admin-download range stream", r.status === 206 &&
+  r.headers.get("content-range") === "bytes 0-3/1000" &&
+  (await r.text()) === "%PDF");
+r = await worker.fetch(req("/api/books", { method: "POST", headers: admin,
+  body: JSON.stringify({ action: "admin-download",
+    key: "tmp/staging" }) }), ENV);
+ok("admin-download rejects non-book key", r.status === 400);
 
 // Buffer shim base64 roundtrip
 ok("buffer base64", _test.Buffer.from("aGVsbG8=", "base64")
