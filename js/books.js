@@ -4,16 +4,17 @@
 //    list below (title/author/url/cover). Loaded with PDF.js from the
 //    URL (through /api/book-proxy for allowlisted hosts without CORS).
 //    NEVER put a paid book (e.g. Netzwerk neu) here.
-// 2. আমার বই — the signed-in user's OWN uploaded PDFs, private per
-//    account. Two homes, one shelf: (a) chunked base64 in Firestore
-//    users/{uid}/books/{bookId} + chunks subcollection, owner-only
-//    rules, as the always-available fallback, (b) Shared
-//    (js/shared-books.js): one stored copy per book, keyed by its
-//    hash, so re-uploading a known book uploads nothing; any of my books can be sent to another user by @username (never email)
-//    from the book's ⋯ menu, and the recipient accepts it from a
-//    simple banner in Books. No friends list, no chat section. Firebase books stay visible to the owner only; a
-//    Shared book is readable only from the shelf of someone who
-//    uploaded it or accepted a share. PDFs are cached in memory and
+// 2. আমার বই — the signed-in user's OWN uploaded PDFs. A book is
+//    uploaded ONCE to the shared store (js/shared-books.js, one
+//    stored copy per book keyed by its hash, dedupe on re-upload)
+//    and the account gets a shelf entry = access to it. Sending to
+//    a friend by @username (never email) from the book's ⋯ menu is
+//    therefore instant: it only creates the recipient's access
+//    request, no upload, no percent. Legacy private Firestore-chunk
+//    books (users/{uid}/books/{bookId}) stay readable and migrate
+//    silently to shared store + shelf in the background. A book is
+//    readable only from the shelf of someone who uploaded it or
+//    accepted a share. PDFs are cached in memory and
 //    in IndexedDB, always keyed by the book's full identity
 //    (account + source + id/hash), so one book can never be served
 //    for another, and a reopened book needs no network at all.
@@ -31,7 +32,7 @@
 // x/y, jump, zoom, fullscreen), last page remembered per book.
 
 import {
-  FIREBASE_MODE, listBooks, uploadBook, downloadBookChunks,
+  FIREBASE_MODE, listBooks, downloadBookChunks,
   updateBookMeta, deleteBook,
   getFirebaseIdToken, getSharedBookMeta, putSharedBookMeta,
   listShelfBooks, putShelfBook, updateShelfBook, deleteShelfBook,
@@ -487,7 +488,9 @@ const pdfCache = new Map(); // identity -> { identity, bytes, doc }
 let lastBooksUid = ""; // account whose private cache is on this device
 const coverCache = new Map(); // identity -> { cover, coverRatioMilli }
 const coverAttempts = new Set(); // identities already tried this session
-let uploadDest = ""; // "firebase" | "shared" ("" = default)
+let migrationState = null; // { owner, total, done, title } small status
+let migrationPromise = null;
+const migrationBookPromises = new Map(); // uid:bookId -> Promise
 // Shared books: status is fetched once per account and cached;
 // resetBooks() clears everything below on account switch. Sharing
 // lives only in the book ⋯ menu; incoming book requests show as a
@@ -840,7 +843,9 @@ export function resetBooks() {
     else
       deleteBook(uid, book.id, book.chunkCount).catch(() => {});
   }
-  uploadDest = "";
+  migrationState = null;
+  migrationPromise = null;
+  migrationBookPromises.clear();
   closeReader({ instant: true });
   // Account switch / logout: the previous account's private PDFs
   // leave memory AND IndexedDB. Public books may stay cached.
@@ -960,26 +965,14 @@ function renderMyShelf(user) {
   lastBooksUid = user.uid;
   ensureSharedStatus(user);
   const shared = sharedReady(user);
-  if (shared) loadIncomingShares(user);
-  const dest = uploadDest === "shared" && shared ? "shared" : "firebase";
-  const destHtml = shared ? `
-      <div class="books-dest" role="group" aria-label="বই কোথায় থাকবে">
-        <span class="books-dest-label">বই থাকবে:</span>
-        <button class="books-dest-btn${dest === "firebase" ? " active" : ""}" type="button"
-          data-upload-dest="firebase" aria-pressed="${dest === "firebase"}">এখানে (account-এ)</button>
-        <button class="books-dest-btn${dest === "shared" ? " active" : ""}" type="button"
-          data-upload-dest="shared" aria-pressed="${dest === "shared"}">☁️ Shared</button>
-      </div>` : "";
+  loadIncomingShares(user);
   const uploadHtml = `
     <div class="books-upload">
       <input id="book-file-input" type="file" accept="application/pdf,.pdf" class="hidden"
         aria-label="PDF বই বেছে নাও">
       <button class="btn btn-primary" id="book-upload-btn" type="button"
         ${uploading ? "disabled" : ""}>➕ PDF বই যোগ করো</button>
-      ${destHtml}
-      <p class="muted books-upload-note">${dest === "shared"
-        ? "Shared-এ রাখলে বন্ধুকে বই পাঠাতে পারবে। একই বই আগেই থাকলে আবার উঠবে না, সরাসরি তোমার shelf-এ যোগ হবে।"
-        : "তোমার বই শুধু তুমিই দেখতে পাবে।"}</p>
+      <p class="muted books-upload-note">তোমার বই শুধু তুমিই দেখতে পাবে। বন্ধুকে পাঠালে সে accept করে পড়তে পারবে।</p>
       ${uploading ? `<div class="books-progress" role="status">
           <div class="books-progress-bar"><span style="width:${uploading.total
             ? Math.round((uploading.done / uploading.total) * 100) : 0}%"></span></div>
@@ -1006,18 +999,12 @@ function renderMyShelf(user) {
       <span>“${esc(pendingDelete.book.title)}” মুছে ফেলা হচ্ছে…</span>
       <button class="btn btn-ghost btn-small" id="book-delete-undo" type="button">↩ ফিরিয়ে আনো</button>
     </div>` : "";
-  const sharedCardHtml = !shared && sharedStatus === false &&
-      sharedStatusOwner === user.uid ? `
-    <div class="books-shared-card">
-      <div class="books-shared-icon" aria-hidden="true">☁️</div>
-      <div class="books-shared-body">
-        <h3>☁️ Shared বই শীঘ্রই আসছে</h3>
-        <p class="muted">বন্ধুকে বই পাঠানো, আর একই বই দুইবার না উঠিয়ে সরাসরি তোমার shelf-এ যোগ করা — এই সুবিধাটা শীঘ্রই আসছে।</p>
-      </div>
-    </div>` : "";
-  const incomingHtml = shared ? incomingSharesHtml(user) : "";
+  const migrationHtml = migrationState &&
+      migrationState.owner === user.uid ? `
+    <p class="muted books-migration" role="status">📚 পুরনো বইগুলো ready হচ্ছে… ${bn(migrationState.done)}/${bn(migrationState.total)}</p>` : "";
+  const incomingHtml = incomingSharesHtml(user);
   shelf.innerHTML =
-    uploadHtml + sharedCardHtml + undoHtml + incomingHtml + listHtml;
+    uploadHtml + migrationHtml + undoHtml + incomingHtml + listHtml;
   wireMyShelf(user);
 }
 
@@ -1025,8 +1012,6 @@ function myBookCard(b) {
   const date = b.addedAt ? new Date(b.addedAt).toLocaleDateString("bn-BD",
     { day: "numeric", month: "long", year: "numeric" }) : "";
   const meta = [
-    b.source === "shared"
-        ? `<span class="book-shared-badge">☁️ Shared</span>` : "",
     b.source === "shared" && b.via === "share" && b.fromName
       ? `🤝 ${esc(b.fromName)} share করেছে` : "",
     b.pages ? `${bn(b.pages)} পৃষ্ঠা` : "",
@@ -1088,10 +1073,9 @@ function myBookCard(b) {
 async function loadMyBooks(uid) {
   const seq = ++myBooksLoadSeq;
   const user = deps.getUser();
-  const shared = sharedReady(user);
   const [fbResult, shelfResult] = await Promise.allSettled([
     listBooks(uid),
-    shared ? listShelfBooks(uid) : Promise.resolve([]),
+    listShelfBooks(uid),
   ]);
   if (seq !== myBooksLoadSeq) return; // a newer load superseded this one
   if (!deps.getUser() || deps.getUser().uid !== uid) return;
@@ -1101,35 +1085,17 @@ async function loadMyBooks(uid) {
   myBooks = [...sharedBooks, ...fbBooks]
     .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
   myBooksOwner = uid;
-  shelfError = fbResult.status === "rejected" && !sharedBooks.length
+  shelfError = fbResult.status === "rejected" &&
+      shelfResult.status === "rejected"
     ? "বইগুলো আনা গেল না। একটু পরে আবার চেষ্টা করো।" : "";
   if (shelfTab === "mine") renderBooks();
+  // Legacy private books move to the shared store silently in the
+  // background; sending later is then instant access only.
+  if (user) migrateLegacyBooks(user);
 }
 
 function wireMyShelf(user) {
   const shelf = $("books-shelf");
-  shelf.querySelectorAll("[data-upload-dest]").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      uploadDest = btn.dataset.uploadDest;
-      renderBooks();
-    }));
-  const input = $("book-file-input");
-  const uploadBtn = $("book-upload-btn");
-  if (uploadBtn && input) {
-    uploadBtn.addEventListener("click", () => input.click());
-    input.addEventListener("change", () => {
-      const file = input.files && input.files[0];
-      input.value = "";
-      if (file) addMyBook(user, file);
-    });
-  }
-  const cancelBtn = $("book-upload-cancel");
-  if (cancelBtn) cancelBtn.addEventListener("click", () => {
-    if (!uploading) return;
-    uploading.cancelled = true;
-    cancelBtn.disabled = true;
-    cancelBtn.textContent = "বাতিল হচ্ছে…";
-  });
   const undo = $("book-delete-undo");
   if (undo) undo.addEventListener("click", () => {
     if (!pendingDelete) return;
@@ -1261,113 +1227,40 @@ async function addMyBook(user, file) {
     if (state.cancelled) throw new Error("upload_cancelled");
     const coverInfo = parsedDoc
       ? await generateCoverFromDoc(parsedDoc) : null;
-    if (uploadDest === "shared") {
-      if (!sharedReady(user)) {
-        shelfError = "Shared বই এখনো চালু হয়নি। একটু পরে আবার চেষ্টা করো।";
-        if (parsedDoc && parsedDoc.destroy) parsedDoc.destroy().catch(() => {});
-        uploading = null; renderBooks(); return;
-      }
-      state.done = 0; state.total = file.size;
-      renderBooks();
-      const result = await sharedBooksClient().uploadSharedBook({
-        file, bytes, title, pages,
-        onProgress: (done, total) => {
-          state.done = done; state.total = total;
-          const bar = document.querySelector(".books-progress-bar span");
-          const label = document.querySelector(".books-progress p");
-          const pct = total ? Math.round((done / total) * 100) : 0;
-          if (bar) bar.style.width = `${pct}%`;
-          if (label)
-            label.textContent = `“${title}” Shared-এ যোগ হচ্ছে… ${bn(pct)}%`;
-        },
-        shouldCancel: () => state.cancelled,
-      });
-      if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
-      const now = Date.now();
-      const meta = result.meta || {};
-      const shelfTitle = (result.deduped && meta.title) || title;
-      const shelfSize = (result.deduped && meta.size) || file.size;
-      const shelfPages = (result.deduped && meta.pages) || pages;
-      // Record for the one shared copy: create it when the book is
-      // new, count this shelf when it was already there. Best
-      // effort — the shelf entry below is what makes it readable.
-      try {
-        if (result.deduped) {
-          const existing = await getSharedBookMeta(result.hash);
-          if (existing)
-            await putSharedBookMeta(result.hash, {
-              refCount: (existing.refCount || 1) + 1,
-            });
-        } else {
-          await putSharedBookMeta(result.hash, {
-            title, size: file.size, pages, refCount: 1,
-            addedBy: user.uid, addedAt: now, public: false,
-            ...(coverInfo || {}),
-          });
-        }
-      } catch (e) { /* best effort */ }
-      const shelfCover = (result.deduped && meta.cover)
-        ? { cover: meta.cover, coverRatioMilli: coverRatioMilliOf(meta) }
-        : coverInfo;
-      await putShelfBook(user.uid, result.hash, {
-        title: shelfTitle, size: shelfSize, pages: shelfPages,
-        via: "upload", addedAt: now, ...(shelfCover || {}),
-      });
-      if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
-      uploading = null;
-      const saved = sharedBookShape({
-        hash: result.hash, title: shelfTitle, size: shelfSize,
-        pages: shelfPages, via: "upload", addedAt: now,
-        ...(shelfCover || {}),
-      });
-      if (shelfCover) cacheCover(bookIdentityKey({
-        source: "shared", uid: user.uid, hash: result.hash,
-      }), shelfCover);
-      if (myBooks && myBooksOwner === user.uid)
-        myBooks = [saved, ...myBooks.filter((b) => b.id !== saved.id)];
-      // Seed the caches with the bytes already in hand: the first
-      // open of this just-uploaded book is instant, no download.
-      seedBookCache(bookIdentityKey({
-        source: "shared", uid: user.uid, hash: result.hash,
-      }), bytes, parsedDoc);
-      parsedDoc = null;
-      deps.showToast(result.deduped
-        ? "এই বইটা আগেই আছে, তোমার shelf-এ যোগ হলো ☁️"
-        : `“${title}” Shared-এ যোগ হয়েছে ☁️ বন্ধুকে বই পাঠাতে পারবে।`);
-      renderBooks();
-      return;
+    // One home only: the shared store. Upload progress belongs
+    // here, at upload time — sending later is instant access.
+    if (!(await ensureSharedReady(user))) {
+      shelfError = "বই যোগ করা এখনো চালু হয়নি। একটু পরে আবার চেষ্টা করো।";
+      if (parsedDoc && parsedDoc.destroy) parsedDoc.destroy().catch(() => {});
+      uploading = null; renderBooks(); return;
     }
-    const chunks = await chunkBytesAsync(bytes, CHUNK_BYTES,
-      () => state.cancelled);
-    state.done = 0; state.total = chunks.length;
+    state.done = 0; state.total = file.size;
     renderBooks();
-    const bookId = `book-${Date.now().toString(36)}-${
-      Math.random().toString(36).slice(2, 10)}`;
-    const meta = {
-      title, fileName: String(file.name).slice(0, 160),
-      size: file.size, pages, chunkCount: chunks.length,
-      addedAt: Date.now(), ...(coverInfo || {}),
-    };
-    const saved = await uploadBook(user.uid, bookId, meta, chunks,
-      (done, total) => {
+    const { saved, deduped } = await storeBookInShared(user, {
+      bytes, title, pages, size: file.size, coverInfo,
+      onProgress: (done, total) => {
         state.done = done; state.total = total;
         const bar = document.querySelector(".books-progress-bar span");
         const label = document.querySelector(".books-progress p");
-        const pct = Math.round((done / total) * 100);
+        const pct = total ? Math.round((done / total) * 100) : 0;
         if (bar) bar.style.width = `${pct}%`;
-        if (label) label.textContent = `“${title}” যোগ হচ্ছে… ${bn(pct)}%`;
-      }, undefined, () => state.cancelled);
+        if (label)
+          label.textContent = `“${title}” যোগ হচ্ছে… ${bn(pct)}%`;
+      },
+      shouldCancel: () => state.cancelled,
+    });
     if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
     uploading = null;
+    if (myBooks && myBooksOwner === user.uid)
+      myBooks = [saved, ...myBooks.filter((b) => b.id !== saved.id)];
+    // Seed caches: first open of the just-uploaded book is instant.
     seedBookCache(bookIdentityKey({
-      source: "firebase", uid: user.uid, id: bookId,
+      source: "shared", uid: user.uid, hash: saved.hash,
     }), bytes, parsedDoc);
-    if (coverInfo) cacheCover(bookIdentityKey({
-      source: "firebase", uid: user.uid, id: bookId,
-    }), coverInfo);
     parsedDoc = null;
-    if (myBooks && myBooksOwner === user.uid) myBooks = [saved, ...myBooks];
-    deps.showToast(`“${title}” তোমার বইয়ে যোগ হয়েছে 📖`);
+    deps.showToast(deduped
+      ? "এই বইটা আগেই আছে, তোমার বইয়ে যোগ হলো 📖"
+      : `“${title}” তোমার বইয়ে যোগ হয়েছে 📖`);
     renderBooks();
   } catch (e) {
     uploading = null;
@@ -1560,6 +1453,8 @@ const shareOps = () => ({
   downloadBookChunks: (deps && deps.downloadBookChunks) || downloadBookChunks,
   getSharedBookMeta: (deps && deps.getSharedBookMeta) || getSharedBookMeta,
   putSharedBookMeta: (deps && deps.putSharedBookMeta) || putSharedBookMeta,
+  putShelfBook: (deps && deps.putShelfBook) || putShelfBook,
+  deleteBook: (deps && deps.deleteBook) || deleteBook,
 });
 
 function setShareProgress(text) {
@@ -1570,7 +1465,7 @@ function setShareProgress(text) {
 
 // Is the Shared store usable for sending? Re-checks once if the
 // cached status is missing/false (it may have just been set up).
-async function ensureSharedReadyForSend(user) {
+async function ensureSharedReady(user) {
   if (sharedReady(user)) return true;
   if (sharedStatusPromise && sharedStatusOwner === user.uid) {
     try { await sharedStatusPromise; } catch (e) { /* fall through */ }
@@ -1612,62 +1507,163 @@ async function privateBookBytes(user, book, onProgress) {
   return bytes;
 }
 
-// Make sure this book exists in the Shared store and return its
-// hash. Already-Shared books skip everything; a private book is
-// uploaded once through the dedupe flow (same book already there
-// uploads nothing). The sender's own shelf is left as-is — no
-// duplicate row; the recipient's accept adds it to their shelf.
+// Upload bytes ONCE to the shared store (dedupe: a known book
+// uploads nothing) and give this account shelf access to it.
+// Returns the shelf-shaped book. This is the only upload path —
+// new uploads and legacy migration both come through here.
+async function storeBookInShared(user, { bytes, title, pages = 0,
+    size = 0, coverInfo = null, addedAt = 0, onProgress,
+    shouldCancel } = {}) {
+  const ops = shareOps();
+  const result = await sharedBooksClient().uploadSharedBook({
+    bytes, title, pages, onProgress, shouldCancel,
+  });
+  if (!deps.getUser() || deps.getUser().uid !== user.uid)
+    throw new Error("account_changed");
+  const now = addedAt || Date.now();
+  const meta = result.meta || {};
+  const shelfTitle = String(title || meta.title || "বই").slice(0, 120);
+  const shelfSize = Math.max(1, Math.round(
+    (result.deduped && meta.size) || result.size || size || bytes.length));
+  const shelfPages = Math.max(0, Math.round(
+    (result.deduped && meta.pages) || pages || 0));
+  const shelfCover = coverInfo ||
+    (isValidCoverDataUrl(meta.cover)
+      ? { cover: meta.cover, coverRatioMilli: coverRatioMilliOf(meta) }
+      : null);
+  const alreadyOnShelf = Boolean(myBooks && myBooksOwner === user.uid &&
+    myBooks.some((b) => b.source === "shared" && b.hash === result.hash));
+  // One shared-copy record, best effort: create when new, count
+  // this shelf when the copy was already there (not on re-add).
+  try {
+    if (result.deduped) {
+      const existing = await ops.getSharedBookMeta(result.hash);
+      if (existing && !alreadyOnShelf)
+        await ops.putSharedBookMeta(result.hash, {
+          refCount: (existing.refCount || 1) + 1,
+        });
+      else if (!existing)
+        await ops.putSharedBookMeta(result.hash, {
+          title: shelfTitle, size: shelfSize, pages: shelfPages,
+          refCount: 1, addedBy: user.uid, addedAt: now, public: false,
+          ...(shelfCover || {}),
+        });
+    } else {
+      await ops.putSharedBookMeta(result.hash, {
+        title: shelfTitle, size: shelfSize, pages: shelfPages,
+        refCount: 1, addedBy: user.uid, addedAt: now, public: false,
+        ...(shelfCover || {}),
+      });
+    }
+  } catch (e) { /* best effort; shelf entry is the access */ }
+  if (!alreadyOnShelf)
+    await ops.putShelfBook(user.uid, result.hash, {
+      title: shelfTitle, size: shelfSize, pages: shelfPages,
+      via: "upload", addedAt: now, ...(shelfCover || {}),
+    });
+  const saved = sharedBookShape({
+    hash: result.hash, title: shelfTitle, size: shelfSize,
+    pages: shelfPages, via: "upload", addedAt: now,
+    ...(shelfCover || {}),
+  });
+  if (shelfCover) cacheCover(bookIdentityKey({
+    source: "shared", uid: user.uid, hash: result.hash,
+  }), shelfCover);
+  return { saved, deduped: Boolean(result.deduped), alreadyOnShelf };
+}
+
+// Migrate ONE legacy private (Firestore-chunk) book: bytes ->
+// shared store (dedupe) -> shelf access -> delete the private
+// chunks/meta, and swap the list row so there is never a duplicate.
+// Concurrent calls for the same book share one promise.
+function migrateOneLegacyBook(user, book) {
+  const key = `${user.uid}:${book.id}`;
+  if (migrationBookPromises.has(key))
+    return migrationBookPromises.get(key);
+  const promise = (async () => {
+    if (!(await ensureSharedReady(user))) {
+      const err = new Error("not_configured");
+      err.code = "not_configured";
+      throw err;
+    }
+    const bytes = await privateBookBytes(user, book);
+    if (!deps.getUser() || deps.getUser().uid !== user.uid)
+      throw new Error("account_changed");
+    const coverInfo = isValidCoverDataUrl(book.cover)
+      ? { cover: book.cover, coverRatioMilli: coverRatioMilliOf(book) }
+      : null;
+    const { saved } = await storeBookInShared(user, {
+      bytes, title: book.title, pages: book.pages || 0,
+      size: book.size || bytes.length, coverInfo,
+      addedAt: book.addedAt || 0,
+    });
+    seedBookCache(bookIdentityKey({
+      source: "shared", uid: user.uid, hash: saved.hash,
+    }), bytes, null);
+    // Private copy goes only after shelf access exists. If the
+    // delete fails, the next migration dedupes (no re-upload) and
+    // retries the delete.
+    await shareOps().deleteBook(user.uid, book.id, book.chunkCount);
+    if (myBooks && myBooksOwner === user.uid)
+      myBooks = [saved, ...myBooks.filter((b) =>
+        b.id !== book.id && b.id !== saved.id)]
+        .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+    return saved;
+  })();
+  migrationBookPromises.set(key, promise);
+  promise.catch(() => {}).finally(() => {
+    if (migrationBookPromises.get(key) === promise)
+      migrationBookPromises.delete(key);
+  });
+  return promise;
+}
+
+// Background migration on Books open / login: legacy books move
+// one by one, small status line only, failures stay legacy and
+// retry on a later open (dedupe makes that cheap).
+function migrateLegacyBooks(user) {
+  if (!user || migrationPromise) return migrationPromise;
+  const legacy = (myBooksOwner === user.uid && myBooks || [])
+    .filter((b) => b.source !== "shared");
+  if (!legacy.length) return null;
+  migrationState = { owner: user.uid, total: legacy.length, done: 0 };
+  if (shelfTab === "mine") renderBooks();
+  migrationPromise = (async () => {
+    for (const book of legacy) {
+      if (!deps.getUser() || deps.getUser().uid !== user.uid) break;
+      try { await migrateOneLegacyBook(user, book); }
+      catch (e) {
+        console.warn("[book-migrate] will retry later",
+          book.id, e && (e.code || e.message));
+      }
+      if (migrationState && migrationState.owner === user.uid) {
+        migrationState.done += 1;
+        if (shelfTab === "mine" &&
+            deps.getUser() && deps.getUser().uid === user.uid)
+          renderBooks();
+      }
+    }
+    if (migrationState && migrationState.owner === user.uid)
+      migrationState = null;
+    migrationPromise = null;
+    if (shelfTab === "mine" && deps.getUser() &&
+        deps.getUser().uid === user.uid) renderBooks();
+  })();
+  return migrationPromise;
+}
+
+// Sending needs the book in the shared store. Normal path: it
+// already is (uploaded there / migrated), so this returns at once
+// and the send is just an access request. A legacy book that has
+// not migrated yet migrates first — "বইটা ready হচ্ছে…", no percent.
 async function ensureBookSharedForSend(user, book) {
   if (book.source === "shared" && book.hash)
     return { hash: book.hash, size: book.size || 0,
       pages: book.pages || 0 };
-  if (!(await ensureSharedReadyForSend(user))) {
-    const err = new Error("not_configured");
-    err.code = "not_configured";
-    throw err;
-  }
-  setShareProgress("পাঠানো হচ্ছে… বইটা তৈরি হচ্ছে");
-  const bytes = await privateBookBytes(user, book, (pct) =>
-    setShareProgress(`পাঠানো হচ্ছে… বইটা আনা হচ্ছে ${bn(pct)}%`));
-  if (!deps.getUser() || deps.getUser().uid !== user.uid)
-    throw new Error("account_changed");
-  setShareProgress("পাঠানো হচ্ছে…");
-  const result = await sharedBooksClient().uploadSharedBook({
-    bytes, title: book.title, pages: book.pages || 0,
-    onProgress: (done, total) => {
-      if (total)
-        setShareProgress(
-          `পাঠানো হচ্ছে… ${bn(Math.round((done / total) * 100))}%`);
-    },
-  });
-  // Shared-copy record, best effort (same as a Shared upload):
-  // create when new, count this send when it was already there.
-  try {
-    const ops = shareOps();
-    const existing = result.deduped
-      ? await ops.getSharedBookMeta(result.hash) : null;
-    if (result.deduped && existing) {
-      await ops.putSharedBookMeta(result.hash, {
-        refCount: (existing.refCount || 1) + 1,
-      });
-    } else {
-      await ops.putSharedBookMeta(result.hash, {
-        title: String(book.title || "বই").slice(0, 120),
-        size: bytes.length,
-        pages: book.pages || 0, refCount: 1,
-        addedBy: user.uid, addedAt: Date.now(), public: false,
-        ...(isValidCoverDataUrl(book.cover)
-          ? { cover: book.cover,
-              coverRatioMilli: coverRatioMilliOf(book) }
-          : {}),
-      });
-    }
-  } catch (e) {
-    console.warn("[book-share] shared meta write failed (best effort)",
-      e && (e.code || e.message));
-  }
-  return { hash: result.hash, size: result.size || bytes.length,
-    pages: book.pages || 0 };
+  setShareProgress("বইটা ready হচ্ছে…");
+  const saved = await migrateOneLegacyBook(user, book);
+  return { hash: saved.hash, size: saved.size || book.size || 0,
+    pages: saved.pages || book.pages || 0 };
 }
 
 async function shareBookByUsername(user, bookId) {
@@ -1698,7 +1694,7 @@ async function shareBookByUsername(user, bookId) {
       shareError = "এটা তো তোমার নিজের username!";
       return;
     }
-    // Private book: upload to Shared (dedupe) first, then send.
+    // Shared book: instant access request. Legacy: migrate first.
     step = "upload";
     const sharedBook = await ensureBookSharedForSend(user, book);
     if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
@@ -3061,6 +3057,9 @@ export const __booksTest = {
   }),
   setLastBooksUid: (uid) => { lastBooksUid = uid || ""; },
   shareBookByUsername, ensureBookSharedForSend, privateBookBytes,
+  storeBookInShared, migrateOneLegacyBook, migrateLegacyBooks,
+  migrationState: () => migrationState,
+  addMyBook,
   setMyBooks: (books, uid) => { myBooks = books; myBooksOwner = uid || ""; },
   setShareDraft: (v) => { shareUsernameDraft = v || ""; },
   shareState: () => ({ shareBusy, shareError, shareProgress,
