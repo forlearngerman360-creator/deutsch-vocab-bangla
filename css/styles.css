@@ -1608,20 +1608,41 @@ h1, h2 { color: var(--headline); }
     96%, 100% { transform: translateX(-20px) scaleX(1); }
   }
 }
-/* Small phones (≤430px, incl. 360/390): header must fit without
-   the title truncating into the icon buttons / Logout.
-   Budget at 360px: pill inner ≈320px = brand (34 logo + 7 gap +
-   ~122 title) + 6 gap + actions (34 + 5 + 34 + 5 + ~60 Logout). */
+/* Small phones: header carries logo + sound + theme + avatar +
+   @username + Logout. The old budget (title + one icon + Logout)
+   overflowed once sound/avatar/username were added, clipping the
+   username at the viewport edge. Title text hides ≤560px (logo
+   stays), everything else shrinks and the username ellipsizes
+   INSIDE the pill. Budget at 360px: pill content 326px = logo 34
+   + gap 6 + actions (32 + 4 + 32 + 4 + avatar 32 + 6 + username
+   ≤88 + 5 + Logout ~58) ≈ 301px. */
+@media (max-width: 700px) {
+  .topbar-inner { min-width: 0; }
+  .brand { flex: 0 1 auto; min-width: 0; }
+  .brand-text { overflow: hidden; text-overflow: ellipsis; }
+  .header-actions { flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+  .user-box, .header-profile-btn { min-width: 0; }
+  .user-name { min-width: 0; }
+}
+@media (max-width: 560px) {
+  .brand-text { display: none; }
+  .header-actions { gap: 5px; }
+  .theme-toggle { width: 34px; height: 34px; font-size: .9rem; }
+  .header-profile-btn .profile-avatar-small { width: 32px; height: 32px; }
+  .header-profile-btn { gap: 6px; }
+  .user-name { max-width: 84px; font-size: .82rem; }
+  #logout-btn { padding: 7px 10px; font-size: .82rem; }
+}
 @media (max-width: 430px) {
   .topbar { padding: 0 8px; }
   .topbar-inner { padding: 7px 8px 7px 10px; gap: 6px; }
-  .brand { gap: 7px; padding: 0; }
+  .brand { gap: 0; padding: 0; flex: none; }
   .logo-img { width: 34px; height: 34px; border-radius: 11px; }
-  .brand-text { font-size: .86rem; letter-spacing: -.015em; }
-  .header-actions { gap: 5px; }
-  .theme-toggle { width: 34px; height: 34px; font-size: .9rem; }
+  .header-actions { gap: 4px; }
+  .theme-toggle { width: 32px; height: 32px; font-size: .86rem; }
   .user-box { gap: 5px; }
-  #logout-btn { padding: 7px 10px; font-size: .82rem; }
+  .user-name { max-width: 88px; }
+  #logout-btn { padding: 6px 10px; font-size: .8rem; }
 }
 /* ---------- Compact one-screen game layout ----------
    In a game the big selection cards collapse into a thin chip bar and
@@ -2760,29 +2781,42 @@ button.level-stat-card:hover { transform: translateY(-1px); border-color: var(--
   .home-hero .streak-pill { max-width: 100%; margin-top: 12px; }
   .home-hero .home-mascot-wrap {
     flex-direction: row; justify-content: flex-end; align-items: center;
-    gap: 12px; margin-top: 4px;
+    gap: 12px; margin-top: 4px; max-width: 100%;
   }
-  .home-hero .home-mascot { margin-top: 0; }
-  .home-hero .home-mascot .mascot { width: 96px; }
-  .home-hero .ask-badge { margin-top: 0; flex: none; white-space: nowrap; }
+  /* Bubble sits ABOVE Tia, right-aligned to her, extending left
+     inside the hero card. (Beside her it had only ~70px at 360px
+     and the card clipped its left half.) Reserve headroom only
+     when a bubble is actually present. */
+  .home-hero .home-mascot-wrap:has(.mascot-bubble) { margin-top: 76px; }
+  /* Tia last (far right) so her bubble's right edge = hero content
+     right edge; Ask sits to her left. */
+  .home-hero .home-mascot { margin-top: 0; min-width: 0; order: 2; }
+  .home-hero .home-mascot .mascot { width: 88px; }
+  .home-hero .ask-badge {
+    margin-top: 0; flex: none; white-space: nowrap; order: 1;
+    padding: 8px 14px; font-size: .88rem;
+  }
   .home-hero .mascot-bubble {
-    left: auto; right: calc(100% + 10px); bottom: 50%;
-    transform: translateY(50%);
-    width: max-content; max-width: min(190px, 52vw);
+    left: auto; right: 0; bottom: calc(100% + 10px);
+    transform: none;
+    width: max-content;
+    /* hero content width at 360px = 360 - 32 container - 40 hero
+       padding = 288px; bubble may use all of it, never more */
+    max-width: min(230px, calc(100vw - 72px));
     font-size: .86rem; padding: 8px 12px; text-align: left;
+    overflow-wrap: break-word;
     animation: bubble-pop-home .3s cubic-bezier(.2, .9, .3, 1.4);
-    transform-origin: 100% 50%;
+    transform-origin: calc(100% - 44px) 100%;
   }
   .home-hero .mascot-bubble::after {
-    left: 100%; right: auto; top: 50%;
-    transform: translateY(-50%);
+    left: auto; right: 37px; top: 100%;
+    transform: none;
     border: 7px solid transparent;
-    border-left-color: var(--surface); border-right: 0;
-    border-top-color: transparent;
+    border-top-color: var(--surface); border-bottom: 0;
   }
   @keyframes bubble-pop-home {
-    from { transform: translateY(50%) scale(.6); opacity: 0; }
-    to { transform: translateY(50%) scale(1); opacity: 1; }
+    from { transform: scale(.6); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
   }
 
   /* Result / combined actions: stack full-width, normal pill height,
