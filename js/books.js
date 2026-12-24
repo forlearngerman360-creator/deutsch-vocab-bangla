@@ -2714,7 +2714,7 @@ async function openAiWordCard(article, word) {
   const seq = ++mediaPlayerSeq;
   box.className = "book-media-player bw-word-card";
   box.innerHTML = `<div class="book-media-player-head"><strong>
-    <span class="bw-art bw-art-${esc(article)}">${esc(article)}</span>
+    ${article ? `<span class="bw-art bw-art-${esc(article)}">${esc(article)}</span>` : ""}
     <span lang="de">${esc(word)}</span></strong>
     <button class="book-media-close" type="button" aria-label="বন্ধ করো">✕</button></div>
     <p class="bw-meaning">🦜 Tia অর্থ খুঁজছে…</p>`;
@@ -2726,7 +2726,7 @@ async function openAiWordCard(article, word) {
     try {
       const res = await fetch(window.dwApi ? window.dwApi("/api/ai") : "/api/ai", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "dictionary", message: `${article} ${word}`,
+        body: JSON.stringify({ action: "dictionary", message: `${article ? article + " " : ""}${word}`,
           context: { level: "A1", source: "library", answered: true } }) });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.dictionary && data.dictionary.found) {
@@ -2747,11 +2747,15 @@ async function openAiWordCard(article, word) {
     example: d.example || "", exampleBn: d.exampleBn || "" };
   // 2-3 examples: AI example + safe original ones
   const exs = wordCardExamples(w);
-  const cap = w.article[0].toUpperCase() + w.article.slice(1);
-  for (const e of [
-    { de: `Ich sehe ${w.article === "die" ? "die" : "den"} ${w.word}.`,
-      bn: `আমি ${w.meaning.split(";")[0]} দেখছি।` },
-    { de: `${cap} ${w.word} ist hier.`, bn: `${w.meaning.split(";")[0]} এখানে আছে।` }])
+  if (w.article) {
+    const cap = w.article[0].toUpperCase() + w.article.slice(1);
+    for (const e of [
+      { de: `Ich sehe ${w.article === "die" ? "die" : "den"} ${w.word}.`,
+        bn: `আমি ${w.meaning.split(";")[0]} দেখছি।` },
+      { de: `${cap} ${w.word} ist hier.`, bn: `${w.meaning.split(";")[0]} এখানে আছে।` }])
+      if (exs.length < 3 && !exs.some((x) => x.de === e.de)) exs.push(e);
+  }
+  for (const e of [])
     if (exs.length < 3 && !exs.some((x) => x.de === e.de)) exs.push(e);
   w.examples = exs; w.example = ""; openWordCard(w);
 }
