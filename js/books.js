@@ -2649,7 +2649,7 @@ function openPracticePanel(kind, bookPage) {
 }
 
 // Bildwörterbuch: printed word labels are quietly clickable (soft
-// dotted underline + tiny dot, NO pulsing/light bar) and open a
+// green dot right of each label, NO underline/pulse) and open a
 // small in-reader word card from the Library dataset.
 export function isBildwoerterbuch(title) {
   const t = String(title || "").toLowerCase();
@@ -2701,30 +2701,81 @@ function openWordCard(w) {
     </div>
     <p class="bw-meaning">${esc(w.meaning)}${w.english ? ` <small lang="en">· ${esc(w.english)}</small>` : ""}</p>
     <ul class="bw-examples">${exs}</ul>
-    <button class="bw-ask" type="button" data-ask-word="${esc(w.id)}"
-      data-ask-source="library">🦜 Ask Tia</button>`;
+    ${w.id ? `<button class="bw-ask" type="button" data-ask-word="${esc(w.id)}"
+      data-ask-source="library">🦜 Ask Tia</button>` : ""}`;
   box.querySelector(".book-media-close")
     .addEventListener("click", stopMediaPlayer);
+}
+async function openAiWordCard(article, word) {
+  const overlay = $("book-reader"); if (!overlay) return;
+  let box = $("book-media-player");
+  if (!box) { box = document.createElement("div"); box.id = "book-media-player";
+    box.className = "book-media-player hidden"; overlay.appendChild(box); }
+  const seq = ++mediaPlayerSeq;
+  box.className = "book-media-player bw-word-card";
+  box.innerHTML = `<div class="book-media-player-head"><strong>
+    <span class="bw-art bw-art-${esc(article)}">${esc(article)}</span>
+    <span lang="de">${esc(word)}</span></strong>
+    <button class="book-media-close" type="button" aria-label="বন্ধ করো">✕</button></div>
+    <p class="bw-meaning">🦜 Tia অর্থ খুঁজছে…</p>`;
+  box.querySelector(".book-media-close").addEventListener("click", stopMediaPlayer);
+  const key = word.toLowerCase();
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem("dw-ai-dict-v3") || "{}"); } catch (e) {}
+  let d = cache[key];
+  if (!d) {
+    try {
+      const res = await fetch(window.dwApi ? window.dwApi("/api/ai") : "/api/ai", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dictionary", message: `${article} ${word}`,
+          context: { level: "A1", source: "library", answered: true } }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.dictionary && data.dictionary.found) {
+        d = data.dictionary; cache[key] = d;
+        try { localStorage.setItem("dw-ai-dict-v3", JSON.stringify(cache)); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  if (seq !== mediaPlayerSeq) return;
+  if (!d) {
+    box.querySelector(".bw-meaning").textContent =
+      "এখন অর্থটা আনতে পারলাম না। Internet দেখে আবার dot-এ click করো।";
+    return;
+  }
+  const w = { id: "", word: d.word || word, article: d.article || article,
+    level: d.level || "AI", label: "Substantiv", plural: d.plural || "",
+    meaning: d.meaning || "", english: d.english || "",
+    example: d.example || "", exampleBn: d.exampleBn || "" };
+  // 2-3 examples: AI example + safe original ones
+  const exs = wordCardExamples(w);
+  const cap = w.article[0].toUpperCase() + w.article.slice(1);
+  for (const e of [
+    { de: `Ich sehe ${w.article === "die" ? "die" : "den"} ${w.word}.`,
+      bn: `আমি ${w.meaning.split(";")[0]} দেখছি।` },
+    { de: `${cap} ${w.word} ist hier.`, bn: `${w.meaning.split(";")[0]} এখানে আছে।` }])
+    if (exs.length < 3 && !exs.some((x) => x.de === e.de)) exs.push(e);
+  w.examples = exs; w.example = ""; openWordCard(w);
 }
 function addBildwoerterbuchHotspots(slot, pdfPage) {
   if (!isBildwoerterbuch(reader.title)) return false;
   const spots = BILDWOERTERBUCH_HOTSPOTS[String(pdfPage)];
   if (!spots) return true;
   for (const [x, y, wdt, h, id] of spots) {
-    const w = bildwoerterbuchWord(id); if (!w) continue;
+    const ai = id.startsWith("ai:") ? id.split(":") : null;
+    const w = ai ? null : bildwoerterbuchWord(id);
+    if (!ai && !w) continue;
+    const label = ai ? `${ai[1]} ${ai[2]}` : `${w.article ? w.article + " " : ""}${w.word}`;
     const b = document.createElement("button"); b.type = "button";
     b.className = "bw-word-spot";
-    b.style.left = `${Math.max(0, x - 0.004) * 100}%`;
-    b.style.top = `${Math.max(0, y - 0.004) * 100}%`;
-    b.style.width = `${(wdt + 0.008) * 100}%`;
-    b.style.height = `${(h + 0.01) * 100}%`;
-    b.setAttribute("aria-label",
-      `${w.article ? w.article + " " : ""}${w.word} — অর্থ দেখো`);
-    b.title = `${w.article ? w.article + " " : ""}${w.word}`;
+    // small green dot immediately RIGHT of the printed word label
+    b.style.left = `calc(${(x + wdt) * 100}% + 2px)`;
+    b.style.top = `${(y + h / 2) * 100}%`;
+    b.setAttribute("aria-label", `${label} — অর্থ দেখো`);
+    b.title = label;
     for (const ev of ["pointerdown", "pointerup", "touchstart"])
       b.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     b.addEventListener("click", (e) => {
-      e.stopPropagation(); e.preventDefault(); openWordCard(w);
+      e.stopPropagation(); e.preventDefault();
+      if (ai) openAiWordCard(ai[1], ai[2]); else openWordCard(w);
     });
     slot.appendChild(b);
   }
