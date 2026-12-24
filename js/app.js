@@ -2543,11 +2543,80 @@ function touchStreak() {
   return true; // streak just advanced (new day)
 }
 
+// ---------- Kapitel (book chapter) word order ----------
+// Alamin: daily vocabulary must follow the book — Kapitel 1 -> 12 in
+// sequence per level, so the first 100-200 A2 words are the early
+// chapters, never Kapitel 8/9 jumping in. The assignment is the same
+// one the Learning Path uses (course topics + maxWords caps, remainder
+// flows to later Kapitel listing the same topic); within a Kapitel the
+// words keep their lesson/topic order (the order lessons slice them).
+const PATH_BASICS = new Set((
+  "rot blau grün gelb schwarz weiß wer was wo wann warum wie " +
+  "eins zwei drei vier fünf sechs sieben acht neun zehn zwanzig hundert").split(" "));
+// Each level has its OWN serial course (A1 Netzwerk sequence, A2 and B1
+// their own units/grammar) — only the stage engine is shared.
+const CURRICULA = { A1: COURSE, A2: COURSE_A2, B1: COURSE_B1 };
+const chapterAssignmentCache = {};
+function chapterAssignment(level) {
+  if (chapterAssignmentCache[level]) return chapterAssignmentCache[level];
+  const defs = CURRICULA[level] || COURSE;
+  const levelWords = WORDS.filter((w) => w.level === level);
+  const assigned = new Set();
+  const chapters = defs.map((def) => {
+    let words = levelWords.filter((w) => {
+      if (assigned.has(w.id) || !def.topics.includes(w.topic)) return false;
+      if (def.basicsOnly && !PATH_BASICS.has(w.word)) return false;
+      if (def.restOnly && PATH_BASICS.has(w.word)) return false;
+      return true;
+    });
+    if (def.maxWords) words = words.slice(0, def.maxWords);
+    words.forEach((w) => assigned.add(w.id));
+    return { def, words };
+  });
+  // Words added later that no Kapitel took (new topic, or every Kapitel
+  // listing their topic already hit its cap): put them at the end of
+  // the last Kapitel that lists their topic, else at the end of
+  // Kapitel 12 — never lost, never jumping ahead of their chapter.
+  let fallbackCount = 0;
+  for (const w of levelWords) {
+    if (assigned.has(w.id)) continue;
+    fallbackCount += 1;
+    let idx = -1;
+    defs.forEach((def, i) => { if (def.topics.includes(w.topic)) idx = i; });
+    if (idx < 0) idx = chapters.length - 1;
+    chapters[idx].words.push(w);
+    assigned.add(w.id);
+  }
+  const ordered = chapters.flatMap((c) => c.words);
+  const kapitelById = new Map();
+  chapters.forEach((c, i) =>
+    c.words.forEach((w) => kapitelById.set(w.id, i + 1)));
+  const result = { chapters, ordered, kapitelById, fallbackCount };
+  chapterAssignmentCache[level] = result;
+  return result;
+}
+// Unlearned words of a level in strict Kapitel order (stable), minus
+// any excluded ids (already in today's set). This is the ONLY pool
+// daily sets, next batches and resize additions draw from.
+function chapterOrderedPool(level, excludeIds = []) {
+  const exclude = excludeIds instanceof Set ? excludeIds : new Set(excludeIds);
+  return chapterAssignment(level).ordered.filter((w) =>
+    !progress.learned.includes(w.id) && !exclude.has(w.id));
+}
+function kapitelOf(w) {
+  return w ? chapterAssignment(w.level).kapitelById.get(w.id) || null : null;
+}
+function kapitelChip(w) {
+  const k = kapitelOf(w);
+  return k ? `<span class="kapitel-chip">Kapitel ${k}</span> ` : "";
+}
+
 // ---------- Today's sets (per level) ----------
 // A1 revision and A2 new words run side by side: each level keeps its
 // own set for today, switching level never loses the other level's set.
 // After the target is fulfilled, "আরও শব্দ নাও" adds another batch of
-// new words the same day, as many times as the user wants.
+// new words the same day, as many times as the user wants. New sets and
+// batches always continue in Kapitel 1 -> 12 order (chapterOrderedPool).
 function dailyTargetFor(level = progress.level) {
   return (progress.dailyTargets && progress.dailyTargets[level]) ||
     progress.dailyTarget || 10;
@@ -2557,8 +2626,7 @@ function syncLegacyToday() {
   progress.today = entry ? { date: entry.date, ids: [...entry.ids] } : null;
 }
 function freshDaySet(level) {
-  const pool = WORDS.filter((w) => w.level === level &&
-    !progress.learned.includes(w.id));
+  const pool = chapterOrderedPool(level);
   const ids = pool.slice(0, dailyTargetFor(level)).map((w) => w.id);
   return { date: todayStr(), ids, batches: ids.length ? [{ ids: [...ids] }] : [] };
 }
@@ -2568,6 +2636,25 @@ function ensureTodaySet(level = progress.level) {
   const entry = progress.todayByLevel[level];
   if (entry && entry.date === todayStr() && Array.isArray(entry.ids) &&
       entry.ids.every((id) => wordById(id) && wordById(id).level === level)) {
+    // A set already started today is never reshuffled. A set generated
+    // before Kapitel ordering existed but not started yet (nothing
+    // learned, still one batch) is quietly regenerated in Kapitel
+    // order at the same size, so today already follows the book.
+    const batches = entry.batches && entry.batches.length
+      ? entry.batches : (entry.ids.length ? [{ ids: entry.ids }] : []);
+    const started = entry.ids.some((id) => progress.learned.includes(id));
+    if (!started && batches.length <= 1 && entry.ids.length) {
+      const ids = chapterOrderedPool(level)
+        .slice(0, entry.ids.length).map((w) => w.id);
+      if (ids.length === entry.ids.length &&
+          ids.some((id, i) => id !== entry.ids[i])) {
+        entry.ids = ids;
+        entry.batches = [{ ids: [...ids] }];
+        if (level === progress.level) syncLegacyToday();
+        persist();
+        return entry;
+      }
+    }
     if (level === progress.level) syncLegacyToday();
     return entry;
   }
@@ -2622,8 +2709,7 @@ async function addNextBatch(level, amount) {
   const n = validCustomTarget(amount) || dailyTargetFor(level);
   const state = todayState(level);
   if (!state.batchComplete) return 0;
-  const pool = WORDS.filter((w) => w.level === level &&
-    !progress.learned.includes(w.id) && !state.entry.ids.includes(w.id));
+  const pool = chapterOrderedPool(level, state.entry.ids);
   const ids = pool.slice(0, n).map((w) => w.id);
   if (!ids.length) return 0;
   state.entry.batches.push({ ids });
@@ -2650,8 +2736,7 @@ function resizeTodaySetForTarget(level, n) {
   const learnedIds = entry.ids.filter((id) => progress.learned.includes(id));
   let ids;
   if (n > entry.ids.length) {
-    const pool = WORDS.filter((w) => w.level === level &&
-      !progress.learned.includes(w.id) && !entry.ids.includes(w.id));
+    const pool = chapterOrderedPool(level, entry.ids);
     ids = [...entry.ids,
       ...pool.slice(0, n - entry.ids.length).map((w) => w.id)];
   } else {
@@ -2799,6 +2884,7 @@ function dailyControlsHtml(source) {
     <p class="daily-controls-title">আজ কোন level-এর শব্দ শিখবে?</p>
     <div class="grammar-levels daily-levels" role="group" aria-label="আজকের শব্দের level">${levelBtns}</div>
     <p class="muted daily-controls-note">প্রতিটা level-এর আজকের set আলাদা — A1 শেষ করে A2-তে গেলেও A1-এর set হারাবে না, আবার ফিরে আসা যাবে। Practice-এ শুধু বেছে নেওয়া level-এর শব্দই আসবে।</p>
+    <p class="muted daily-controls-note">📖 শব্দগুলো বইয়ের Kapitel ১ থেকে ১২ order-এ আসে — আগে শুরুর Kapitel শেষ, তারপর পরেরটা।</p>
     <p class="muted daily-controls-note">Daily target: ${LEVELS.filter((l) => l.available).map((l) => `${l.id} ${bn(dailyTargetFor(l.id))}টা`).join(" · ")} — নিচে থেকেই বদলানো যাবে, Settings-এও আছে।</p>
     <p class="muted daily-controls-note">💡 A2/B1 set যারা ওই level-এ পৌঁছেছে/advanced তাদের জন্য; beginner হলে normal A1 process-টাই recommended।</p>
     ${amountHtml}
@@ -3426,7 +3512,7 @@ function renderHome() {
       ${cardTopActions(w, "home")}
       <div class="word-main">
         <div class="word-title">${articleChip(w)}${wordDetailBtn(w)}${typePill(w)}</div>
-        <div class="word-meta">${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
+        <div class="word-meta">${kapitelChip(w)}${esc(w.topic)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</div>
         <div class="word-meaning">${esc(w.meaning)}${englishHtml(w)}</div>
         ${examplesHtml(w)}
       </div>
@@ -5256,12 +5342,8 @@ function openLibrary() {
 //   -> 🎁 chest reward. Nodes unlock strictly in sequence.
 const PATH_CHUNK_SIZE = 10;
 const STAGE_PASS_RATIO = .6; // stage practice pass mark (checkpoint stays 70%)
-const PATH_BASICS = new Set((
-  "rot blau grün gelb schwarz weiß wer was wo wann warum wie " +
-  "eins zwei drei vier fünf sechs sieben acht neun zehn zwanzig hundert").split(" "));
-// Each level has its OWN serial course (A1 Netzwerk sequence, A2 and B1
-// their own units/grammar) — only the stage engine is shared.
-const CURRICULA = { A1: COURSE, A2: COURSE_A2, B1: COURSE_B1 };
+// PATH_BASICS + CURRICULA live with chapterAssignment() above (daily
+// sets and the Path share the one Kapitel assignment).
 const PATH_NODE_META = {
   lesson: { icon: "🎓", label: "শেখো" },
   practice1: { icon: "✏️", label: "Practice ১" },
@@ -5293,27 +5375,16 @@ function effectivePathLevel() {
 
 function pathUnits(level = progress.level) {
   ensurePathProgress();
-  const levelWords = WORDS.filter((w) => w.level === level);
-  const assigned = new Set();
-  const defs = (CURRICULA[level] || COURSE).map((def) => {
-    // maxWords caps a Kapitel's word load; remaining words of the same
-    // topic flow into later Kapitel that also list the topic, so the
-    // 12-Kapitel Netzwerk sequence can revisit themes (e.g. Studium
-    // und Beruf in A1 Kap. 2, 7 and 10) without one unit swallowing all.
-    let words = levelWords.filter((w) => {
-      if (assigned.has(w.id) || !def.topics.includes(w.topic)) return false;
-      if (def.basicsOnly && !PATH_BASICS.has(w.word)) return false;
-      if (def.restOnly && PATH_BASICS.has(w.word)) return false;
-      return true;
-    });
-    if (def.maxWords) words = words.slice(0, def.maxWords);
-    words.forEach((w) => assigned.add(w.id));
-    return { ...def, words };
-  }).filter((u) => u.words.length > 0 || (u.lessons || []).length > 0);
-  const leftover = levelWords.filter((w) => !assigned.has(w.id));
-  if (leftover.length) {
-    defs.push({ id: "mehr", icon: "📚", title: "আরও শব্দ", topics: [], words: leftover });
-  }
+  // Same Kapitel assignment the daily sets use (chapterAssignment):
+  // maxWords caps a Kapitel's word load; remaining words of the same
+  // topic flow into later Kapitel that also list the topic, so the
+  // 12-Kapitel Netzwerk sequence can revisit themes (e.g. Studium
+  // und Beruf in A1 Kap. 2, 7 and 10) without one unit swallowing all.
+  // Later-added words no Kapitel took land at the end of their topic's
+  // last Kapitel (or Kapitel 12), so there is no leftover unit.
+  const defs = chapterAssignment(level).chapters
+    .map(({ def, words }) => ({ ...def, words: [...words] }))
+    .filter((u) => u.words.length > 0 || (u.lessons || []).length > 0);
 
   const units = defs.map((def, index) => {
     const learned = def.words.filter((w) => progress.learned.includes(w.id)).length;
