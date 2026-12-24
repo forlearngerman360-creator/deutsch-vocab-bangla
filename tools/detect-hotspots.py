@@ -51,7 +51,7 @@ def detect_page(path):
     both in the left margin (x 3.5%-11.5%)."""
     a = np.asarray(Image.open(path).convert("RGB")).astype(int)
     h, w, _ = a.shape
-    x0, x1 = int(w * 0.03), int(w * 0.115)
+    x0, x1 = int(w * 0.015), int(w * 0.115)
     crop = a[:, x0:x1]
     # Übungsbuch icons are grey-blue (missed at <170); light-blue
     # video icons need the blue mask. Strict size/area filters below
@@ -60,6 +60,12 @@ def detect_page(path):
     blue = (crop[:, :, 2] > crop[:, :, 0] + 20) & (crop[:, :, 2] > 85)
     found = []
     for mask in (dark, blue):
+     # Scan lines through an icon merge it into a page-wide blob;
+     # clear rows that are mostly ink across the margin crop.
+     mask = mask.copy()
+     mask[mask.sum(axis=1) > 60] = False
+     # Re-join icon halves split by a cleared line.
+     mask = ndimage.binary_closing(mask, structure=np.ones((5, 1)))
      lab, n = ndimage.label(mask)
      for i, s in enumerate(ndimage.find_objects(lab), 1):
         hh = s[0].stop - s[0].start
@@ -70,13 +76,19 @@ def detect_page(path):
             continue
         # Validated on A1 Kursbuch: icons sit at x 5.5%-8.2%;
         # wider search picks up exercise letters/text as false icons.
-        if not 0.04 <= (s[1].start + x0) / w <= 0.085:
+        if not 0.02 <= (s[1].start + x0) / w <= 0.10:
             continue
         kind = None
-        if 11 <= ww <= 14 and 19 <= hh <= 23 and 120 <= area <= 200:
+        if 11 <= ww <= 14 and 18 <= hh <= 23 and 90 <= area <= 220:
             kind = "audio"
-        elif 14 <= ww <= 17 and 15 <= hh <= 17 and 75 <= area <= 115:
+        elif 14 <= ww <= 17 and 15 <= hh <= 17 and 55 <= area <= 255:
             kind = "video"
+        if kind == "video":
+            # Real video icons are blue-grey; photo/text blobs that
+            # match the shape are neutral grey.
+            px = crop[s][lab[s] == i].astype(float)
+            if px[:, 2].mean() - px[:, 0].mean() < 6:
+                continue
         if not kind:
             continue
         found.append([kind, round((s[1].start + x0) / w, 4),
@@ -89,7 +101,13 @@ def detect_page(path):
         if out and r[0] == out[-1][0] and abs(r[2] - out[-1][2]) < 0.01:
             continue
         out.append(r)
-    return out
+    # The speaker glyph inside an audio icon also matches the video
+    # shape; a video detection overlapping an audio icon is that
+    # glyph, not a video icon.
+    audios = [r for r in out if r[0] == "audio"]
+    return [r for r in out if r[0] != "video" or not any(
+        abs(r[2] - a[2]) < 0.012 and abs(r[1] - a[1]) < 0.02
+        for a in audios)]
 
 
 def groups_by_page(book):
@@ -161,14 +179,31 @@ def main():
         page = pdf_page - offset
         if page < 1 or page > book["maxPage"]:
             continue
+        # Drop kinds Allango has no media group for on this page
+        # (photo/text blobs in the margin).
+        rows = [r for r in rows if groups.get((page, r[0]))]
+        if not rows:
+            continue
         by_kind = defaultdict(list)
         for r in rows:
             by_kind[r[0]].append(r)
         for kind, kind_rows in by_kind.items():
             gs = groups.get((page, kind), [])
-            if len(gs) == len(kind_rows):
-                for r, titles in zip(kind_rows, gs):
-                    r[5] = "|".join(titles)
+            titles = [t for g in gs for t in g]
+            if len(kind_rows) == len(titles):
+                # One printed icon per track.
+                for r, t in zip(kind_rows, titles):
+                    r[5] = t
+                    exact += 1
+            elif len(gs) == len(kind_rows):
+                for r, g in zip(kind_rows, gs):
+                    r[5] = "|".join(g)
+                    exact += 1
+            elif len(gs) == 1 and len(titles) == 1:
+                # Combined item (e.g. "V06-08") printed as several
+                # icons, one per exercise: each plays that item.
+                for r in kind_rows:
+                    r[5] = titles[0]
                     exact += 1
             else:
                 fallback += len(kind_rows)
