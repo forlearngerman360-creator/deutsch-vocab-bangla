@@ -10,10 +10,16 @@
 // the signed-in user's Firebase ID token as a Bearer token.
 //   status            -> {configured}
 //   check-hash {hash} -> {exists, meta|null}
-//   presign-upload {hash,size}   -> {url,key,expiresIn} (client PUTs
-//                                   the file bytes to url)
-//   confirm-upload {hash,size}   -> {ok,size} or 409
+//   upload-init {hash,size}      -> {exists} or {uploadId,...}
+//   upload-chunk {hash,size,uploadId,partNumber,subIndex,data}
+//                                -> {stored} or {partNumber,etag}
+//   upload-complete {hash,size,uploadId,parts} -> {ok,size}
+//   upload-abort {hash,uploadId} -> {ok}
 //   presign-download {hash}      -> {url,expiresIn} or 403
+//   download-range {hash,offset,length} -> PDF bytes (fallback)
+// Uploads NEVER go browser -> bucket directly (bucket CORS blocked
+// that in practice): ~3 MiB base64 chunks go to our own /api/books,
+// which pairs them into >=5 MiB S3 multipart parts server-side.
 // When the server side is not set up yet, status answers
 // {configured:false} and every other action answers 503; the UI then
 // shows a friendly "শীঘ্রই আসছে" card and nothing else changes.
@@ -46,10 +52,9 @@ export async function sha256Hex(bytes) {
 }
 
 // ---------- Client ----------
-// getToken: () -> Promise<Firebase ID token>. fetchFn / xhrFactory
-// are injectable for tests; production uses fetch + XMLHttpRequest
-// (XHR only for the upload PUT, because fetch cannot report upload
-// progress). Progress callbacks get (doneBytes, totalBytes).
+// getToken: () -> Promise<Firebase ID token>. fetchFn is injectable
+// for tests. Progress callbacks get (doneBytes, totalBytes), updated
+// as each chunk is acknowledged by the server.
 export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
     endpoint = "/api/books" } = {}) {
   const doFetch = fetchFn || ((...args) => fetch(...args));
@@ -92,6 +97,37 @@ export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
     return body || {};
   }
 
+  // POST action returning raw bytes (download-range fallback).
+  async function apiBytes(action, payload = {}) {
+    let token;
+    try {
+      token = await getToken();
+    } catch (e) {
+      throw new SharedBooksError("not_allowed");
+    }
+    let res;
+    try {
+      res = await doFetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ action, ...payload }),
+      });
+    } catch (e) {
+      throw new SharedBooksError("network_failed");
+    }
+    if (!res.ok) {
+      let body = null;
+      try { body = await res.json(); } catch (e) { /* empty */ }
+      throw errorFor(res.status, body);
+    }
+    const total = Number(res.headers && res.headers.get &&
+      res.headers.get("x-book-total")) || 0;
+    return { bytes: new Uint8Array(await res.arrayBuffer()), total };
+  }
+
   function requireHash(hash) {
     if (!isValidHash(hash)) throw new SharedBooksError("invalid_hash");
   }
@@ -131,90 +167,24 @@ export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
     return api("presign-download", { hash });
   }
 
-  // PUT the bytes to the presigned URL. No Authorization header: the
-  // URL itself is the permission, and it points at storage, not us.
-  function putBytes(url, bytes, onProgress, shouldCancel) {
-    const total = bytes.byteLength;
-    const Xhr = xhrFactory ||
-      (typeof XMLHttpRequest !== "undefined" ? XMLHttpRequest : null);
-    if (Xhr) {
-      return new Promise((resolve, reject) => {
-        const xhr = new Xhr();
-        let timer = null;
-        const settle = (fn, value) => {
-          if (timer) clearInterval(timer);
-          fn(value);
-        };
-        xhr.open("PUT", url);
-        // No custom headers: keeps the CORS preflight minimal.
-        if (xhr.upload) {
-          xhr.upload.onprogress = (e) => {
-            if (onProgress && e.lengthComputable)
-              onProgress(e.loaded, e.total || total);
-          };
-        }
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            if (onProgress) onProgress(total, total);
-            settle(resolve);
-          } else {
-            settle(reject, new SharedBooksError(
-              xhr.status === 403 ? "not_allowed" : "upload_failed",
-              xhr.status));
-          }
-        };
-        xhr.onerror = () => {
-          console.error("[shared-books] PUT network/CORS error, status:",
-            xhr.status);
-          settle(reject, new SharedBooksError("upload_failed"));
-        };
-        xhr.onabort = () =>
-          settle(reject, new SharedBooksError("upload_cancelled"));
-        if (shouldCancel) {
-          timer = setInterval(() => {
-            if (shouldCancel()) xhr.abort();
-          }, 250);
-        }
-        throwIfCancelled(shouldCancel);
-        xhr.send(bytes);
-      });
+  const CHUNK_BYTES = 3 * 1024 * 1024;
+  const PART_BYTES = 6 * 1024 * 1024;
+
+  function bytesToBase64(bytes) {
+    let binary = "";
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) {
+      binary += String.fromCharCode.apply(
+        null, bytes.subarray(i, i + step));
     }
-    // Fetch fallback (no upload progress events): report start/end,
-    // and honour cancel through an AbortController when available.
-    return (async () => {
-      throwIfCancelled(shouldCancel);
-      if (onProgress) onProgress(0, total);
-      const controller = typeof AbortController !== "undefined"
-        ? new AbortController() : null;
-      const timer = controller && shouldCancel
-        ? setInterval(() => {
-            if (shouldCancel()) controller.abort();
-          }, 250)
-        : null;
-      let res;
-      try {
-        res = await doFetch(url, {
-          method: "PUT",
-          body: bytes,
-          ...(controller ? { signal: controller.signal } : {}),
-        });
-      } catch (e) {
-        if (shouldCancel && shouldCancel())
-          throw new SharedBooksError("upload_cancelled");
-        throw new SharedBooksError("upload_failed");
-      } finally {
-        if (timer) clearInterval(timer);
-      }
-      if (!res.ok)
-        throw new SharedBooksError(
-          res.status === 403 ? "not_allowed" : "upload_failed", res.status);
-      if (onProgress) onProgress(total, total);
-    })();
+    return btoa(binary);
   }
 
   // Hash -> check -> (already there: done, nothing uploaded) ->
-  // presign -> PUT -> confirm. Returns {hash, size, deduped, meta}
-  // where meta is the existing book's meta when deduped.
+  // upload-init -> 3 MiB chunks to OUR server (never browser ->
+  // bucket, so bucket CORS cannot block a send) -> upload-complete.
+  // Each chunk is retried twice; cancel aborts the multipart
+  // upload server-side. Returns {hash, size, deduped, meta}.
   async function uploadSharedBook({ file, bytes, title, pages,
       onProgress, shouldCancel } = {}) {
     const data = bytes
@@ -228,53 +198,119 @@ export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
     throwIfCancelled(shouldCancel);
     if (found.exists)
       return { hash, size, deduped: true, meta: found.meta, title, pages };
-    const presigned = await presignUpload(hash, size);
-    if (!presigned || !presigned.url)
-      throw new SharedBooksError("upload_failed");
-    await putBytes(presigned.url, data, onProgress, shouldCancel);
-    throwIfCancelled(shouldCancel);
-    const confirmed = await confirmUpload(hash, size);
-    return {
-      hash, deduped: false, meta: null, title, pages,
-      size: (confirmed && confirmed.size) || size,
-      key: presigned.key || "",
-    };
+    const init = await api("upload-init", { hash, size });
+    if (init && init.exists)
+      return { hash, size, deduped: true, meta: found.meta, title, pages };
+    const uploadId = init && init.uploadId;
+    if (!uploadId) throw new SharedBooksError("upload_failed");
+    const partCount = Math.ceil(size / PART_BYTES);
+    const parts = [];
+    let done = 0;
+    try {
+      for (let partNumber = 1; partNumber <= partCount; partNumber++) {
+        const partStart = (partNumber - 1) * PART_BYTES;
+        const partBytes = Math.min(PART_BYTES, size - partStart);
+        const subCount = Math.ceil(partBytes / CHUNK_BYTES);
+        let etag = null;
+        for (let subIndex = 0; subIndex < subCount; subIndex++) {
+          throwIfCancelled(shouldCancel);
+          const from = partStart + subIndex * CHUNK_BYTES;
+          const chunk = data.subarray(
+            from, Math.min(from + CHUNK_BYTES, partStart + partBytes));
+          const payload = {
+            hash, size, uploadId, partNumber, subIndex,
+            data: bytesToBase64(chunk),
+          };
+          let ack = null;
+          let lastError = null;
+          for (let attempt = 0; attempt < 3 && !ack; attempt++) {
+            try {
+              ack = await api("upload-chunk", payload);
+            } catch (e) {
+              lastError = e;
+              if (e && (e.code === "not_allowed" ||
+                        e.code === "not_configured")) throw e;
+              throwIfCancelled(shouldCancel);
+              if (attempt < 2)
+                await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+            }
+          }
+          if (!ack) throw lastError || new SharedBooksError("upload_failed");
+          if (ack.etag) etag = ack.etag;
+          done += chunk.byteLength;
+          if (onProgress) onProgress(done, size);
+        }
+        if (!etag) throw new SharedBooksError("upload_failed");
+        parts.push({ partNumber, etag });
+      }
+      throwIfCancelled(shouldCancel);
+      const confirmed = await api("upload-complete",
+        { hash, size, uploadId, parts });
+      return {
+        hash, deduped: false, meta: null, title, pages,
+        size: (confirmed && confirmed.size) || size,
+      };
+    } catch (e) {
+      // Best-effort cleanup of the half-finished multipart upload.
+      try { await api("upload-abort", { hash, uploadId }); } catch (err) {}
+      throw e;
+    }
   }
 
-  // Presign -> GET the bytes (streamed, with progress when the
-  // browser exposes a readable body). Returns a Uint8Array.
+  // Presign -> GET the bytes directly; if the bucket fetch itself
+  // fails (CORS/network), fall back to server range chunks through
+  // /api/books so reading works regardless of bucket CORS. A 403
+  // from presign-download means no access: never fall back then.
   async function downloadSharedBook(hash, onProgress) {
     const presigned = await presignDownload(hash);
     if (!presigned || !presigned.url)
       throw new SharedBooksError("download_failed");
-    let res;
     try {
-      res = await doFetch(presigned.url);
+      const res = await doFetch(presigned.url);
+      if (!res.ok) throw new SharedBooksError("download_failed", res.status);
+      const total = Number(
+        res.headers && res.headers.get &&
+        res.headers.get("content-length")) || 0;
+      if (!res.body || !res.body.getReader) {
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (onProgress) onProgress(buf.byteLength, buf.byteLength);
+        return buf;
+      }
+      const chunks = [];
+      let got = 0;
+      const stream = res.body.getReader();
+      for (;;) {
+        const { done, value } = await stream.read();
+        if (done) break;
+        chunks.push(value);
+        got += value.length;
+        if (onProgress) onProgress(got, total);
+      }
+      const out = new Uint8Array(got);
+      let at = 0;
+      for (const c of chunks) { out.set(c, at); at += c.length; }
+      return out;
     } catch (e) {
-      throw new SharedBooksError("download_failed");
+      console.error("[shared-books] direct download failed, " +
+        "using server range fallback:", e && e.code || e);
     }
-    if (!res.ok)
-      throw new SharedBooksError(
-        res.status === 403 ? "not_allowed" : "download_failed", res.status);
-    const total = Number(
-      res.headers && res.headers.get &&
-      res.headers.get("content-length")) || 0;
-    if (!res.body || !res.body.getReader) {
-      const buf = new Uint8Array(await res.arrayBuffer());
-      if (onProgress) onProgress(buf.byteLength, buf.byteLength);
-      return buf;
-    }
+    const RANGE = 3 * 1024 * 1024;
     const chunks = [];
-    let got = 0;
-    const stream = res.body.getReader();
+    let offset = 0;
+    let total = 0;
     for (;;) {
-      const { done, value } = await stream.read();
-      if (done) break;
-      chunks.push(value);
-      got += value.length;
-      if (onProgress) onProgress(got, total);
+      const { bytes, total: reported } = await apiBytes(
+        "download-range", { hash, offset, length: RANGE });
+      if (reported) total = reported;
+      if (!bytes.byteLength) break;
+      chunks.push(bytes);
+      offset += bytes.byteLength;
+      if (onProgress) onProgress(offset, total || offset);
+      if (total && offset >= total) break;
+      if (bytes.byteLength < RANGE) break;
     }
-    const out = new Uint8Array(got);
+    if (!offset) throw new SharedBooksError("download_failed");
+    const out = new Uint8Array(offset);
     let at = 0;
     for (const c of chunks) { out.set(c, at); at += c.length; }
     return out;

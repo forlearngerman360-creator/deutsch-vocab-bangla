@@ -306,13 +306,25 @@ export function renderScaleFor(pageW, pageH, baseW, baseH, zoom, dpr) {
 }
 
 // ---------- Real page-curl fold geometry (unit-tested) ----------
-// Grabbed point G on the page edge, pointer P where the finger has
+// Grabbed point G on the fore-edge, pointer P where the finger has
 // dragged it. The fold line is the perpendicular bisector of G->P:
 // paper on the spine side of it stays flat (front polygon = page
 // rect clipped to that half-plane), paper past it folds over —
 // reflected across the fold line, so G lands exactly on P and the
 // backside of the sheet shows in the reflected flap polygon, with
 // the page underneath revealed where the flap has lifted away.
+//
+// SPINE LOCK: a bound sheet cannot fold through its spine. A
+// diagonal drag used to push the fold line across the spine edge,
+// clipping the spine out of the front polygon — the middle of the
+// book visibly detached and the page underneath showed through at
+// the join. So the pointer is clamped first (clampCurlPointer):
+// travel stops at the mirror point across the spine, and the
+// vertical drag shrinks as the corner nears/passes the spine, so
+// the fold line can at most touch a spine corner and the whole
+// spine edge always stays in the flat front. Past the spine the
+// fold keeps approaching the spine until the sheet lands flat on
+// the opposite side, spine edge stationary throughout.
 function clipHalfPlane(poly, mid, nx, ny, keepSign) {
   const out = [];
   const dist = (pt) => ((pt.x - mid.x) * nx + (pt.y - mid.y) * ny)
@@ -330,26 +342,79 @@ function clipHalfPlane(poly, mid, nx, ny, keepSign) {
   }
   return out;
 }
-export function foldGeometry(w, h, grab, pointer) {
+// Clamp a curl pointer so the fold can never cross the spine.
+// spineSide "left": spine is x=0, grab on the right fore-edge,
+// corner travels to x=-W. "right" mirrors it (prev turn in a
+// spread: spine x=W, grab x=0, corner travels to x=2W).
+// The spine stays in the flat front iff both spine corners are at
+// least as close to the pointer as to the grab point:
+//   (spineX-px)^2 + (y-py)^2 <= (spineX-gx)^2 + (y-gy)^2
+// for y=0 and y=H (the difference is linear in y, so the corners
+// are the worst cases). With A = (spineX-gx)^2 - (spineX-px)^2
+// that gives an allowed py interval; A -> 0 as the corner reaches
+// its mirror point across the spine, forcing py -> gy, i.e. the
+// sheet lands flat instead of tearing away diagonally.
+export function clampCurlPointer(w, h, grab, pointer, spineSide) {
+  const W = Math.max(1, Number(w) || 1);
+  const H = Math.max(1, Number(h) || 1);
+  const side = spineSide === "right" || spineSide === "left"
+    ? spineSide
+    : (grab && grab.x >= W / 2 ? "left" : "right");
+  const spineX = side === "left" ? 0 : W;
+  const gx = Math.max(0, Math.min(W, Number(grab && grab.x) || 0));
+  const gy = Math.max(0, Math.min(H, Number(grab && grab.y) || 0));
+  // Horizontal travel: from the grab point to its mirror across
+  // the spine, never further (paper is inextensible).
+  const mirrorX = 2 * spineX - gx;
+  let px = Number(pointer && pointer.x);
+  if (!Number.isFinite(px)) px = gx;
+  px = side === "left"
+    ? Math.max(mirrorX, Math.min(gx, px))
+    : Math.min(mirrorX, Math.max(gx, px));
+  let py = Number(pointer && pointer.y);
+  if (!Number.isFinite(py)) py = gy;
+  py = Math.max(-H * 0.25, Math.min(H * 1.25, py));
+  const A = Math.max(0,
+    (spineX - gx) ** 2 - (spineX - px) ** 2);
+  const lo = Math.max(
+    -Math.sqrt(A + gy * gy),
+    H - Math.sqrt(A + (H - gy) ** 2));
+  const hi = Math.min(
+    Math.sqrt(A + gy * gy),
+    H + Math.sqrt(A + (H - gy) ** 2));
+  py = Math.max(lo, Math.min(hi, py));
+  return { x: px, y: py, spineSide: side, spineX };
+}
+export function foldGeometry(w, h, grab, pointer, options = {}) {
   const W = Math.max(1, Number(w) || 1);
   const H = Math.max(1, Number(h) || 1);
   const rect = [
     { x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H },
   ];
-  const dx = pointer.x - grab.x;
-  const dy = pointer.y - grab.y;
+  const spineSide = typeof options === "string"
+    ? options : options && options.spineSide;
+  const clamped = clampCurlPointer(W, H, grab, pointer, spineSide);
+  const P = { x: clamped.x, y: clamped.y };
+  const G = {
+    x: Math.max(0, Math.min(W, Number(grab && grab.x) || 0)),
+    y: Math.max(0, Math.min(H, Number(grab && grab.y) || 0)),
+  };
+  const dx = P.x - G.x;
+  const dy = P.y - G.y;
   const len = Math.hypot(dx, dy);
   if (len < 0.5) {
     return {
       folded: false, front: rect, flap: [], foldedRegion: [],
-      mid: { x: grab.x, y: grab.y }, normal: { x: 0, y: 0 },
+      mid: { x: G.x, y: G.y }, normal: { x: 0, y: 0 },
       foldDir: { x: 0, y: 1 }, segment: null,
       matrix: [1, 0, 0, 1, 0, 0], progress: 0,
+      effectivePointer: P, spineSide: clamped.spineSide,
+      spineX: clamped.spineX,
     };
   }
   const nx = dx / len;
   const ny = dy / len;
-  const mid = { x: (grab.x + pointer.x) / 2, y: (grab.y + pointer.y) / 2 };
+  const mid = { x: (G.x + P.x) / 2, y: (G.y + P.y) / 2 };
   // Grabbed corner sits at (G-mid).n = -len/2, so the folded
   // region is the (X-mid).n <= 0 side (same side as the corner);
   // the flat front remaining on the spine side is >= 0.
@@ -393,6 +458,8 @@ export function foldGeometry(w, h, grab, pointer) {
     normal: { x: nx, y: ny }, foldDir: { x: ux, y: uy },
     segment, matrix: [a, b, b, d, e, f],
     progress: Math.min(1, len / (2 * W)),
+    effectivePointer: P, spineSide: clamped.spineSide,
+    spineX: clamped.spineX,
   };
 }
 export function polygonCss(poly, offsetX = 0) {
@@ -2455,14 +2522,25 @@ async function buildFlipScene(target, direction, grabRelY = 1) {
   const under = document.createDocumentFragment();
   const used = new Set();
   let leafFront, leafBack, leafSide, backIsShowThrough = false;
-  if (!geo.spread) {
-    // Mobile single page: peel the current page away (either
-    // direction) revealing the target underneath; the flap shows
-    // the backside of the same sheet (faint show-through).
+  if (!geo.spread && direction > 0) {
+    // Mobile single page, next: peel the current page away around
+    // the left binding, revealing the target underneath; the flap
+    // shows the backside of the same sheet (faint show-through).
     under.appendChild(pageSlot("single", rendered[target],
       geo.pageW, geo.pageH, target, used));
     leafFront = rendered[from];
     leafBack = rendered[from];
+    backIsShowThrough = true;
+    leafSide = "single";
+  } else if (!geo.spread) {
+    // Mobile single page, prev: the previous sheet turns back in
+    // around the same left binding (it does NOT peel the current
+    // page off its binding). The current page stays underneath,
+    // the incoming sheet's front lands over it, spine locked left.
+    under.appendChild(pageSlot("single", rendered[from],
+      geo.pageW, geo.pageH, from, used));
+    leafFront = rendered[target];
+    leafBack = rendered[target];
     backIsShowThrough = true;
     leafSide = "single";
   } else if (direction > 0) {
@@ -2536,21 +2614,32 @@ async function buildFlipScene(target, direction, grabRelY = 1) {
   book.appendChild(leaf);
   // Grab point on the fore-edge (snap to corner near top/bottom),
   // and where it lands when the turn completes (mirrored across
-  // the spine: 2 page-widths of travel).
+  // the spine: 2 page-widths of travel). The spine side is the
+  // hinge that never moves: left for a next turn and for both
+  // mobile single-page turns (left binding), right for a prev
+  // turn in a spread. Mobile prev starts folded back across the
+  // binding and lands flat, so start/end swap and the corner
+  // travels twice the finger distance to keep up with the drag.
   const relY = Math.max(0, Math.min(1,
     Number.isFinite(Number(grabRelY)) ? Number(grabRelY) : 1));
   const grabY = relY < 0.18 ? 0 : relY > 0.82 ? geo.pageH
     : relY * geo.pageH;
-  const grab = direction > 0
+  const incomingPrev = !geo.spread && direction < 0;
+  const spineSide = geo.spread && direction < 0 ? "right" : "left";
+  const grab = spineSide === "left"
     ? { x: geo.pageW, y: grabY } : { x: 0, y: grabY };
-  const final = direction > 0
+  const landed = spineSide === "left"
     ? { x: -geo.pageW, y: grabY } : { x: geo.pageW * 2, y: grabY };
+  const start = incomingPrev ? landed : grab;
+  const end = incomingPrev ? grab : landed;
   const scene = {
     leaf, front, frontShade, flap, flapShade, shadow, foldLine,
     geo, rendered, from, target, direction, session, identity,
-    grab, final, pointer: { ...grab }, progress: 0,
+    grab, final: end, start, end, spineSide,
+    dragScaleX: incomingPrev ? 2 : 1,
+    pointer: { ...start }, progress: 0,
   };
-  setCurlPointer(scene, grab);
+  setCurlPointer(scene, start);
   return scene;
 }
 
@@ -2558,17 +2647,16 @@ async function buildFlipScene(target, direction, grabRelY = 1) {
 // the flap reflection matrix only — no layout, no PDF work.
 function setCurlPointer(scene, pointer) {
   const { pageW: W, pageH: H } = scene.geo;
-  const P = {
-    x: scene.direction > 0
-      ? Math.max(scene.final.x, Math.min(scene.grab.x, pointer.x))
-      : Math.min(scene.final.x, Math.max(scene.grab.x, pointer.x)),
-    y: Math.max(-H * 0.25, Math.min(H * 1.25, pointer.y)),
-  };
+  // Spine lock lives in the geometry: the effective pointer is
+  // clamped so the fold never crosses the spine (see
+  // clampCurlPointer), whatever the finger does past it.
+  const g = foldGeometry(W, H, scene.grab, pointer,
+    { spineSide: scene.spineSide });
+  const P = g.effectivePointer;
   scene.pointer = P;
-  const travel = Math.abs(scene.final.x - scene.grab.x) || 1;
+  const travel = Math.abs(scene.end.x - scene.start.x) || 1;
   scene.progress = Math.max(0, Math.min(1,
-    Math.abs(P.x - scene.grab.x) / travel));
-  const g = foldGeometry(W, H, scene.grab, P);
+    Math.abs(P.x - scene.start.x) / travel));
   scene.fold = g;
   scene.front.style.clipPath = polygonCss(g.front);
   if (!g.folded || !g.flap.length) {
@@ -2666,7 +2754,7 @@ async function flipTo(target, direction) {
   try {
     const scene = await buildFlipScene(target, direction, 1);
     if (!scene) return;
-    await animateCurl(scene, scene.final, 680);
+    await animateCurl(scene, scene.end, 680);
     if (!reader.open) return;
     await finishFlip(scene, true);
   } catch (e) {
@@ -2751,7 +2839,7 @@ function wireReader() {
     if (!drag || drag.mode !== "flip" || !drag.scene) return;
     const scene = drag.scene;
     drag.scene = null;
-    await animateCurl(scene, scene.grab, 240);
+    await animateCurl(scene, scene.start, 240);
     if (reader.open) await finishFlip(scene, false);
     reader.flipping = false;
     updateReaderControls();
@@ -2860,8 +2948,8 @@ function wireReader() {
         d.scene = scene;
         // Corner follows the finger exactly from the grab point.
         setCurlPointer(scene, {
-          x: scene.grab.x + (d.lastX - d.startX),
-          y: scene.grab.y + (d.lastY - d.startY),
+          x: scene.start.x + (d.lastX - d.startX) * scene.dragScaleX,
+          y: scene.start.y + (d.lastY - d.startY),
         });
       }).catch(() => {
         reader.flipping = false;
@@ -2871,8 +2959,8 @@ function wireReader() {
     }
     if (drag.mode === "flip" && drag.scene) {
       setCurlPointer(drag.scene, {
-        x: drag.scene.grab.x + dx,
-        y: drag.scene.grab.y + dy,
+        x: drag.scene.start.x + dx * drag.scene.dragScaleX,
+        y: drag.scene.start.y + dy,
       });
     }
   });
@@ -2904,7 +2992,7 @@ function wireReader() {
       const complete = dragReleaseCompletes(
         progress, wasDrag.velocity, wasDrag.direction);
       const remaining = complete ? 1 - progress : progress;
-      await animateCurl(scene, complete ? scene.final : scene.grab,
+      await animateCurl(scene, complete ? scene.end : scene.start,
         Math.max(160, Math.min(520, remaining * 640)));
       if (reader.open) await finishFlip(scene, complete);
       reader.flipping = false;

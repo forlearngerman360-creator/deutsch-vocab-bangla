@@ -2,9 +2,12 @@
 //
 // One copy of each PDF lives in an S3-compatible bucket (Cloudflare R2 or
 // Backblaze B2) under books/<sha256>.pdf, so the same book uploaded by
-// another user is never stored twice (check-hash dedupe). The browser
-// uploads/downloads the PDF directly to/from the bucket with short-lived
-// presigned URLs minted here; the PDF bytes never pass through Vercel.
+// another user is never stored twice (check-hash dedupe). Uploads go
+// browser -> this function -> bucket in ~3 MiB base64 chunks (under the
+// Vercel body limit), assembled server-side into an S3 multipart upload:
+// the browser never talks to the bucket directly, so bucket CORS can
+// never block a send. Downloads try a presigned GET first, with a
+// server range-proxy fallback (download-range) for the same reason.
 //
 // Configuration lives ONLY in Vercel environment variables (Project
 // Settings -> Environment Variables) and must never be put in frontend
@@ -34,8 +37,17 @@ const crypto = require("crypto");
 
 const ACTIONS = [
   "status", "check-hash", "presign-upload", "confirm-upload",
-  "presign-download",
+  "presign-download", "upload-init", "upload-chunk",
+  "upload-complete", "upload-abort", "download-range",
 ];
+// Multipart geometry: S3/B2/R2 require parts >= 5 MiB except the
+// last, but a Vercel request body caps at ~4.5 MB, so the client
+// sends 3 MiB chunks (base64 in JSON, ~4 MiB on the wire) and the
+// server pairs two chunks into one 6 MiB part.
+const CHUNK_BYTES = 3 * 1024 * 1024;
+const PART_BYTES = 6 * 1024 * 1024;
+const MAX_PARTS = 10000;
+const DOWNLOAD_RANGE_BYTES = 3 * 1024 * 1024;
 const HASH_RE = /^[a-f0-9]{64}$/;
 const MAX_SIZE = 524288000; // 500 MB, same cap as the private books rules
 const UPLOAD_EXPIRES = 3600;
@@ -184,7 +196,10 @@ async function verifyIdToken(token, opts) {
 // ------------------------------------------------------------- SigV4 (S3)
 
 function sha256Hex(data) {
-  return crypto.createHash("sha256").update(data, "utf8").digest("hex");
+  const hash = crypto.createHash("sha256");
+  if (Buffer.isBuffer(data) || data instanceof Uint8Array) hash.update(data);
+  else hash.update(String(data), "utf8");
+  return hash.digest("hex");
 }
 
 function hmac(key, data) {
@@ -379,6 +394,126 @@ async function headObject(config, key) {
            size: len === null || len === undefined ? null : Number(len) };
 }
 
+// One signed server-side S3 request. fetchFn injectable for tests.
+async function s3Request(config, opts) {
+  const o = opts || {};
+  const doFetch = o.fetchFn || fetch;
+  let url = objectUrl(config, o.key);
+  if (o.query && o.query.length) {
+    url += "?" + o.query.map(([k, v]) =>
+      encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("&");
+  }
+  const signed = signRequest({
+    method: o.method || "GET", url, config,
+    headers: o.headers || {},
+    body: o.body,
+  });
+  return doFetch(url, {
+    method: o.method || "GET",
+    headers: signed.headers,
+    body: o.body,
+  });
+}
+
+function xmlEscape(v) {
+  return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function xmlTag(text, tag) {
+  const m = new RegExp("<" + tag + ">([^<]*)</" + tag + ">")
+    .exec(String(text || ""));
+  return m ? m[1] : null;
+}
+
+async function createMultipartUpload(config, key, fetchFn) {
+  const res = await s3Request(config, {
+    method: "POST", key, query: [["uploads", ""]], fetchFn,
+    headers: { "content-type": "application/pdf" },
+  });
+  const text = await res.text();
+  const uploadId = res.status >= 200 && res.status < 300
+    ? xmlTag(text, "UploadId") : null;
+  if (!uploadId) throw new Error("multipart_init_failed");
+  return uploadId;
+}
+
+async function uploadPart(config, key, uploadId, partNumber, body, fetchFn) {
+  const res = await s3Request(config, {
+    method: "PUT", key, body, fetchFn,
+    query: [["partNumber", String(partNumber)],
+            ["uploadId", uploadId]],
+  });
+  if (res.status < 200 || res.status >= 300) {
+    throw new Error("multipart_part_failed");
+  }
+  const etag = res.headers && res.headers.get
+    ? res.headers.get("etag") : null;
+  if (!etag) throw new Error("multipart_part_no_etag");
+  return etag;
+}
+
+async function completeMultipartUpload(config, key, uploadId, parts,
+                                       fetchFn) {
+  const xml = "<CompleteMultipartUpload>" + parts
+    .slice().sort((a, b) => a.partNumber - b.partNumber)
+    .map((part) => "<Part><PartNumber>" + part.partNumber +
+      "</PartNumber><ETag>" + xmlEscape(part.etag) +
+      "</ETag></Part>").join("") + "</CompleteMultipartUpload>";
+  const res = await s3Request(config, {
+    method: "POST", key, body: xml, fetchFn,
+    query: [["uploadId", uploadId]],
+    headers: { "content-type": "application/xml" },
+  });
+  const text = await res.text();
+  // S3 can answer 200 with an <Error> body for a failed complete.
+  if (res.status < 200 || res.status >= 300 ||
+      /<Error>/.test(String(text || ""))) {
+    throw new Error("multipart_complete_failed");
+  }
+  return true;
+}
+
+async function abortMultipartUpload(config, key, uploadId, fetchFn) {
+  const res = await s3Request(config, {
+    method: "DELETE", key, fetchFn,
+    query: [["uploadId", uploadId]],
+  });
+  return res.status >= 200 && res.status < 300 || res.status === 404;
+}
+
+async function putObject(config, key, body, fetchFn) {
+  const res = await s3Request(config, {
+    method: "PUT", key, body, fetchFn });
+  if (res.status < 200 || res.status >= 300) {
+    throw new Error("temp_put_failed");
+  }
+  return true;
+}
+
+async function getObjectBytes(config, key, fetchFn) {
+  const res = await s3Request(config, { method: "GET", key, fetchFn });
+  if (res.status === 404) return null;
+  if (res.status < 200 || res.status >= 300) {
+    throw new Error("temp_get_failed");
+  }
+  return Buffer.from(await res.arrayBuffer());
+}
+
+async function deleteObject(config, key, fetchFn) {
+  try {
+    await s3Request(config, { method: "DELETE", key, fetchFn });
+  } catch (e) { /* temp cleanup is best-effort */ }
+}
+
+// Temp sub-chunk key, scoped to the uploader so two users sending
+// the same book at once never share staging objects.
+function tempChunkKey(uid, hash, uploadId, partNumber, subIndex) {
+  const scope = sha256Hex(String(uid) + ":" + String(uploadId))
+    .slice(0, 24);
+  return "tmp/" + scope + "/" + hash + "/" + partNumber + "-" + subIndex;
+}
+
 // ---------------------------------------------------------- Firestore REST
 
 function parseFirestoreValue(v) {
@@ -524,6 +659,183 @@ async function handler(req, res) {
       return res.status(200).json({ ok: true, size: head.size });
     }
 
+    if (action === "upload-init") {
+      if (!validSize(body.size)) {
+        return res.status(400).json({ error: "invalid_size" });
+      }
+      const head = await headObject(config, key);
+      if (head.status === 200) {
+        return res.status(200).json({ exists: true });
+      }
+      if (head.status !== 404) {
+        return res.status(502).json({ error: "storage_error" });
+      }
+      const partCount = Math.ceil(body.size / PART_BYTES);
+      if (partCount > MAX_PARTS) {
+        return res.status(400).json({ error: "invalid_size" });
+      }
+      const uploadId = await createMultipartUpload(config, key);
+      return res.status(200).json({
+        exists: false, uploadId,
+        chunkBytes: CHUNK_BYTES, partBytes: PART_BYTES, partCount,
+      });
+    }
+
+    if (action === "upload-chunk") {
+      if (!validSize(body.size) ||
+          typeof body.uploadId !== "string" || !body.uploadId ||
+          body.uploadId.length > 512 ||
+          typeof body.data !== "string") {
+        return res.status(400).json({ error: "invalid_chunk" });
+      }
+      const partCount = Math.ceil(body.size / PART_BYTES);
+      const partNumber = body.partNumber;
+      const subIndex = body.subIndex;
+      if (!Number.isInteger(partNumber) || partNumber < 1 ||
+          partNumber > partCount ||
+          !Number.isInteger(subIndex) || subIndex < 0 || subIndex > 1) {
+        return res.status(400).json({ error: "invalid_chunk" });
+      }
+      const partStart = (partNumber - 1) * PART_BYTES;
+      const partBytes = Math.min(PART_BYTES, body.size - partStart);
+      const subCount = Math.ceil(partBytes / CHUNK_BYTES);
+      if (subIndex >= subCount) {
+        return res.status(400).json({ error: "invalid_chunk" });
+      }
+      const expected = Math.min(
+        CHUNK_BYTES, partBytes - subIndex * CHUNK_BYTES);
+      if (body.data.length > Math.ceil(CHUNK_BYTES / 3) * 4 + 8) {
+        return res.status(400).json({ error: "invalid_chunk" });
+      }
+      const bytes = Buffer.from(body.data, "base64");
+      if (bytes.length !== expected) {
+        return res.status(400).json({ error: "invalid_chunk" });
+      }
+      if (subCount === 1) {
+        const etag = await uploadPart(
+          config, key, body.uploadId, partNumber, bytes);
+        return res.status(200).json({ partNumber, etag });
+      }
+      // Two sub-chunks make one >=5 MiB part: stage this half,
+      // and when the other half is already staged, join + upload.
+      const myTemp = tempChunkKey(
+        user.uid, hash, body.uploadId, partNumber, subIndex);
+      const otherTemp = tempChunkKey(
+        user.uid, hash, body.uploadId, partNumber, 1 - subIndex);
+      await putObject(config, myTemp, bytes);
+      const other = await getObjectBytes(config, otherTemp);
+      if (!other) {
+        return res.status(200).json(
+          { stored: true, partNumber, subIndex });
+      }
+      const part = subIndex === 0
+        ? Buffer.concat([bytes, other])
+        : Buffer.concat([other, bytes]);
+      if (part.length !== partBytes) {
+        return res.status(409).json({ error: "chunk_mismatch" });
+      }
+      const etag = await uploadPart(
+        config, key, body.uploadId, partNumber, part);
+      await Promise.all([
+        deleteObject(config, myTemp),
+        deleteObject(config, otherTemp),
+      ]);
+      return res.status(200).json({ partNumber, etag });
+    }
+
+    if (action === "upload-complete") {
+      if (!validSize(body.size) ||
+          typeof body.uploadId !== "string" || !body.uploadId ||
+          body.uploadId.length > 512 ||
+          !Array.isArray(body.parts)) {
+        return res.status(400).json({ error: "invalid_parts" });
+      }
+      const partCount = Math.ceil(body.size / PART_BYTES);
+      const seen = new Set();
+      for (const part of body.parts) {
+        if (!part || !Number.isInteger(part.partNumber) ||
+            part.partNumber < 1 || part.partNumber > partCount ||
+            seen.has(part.partNumber) ||
+            typeof part.etag !== "string" || !part.etag ||
+            part.etag.length > 128) {
+          return res.status(400).json({ error: "invalid_parts" });
+        }
+        seen.add(part.partNumber);
+      }
+      if (seen.size !== partCount) {
+        return res.status(400).json({ error: "invalid_parts" });
+      }
+      await completeMultipartUpload(
+        config, key, body.uploadId, body.parts);
+      const head = await headObject(config, key);
+      if (head.status !== 200 || head.size !== body.size) {
+        return res.status(409).json({ error: "upload_not_confirmed" });
+      }
+      return res.status(200).json({ ok: true, size: head.size });
+    }
+
+    if (action === "upload-abort") {
+      if (typeof body.uploadId !== "string" || !body.uploadId ||
+          body.uploadId.length > 512) {
+        return res.status(400).json({ error: "invalid_upload" });
+      }
+      await abortMultipartUpload(config, key, body.uploadId);
+      return res.status(200).json({ ok: true });
+    }
+
+    if (action === "download-range") {
+      const offset = body.offset;
+      const length = body.length;
+      if (!Number.isInteger(offset) || offset < 0 ||
+          offset > MAX_SIZE ||
+          !Number.isInteger(length) || length < 1 ||
+          length > DOWNLOAD_RANGE_BYTES) {
+        return res.status(400).json({ error: "invalid_range" });
+      }
+      const shelf = await firestoreGet(
+        config, idToken,
+        "users/" + encodeURIComponent(user.uid) + "/shelf/" + hash);
+      let allowed = shelf.status === 200;
+      if (!allowed) {
+        const shared = await firestoreGet(
+          config, idToken, "sharedBooks/" + hash);
+        allowed = shared.status === 200 &&
+          shared.fields && shared.fields.public === true;
+      }
+      if (!allowed) {
+        return res.status(403).json({ error: "not_allowed" });
+      }
+      const upstream = await s3Request(config, {
+        method: "GET", key,
+        headers: { range: "bytes=" + offset + "-" +
+                   (offset + length - 1) },
+      });
+      if (upstream.status === 416) {
+        return res.status(416).json({ error: "range_not_satisfiable" });
+      }
+      if (upstream.status !== 200 && upstream.status !== 206) {
+        return res.status(502).json({ error: "storage_error" });
+      }
+      let buf = Buffer.from(await upstream.arrayBuffer());
+      // Upstream ignored Range: slice the window ourselves.
+      if (upstream.status === 200 && offset > 0) {
+        buf = buf.subarray(offset, offset + length);
+      } else if (buf.length > length) {
+        buf = buf.subarray(0, length);
+      }
+      const contentRange = upstream.headers &&
+        upstream.headers.get
+        ? upstream.headers.get("content-range") : null;
+      const totalMatch = contentRange &&
+        /\/(\d+)$/.exec(contentRange);
+      if (res.setHeader) {
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Length", String(buf.length));
+        if (totalMatch) res.setHeader("X-Book-Total", totalMatch[1]);
+      }
+      return res.status(200).send(buf);
+    }
+
     if (action === "presign-download") {
       const shelf = await firestoreGet(
         config, idToken,
@@ -573,5 +885,13 @@ module.exports._test = {
   parseFirestoreValue,
   isConfigured,
   getConfig,
+  s3Request,
+  createMultipartUpload,
+  uploadPart,
+  completeMultipartUpload,
+  abortMultipartUpload,
+  tempChunkKey,
+  CHUNK_BYTES,
+  PART_BYTES,
   clearJwksCache: () => { jwksCache = { keys: null, expiresAt: 0 }; },
 };
