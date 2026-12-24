@@ -5,18 +5,16 @@
 //    URL (through /api/book-proxy for allowlisted hosts without CORS).
 //    NEVER put a paid book (e.g. Netzwerk neu) here.
 // 2. আমার বই — the signed-in user's OWN uploaded PDFs, private per
-//    account. Three homes, one shelf: (a) the user's own Google Drive
-//    (optional connect, drive.file scope only, token in memory only,
-//    read in our flip reader — never Drive's reader), (b) chunked
-//    base64 in Firestore users/{uid}/books/{bookId} + chunks
-//    subcollection, owner-only rules, as the always-available
-//    fallback, (c) Shared (js/shared-books.js): one stored copy per
-//    book, keyed by its hash, so re-uploading a known book uploads
-//    nothing; friends (added by friend code, never email) can share
-//    Shared books with each other. Drive/Firebase books stay visible
-//    to the owner only; a Shared book is readable only from the
-//    shelf of someone who uploaded it or accepted a share.
-//    Assembled PDFs are cached in memory only.
+//    account. Two homes, one shelf: (a) chunked base64 in Firestore
+//    users/{uid}/books/{bookId} + chunks subcollection, owner-only
+//    rules, as the always-available fallback, (b) Shared
+//    (js/shared-books.js): one stored copy per book, keyed by its
+//    hash, so re-uploading a known book uploads nothing; friends
+//    (added by friend code, never email) can share Shared books with
+//    each other. Firebase books stay visible to the owner only; a
+//    Shared book is readable only from the shelf of someone who
+//    uploaded it or accepted a share. Assembled PDFs are cached in
+//    memory only.
 //
 // Reader: PDF.js canvas pages, two-page spread on desktop (cover
 // single, then pairs), one page on mobile, premium 3D page-flip
@@ -26,7 +24,7 @@
 
 import {
   FIREBASE_MODE, listBooks, uploadBook, downloadBookChunks,
-  updateBookMeta, deleteBook, connectGoogleDrive,
+  updateBookMeta, deleteBook,
   getFirebaseIdToken, getSharedBookMeta, putSharedBookMeta,
   listShelfBooks, putShelfBook, updateShelfBook, deleteShelfBook,
   publishFriendCode, lookupFriendCode, listFriends, putFriend,
@@ -34,7 +32,6 @@ import {
   updateFriendRequest, createBookShare, listIncomingBookShares,
   updateBookShare,
 } from "./auth.js";
-import { createDriveClient } from "./drive.js";
 import {
   createSharedBooksClient, generateFriendCode, normalizeFriendCode,
 } from "./shared-books.js";
@@ -159,15 +156,7 @@ let confirmDeleteId = "";
 let renameId = "";
 let pendingDelete = null; // { uid, book, timer }
 const pdfCache = new Map(); // cacheKey -> { bytes, doc } memory only
-// Google Drive (optional): token + client live in memory ONLY, never
-// persisted. progress.driveConnected/drivePromptDismissed remember
-// the user's choice across visits; the token itself does not.
-let driveToken = "";
-let driveClient = null;
-let driveOwner = "";
-let driveExpired = false; // token died mid-session: offer reconnect
-let driveConnecting = false;
-let uploadDest = ""; // "drive" | "firebase" | "shared" ("" = default)
+let uploadDest = ""; // "firebase" | "shared" ("" = default)
 // Shared books + friends: status is fetched once per account and
 // cached; resetBooks() clears everything below on account switch.
 let sharedClient = null;
@@ -245,20 +234,12 @@ export function resetBooks() {
   if (pendingDelete) {
     clearTimeout(pendingDelete.timer);
     const { uid, book } = pendingDelete;
-    const client = driveClient;
     pendingDelete = null;
-    if (book.source === "drive" && client)
-      client.deleteBook(book.driveId).catch(() => {});
-    else if (book.source === "shared")
+    if (book.source === "shared")
       deleteShelfBook(uid, book.hash).catch(() => {});
     else
       deleteBook(uid, book.id, book.chunkCount).catch(() => {});
   }
-  driveToken = "";
-  driveClient = null;
-  driveOwner = "";
-  driveExpired = false;
-  driveConnecting = false;
   uploadDest = "";
   closeReader({ instant: true });
   for (const entry of pdfCache.values()) {
@@ -282,82 +263,6 @@ export function resetBooks() {
   friendCodeDraft = "";
   friendCodeOwner = "";
   sharePickerBookId = "";
-}
-
-// ---------- Google Drive connect (optional, per account) ----------
-export function driveIsConnected(user) {
-  return Boolean(driveToken && driveClient && user &&
-    driveOwner === user.uid);
-}
-
-function driveProgressFlag(key) {
-  const p = deps && deps.getProgress();
-  return Boolean(p && p[key]);
-}
-function setDriveProgressFlag(key, value) {
-  const p = deps && deps.getProgress();
-  if (!p) return;
-  p[key] = value;
-  deps.persist();
-}
-
-// Connect (or reconnect after expiry). Returns true on success.
-// The token stays in memory only; progress remembers just that the
-// user connected once, so later visits can offer a one-tap reconnect.
-export async function connectDrive(user) {
-  if (!user || driveConnecting) return false;
-  driveConnecting = true;
-  shelfError = "";
-  if (shelfTab === "mine") renderBooks();
-  try {
-    const token = await connectGoogleDrive();
-    if (!deps.getUser() || deps.getUser().uid !== user.uid) return false;
-    driveToken = token;
-    driveClient = createDriveClient({ token });
-    driveOwner = user.uid;
-    driveExpired = false;
-    uploadDest = "drive";
-    setDriveProgressFlag("driveConnected", true);
-    setDriveProgressFlag("drivePromptDismissed", false);
-    invalidateMyBooks(); // reload shelf merged with Drive books
-    deps.showToast("Google Drive connect হয়েছে ☁️ এখন বই তোমার Drive-এই থাকবে।");
-    renderBooks();
-    return true;
-  } catch (e) {
-    if (!deps.getUser() || deps.getUser().uid !== user.uid) return false;
-    shelfError = e && e.code === "drive_denied"
-      ? "Google Drive connect হয়নি। অনুমতি দিলে তোমার বই তোমার নিজের Drive-এ থাকবে — পরে আবার চেষ্টা করতে পারো।"
-      : "Google Drive connect করা গেল না। একটু পরে আবার চেষ্টা করো।";
-    renderBooks();
-    return false;
-  } finally {
-    driveConnecting = false;
-    if (shelfTab === "mine") renderBooks();
-  }
-}
-
-// A Drive call failed: expiry/denial clears the in-memory token and
-// turns the shelf card into a friendly reconnect offer.
-function noteDriveFailure(e) {
-  if (e && (e.code === "drive_expired" || e.code === "drive_denied")) {
-    driveToken = "";
-    driveClient = null;
-    driveExpired = true;
-    if (uploadDest === "drive") uploadDest = "";
-  }
-}
-
-function driveBookShape(f) {
-  return {
-    id: `drive:${f.driveId}`,
-    driveId: f.driveId,
-    source: "drive",
-    title: f.title || bookTitleFromFileName(f.name),
-    fileName: f.name,
-    size: f.size,
-    pages: f.pages || 0,
-    addedAt: f.addedAt || 0,
-  };
 }
 
 export function renderBooks() {
@@ -427,48 +332,18 @@ function renderMyShelf(user) {
     return;
   }
   ensureSharedStatus(user);
-  const connected = driveIsConnected(user);
   const shared = sharedReady(user);
   if (shared) { ensureFriendCode(user); loadFriends(user); }
-  const dest = uploadDest === "shared" && shared ? "shared"
-    : connected && uploadDest !== "firebase" ? "drive" : "firebase";
-  const showDriveCard = !connected &&
-    (driveExpired || !driveProgressFlag("drivePromptDismissed"));
-  const driveCardHtml = showDriveCard ? `
-    <div class="books-drive-card">
-      <div class="books-drive-icon" aria-hidden="true">☁️</div>
-      <div class="books-drive-body">
-        <h3>${driveExpired
-          ? "Google Drive আবার connect করো"
-          : driveProgressFlag("driveConnected")
-            ? "তোমার Drive-এর বই দেখতে আবার connect করো"
-            : "Google Drive connect করো"}</h3>
-        <p class="muted">${driveExpired
-          ? "Drive-এর অনুমতির সময় শেষ হয়ে গেছে। আবার connect করলেই তোমার Drive-এর বইগুলো ফিরে আসবে।"
-          : "বই তোমার নিজের Google Drive-এ থাকবে, জায়গা নিয়ে চিন্তা নেই। পড়া হবে এখানেই, আগের মতোই। শুধু এই app-এর যোগ করা বইগুলোই app দেখতে পাবে।"}</p>
-        <div class="book-actions">
-          <button class="btn btn-primary btn-small" id="book-drive-connect" type="button"
-            ${driveConnecting ? "disabled" : ""}>${driveConnecting
-              ? "Connect হচ্ছে…" : "☁️ Google Drive connect করো"}</button>
-          ${driveExpired ? "" : `<button class="btn btn-ghost btn-small"
-            id="book-drive-dismiss" type="button">আপাতত থাক, পরে connect করবো</button>`}
-        </div>
-      </div>
-    </div>` : "";
-  const destHtml = (connected || shared) ? `
+  const dest = uploadDest === "shared" && shared ? "shared" : "firebase";
+  const destHtml = shared ? `
       <div class="books-dest" role="group" aria-label="বই কোথায় থাকবে">
         <span class="books-dest-label">বই থাকবে:</span>
-        ${connected ? `<button class="books-dest-btn${dest === "drive" ? " active" : ""}" type="button"
-          data-upload-dest="drive" aria-pressed="${dest === "drive"}">☁️ আমার Google Drive</button>` : ""}
         <button class="books-dest-btn${dest === "firebase" ? " active" : ""}" type="button"
           data-upload-dest="firebase" aria-pressed="${dest === "firebase"}">এখানে (account-এ)</button>
-        ${shared ? `<button class="books-dest-btn${dest === "shared" ? " active" : ""}" type="button"
-          data-upload-dest="shared" aria-pressed="${dest === "shared"}">☁️ Shared</button>` : ""}
-      </div>` : (!showDriveCard ? `
-      <button class="btn btn-ghost btn-small" id="book-drive-connect" type="button"
-        ${driveConnecting ? "disabled" : ""}>${driveConnecting
-          ? "Connect হচ্ছে…" : "☁️ Google Drive connect করো"}</button>` : "");
-  const uploadHtml = driveCardHtml + `
+        <button class="books-dest-btn${dest === "shared" ? " active" : ""}" type="button"
+          data-upload-dest="shared" aria-pressed="${dest === "shared"}">☁️ Shared</button>
+      </div>` : "";
+  const uploadHtml = `
     <div class="books-upload">
       <input id="book-file-input" type="file" accept="application/pdf,.pdf" class="hidden"
         aria-label="PDF বই বেছে নাও">
@@ -507,8 +382,8 @@ function renderMyShelf(user) {
   const sharedCardHtml = !shared && sharedStatus === false &&
       sharedStatusOwner === user.uid ? `
     <div class="books-shared-card">
-      <div class="books-drive-icon" aria-hidden="true">☁️</div>
-      <div class="books-drive-body">
+      <div class="books-shared-icon" aria-hidden="true">☁️</div>
+      <div class="books-shared-body">
         <h3>☁️ Shared বই শীঘ্রই আসছে</h3>
         <p class="muted">বন্ধুদের সঙ্গে বই share করা, আর একই বই দুইবার না উঠিয়ে সরাসরি তোমার shelf-এ যোগ করা — এই সুবিধাটা শীঘ্রই আসছে।</p>
       </div>
@@ -523,9 +398,7 @@ function myBookCard(b) {
   const date = b.addedAt ? new Date(b.addedAt).toLocaleDateString("bn-BD",
     { day: "numeric", month: "long", year: "numeric" }) : "";
   const meta = [
-    b.source === "drive"
-      ? `<span class="book-drive-badge">☁️ Drive</span>`
-      : b.source === "shared"
+    b.source === "shared"
         ? `<span class="book-shared-badge">☁️ Shared</span>` : "",
     b.source === "shared" && b.via === "share" && b.fromName
       ? `🤝 ${esc(b.fromName)} share করেছে` : "",
@@ -569,49 +442,26 @@ function myBookCard(b) {
 async function loadMyBooks(uid) {
   const seq = ++myBooksLoadSeq;
   const user = deps.getUser();
-  const client = driveIsConnected(user) ? driveClient : null;
   const shared = sharedReady(user);
-  const [fbResult, driveResult, shelfResult] = await Promise.allSettled([
+  const [fbResult, shelfResult] = await Promise.allSettled([
     listBooks(uid),
-    client ? client.listBooks() : Promise.resolve([]),
     shared ? listShelfBooks(uid) : Promise.resolve([]),
   ]);
   if (seq !== myBooksLoadSeq) return; // a newer load superseded this one
   if (!deps.getUser() || deps.getUser().uid !== uid) return;
   const fbBooks = fbResult.status === "fulfilled" ? fbResult.value : [];
-  let driveBooks = [];
-  if (driveResult.status === "fulfilled") {
-    driveBooks = driveResult.value.map(driveBookShape);
-  } else {
-    noteDriveFailure(driveResult.reason);
-  }
   const sharedBooks = shelfResult.status === "fulfilled"
     ? shelfResult.value.map(sharedBookShape) : [];
-  myBooks = [...driveBooks, ...sharedBooks, ...fbBooks]
+  myBooks = [...sharedBooks, ...fbBooks]
     .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
   myBooksOwner = uid;
-  if (fbResult.status === "rejected" && !driveBooks.length &&
-      !sharedBooks.length)
-    shelfError = "বইগুলো আনা গেল না। একটু পরে আবার চেষ্টা করো।";
-  else if (driveResult.status === "rejected" &&
-      driveResult.reason &&
-      (driveResult.reason.code === "drive_expired" ||
-       driveResult.reason.code === "drive_denied"))
-    shelfError = "Drive-এর অনুমতির সময় শেষ। আবার connect করলেই Drive-এর বইগুলো আসবে।";
-  else shelfError = "";
+  shelfError = fbResult.status === "rejected" && !sharedBooks.length
+    ? "বইগুলো আনা গেল না। একটু পরে আবার চেষ্টা করো।" : "";
   if (shelfTab === "mine") renderBooks();
 }
 
 function wireMyShelf(user) {
   const shelf = $("books-shelf");
-  const connectBtn = $("book-drive-connect");
-  if (connectBtn) connectBtn.addEventListener("click",
-    () => connectDrive(user));
-  const dismissBtn = $("book-drive-dismiss");
-  if (dismissBtn) dismissBtn.addEventListener("click", () => {
-    setDriveProgressFlag("drivePromptDismissed", true);
-    renderBooks();
-  });
   shelf.querySelectorAll("[data-upload-dest]").forEach((btn) =>
     btn.addEventListener("click", () => {
       uploadDest = btn.dataset.uploadDest;
@@ -670,21 +520,14 @@ function wireMyShelf(user) {
       book.title = title;
       renderBooks();
       try {
-        if (book.source === "drive") {
-          if (!driveIsConnected(user)) throw new Error("drive_expired");
-          await driveClient.renameBook(book.driveId, title, book.pages);
-        } else if (book.source === "shared") {
+        if (book.source === "shared") {
           await updateShelfBook(user.uid, book.hash, { title });
         } else {
           await updateBookMeta(user.uid, book.id, { title });
         }
       } catch (e) {
-        noteDriveFailure(e);
         book.title = old;
-        shelfError = e && (e.code === "drive_expired" ||
-            e.message === "drive_expired")
-          ? "Drive-এর অনুমতির সময় শেষ। আবার connect করে নাম বদলাও।"
-          : "নামটা বদলানো গেল না। আবার চেষ্টা করো।";
+        shelfError = "নামটা বদলানো গেল না। আবার চেষ্টা করো।";
         renderBooks();
       }
     }));
@@ -701,14 +544,11 @@ function wireMyShelf(user) {
       if (!book) { renderBooks(); return; }
       myBooks = myBooks.filter((b) => b.id !== book.id);
       pdfCache.delete(`mine:${user.uid}:${book.id}`);
-      const client = driveClient;
       const timer = setTimeout(async () => {
         if (pendingDelete && pendingDelete.book.id === book.id)
           pendingDelete = null;
         try {
-          if (book.source === "drive") {
-            if (client) await client.deleteBook(book.driveId);
-          } else if (book.source === "shared") {
+          if (book.source === "shared") {
             // Only my shelf entry goes; the shared copy stays for
             // everyone else who has the book.
             await deleteShelfBook(user.uid, book.hash);
@@ -716,10 +556,7 @@ function wireMyShelf(user) {
             await deleteBook(user.uid, book.id, book.chunkCount);
           }
         } catch (e) {
-          noteDriveFailure(e);
-          if (book.source === "drive")
-            shelfError = "Drive থেকে বইটা মোছা গেল না। আবার connect করে চেষ্টা করো।";
-          else if (book.source === "shared")
+          if (book.source === "shared")
             shelfError = "বইটা shelf থেকে সরানো গেল না। আবার চেষ্টা করো।";
         }
         if (shelfTab === "mine") renderBooks();
@@ -827,28 +664,6 @@ async function addMyBook(user, file) {
       renderBooks();
       return;
     }
-    if (driveIsConnected(user) && uploadDest !== "firebase") {
-      // Default home when Drive is connected: the user's own Drive.
-      state.done = 0; state.total = file.size;
-      renderBooks();
-      const savedDrive = await driveClient.uploadBook(file, {
-        name: String(file.name).slice(0, 160), title, pages,
-      }, (done, total) => {
-        state.done = done; state.total = total;
-        const bar = document.querySelector(".books-progress-bar span");
-        const label = document.querySelector(".books-progress p");
-        const pct = total ? Math.round((done / total) * 100) : 0;
-        if (bar) bar.style.width = `${pct}%`;
-        if (label) label.textContent = `“${title}” Drive-এ যোগ হচ্ছে… ${bn(pct)}%`;
-      }, () => state.cancelled);
-      if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
-      uploading = null;
-      const saved = driveBookShape(savedDrive);
-      if (myBooks && myBooksOwner === user.uid) myBooks = [saved, ...myBooks];
-      deps.showToast(`“${title}” তোমার Drive-এ যোগ হয়েছে ☁️`);
-      renderBooks();
-      return;
-    }
     const chunks = await chunkBytesAsync(bytes, CHUNK_BYTES,
       () => state.cancelled);
     state.done = 0; state.total = chunks.length;
@@ -876,14 +691,11 @@ async function addMyBook(user, file) {
     renderBooks();
   } catch (e) {
     uploading = null;
-    noteDriveFailure(e);
     if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
     shelfError = (e && (e.message === "upload_cancelled" ||
         e.code === "upload_cancelled")) || state.cancelled
       ? "বই যোগ করা বাতিল হয়েছে।"
-      : e && (e.code === "drive_expired" || e.code === "drive_denied")
-        ? "Drive-এর অনুমতির সময় শেষ হয়ে গেছে। আবার connect করে বইটা যোগ করো, অথবা এখানে (account-এ) যোগ করো।"
-        : e && e.code === "not_configured"
+      : e && e.code === "not_configured"
           ? "Shared বই এখনো চালু হয়নি। একটু পরে আবার চেষ্টা করো।"
           : e && e.code === "not_allowed"
             ? "এই বইটা যোগ করার অনুমতি পাওয়া গেল না। আবার login করে চেষ্টা করো।"
@@ -937,7 +749,7 @@ function sharedBookShape(entry) {
 
 // Checked once per account, then cached. Any failure (not set up
 // yet, no connection) simply means "not ready": the shelf shows the
-// শীঘ্রই আসছে card and Drive/Firebase books work as before.
+// শীঘ্রই আসছে card and Firebase books work as before.
 function ensureSharedStatus(user) {
   if (!user) return;
   if (sharedStatusOwner === user.uid &&
@@ -1409,7 +1221,6 @@ async function openPublicBook(book) {
 }
 
 async function openMyBook(user, book) {
-  const client = driveClient;
   await openReader({
     key: book.id, title: book.title, ownerUid: user.uid,
     cacheKey: `mine:${user.uid}:${book.id}`,
@@ -1420,18 +1231,6 @@ async function openMyBook(user, book) {
           (done, total) =>
             onProgress(total ? Math.round((done / total) * 100) : 50));
       }
-      if (book.source === "drive") {
-        if (!driveIsConnected(user) || !client) {
-          driveExpired = true;
-          throw new Error("drive_expired");
-        }
-        try {
-          return await client.downloadBook(book.driveId, onProgress);
-        } catch (e) {
-          noteDriveFailure(e);
-          throw e;
-        }
-      }
       const chunks = await downloadBookChunks(
         user.uid, book.id, book.chunkCount,
         (done, total) => onProgress(Math.round((done / total) * 100)));
@@ -1440,11 +1239,7 @@ async function openMyBook(user, book) {
     onOpened: async (doc) => {
       if (book.pages !== doc.numPages) {
         book.pages = doc.numPages;
-        if (book.source === "drive") {
-          if (client && driveIsConnected(user))
-            client.renameBook(book.driveId, book.title, doc.numPages)
-              .catch(() => {});
-        } else if (book.source === "shared") {
+        if (book.source === "shared") {
           updateShelfBook(user.uid, book.hash, { pages: doc.numPages })
             .catch(() => {});
         } else {
@@ -1508,10 +1303,7 @@ async function openReader({ key, title, loadBytes, onOpened, ownerUid = "", cach
   } catch (e) {
     if (!reader.open || reader.key !== key) return;
     setReaderStatus(
-      e && (e.code === "drive_expired" || e.message === "drive_expired" ||
-        e.code === "drive_denied")
-        ? "Drive-এর অনুমতির সময় শেষ। বইটা বন্ধ করে আবার Google Drive connect করো, তারপর পড়ো।"
-        : e && e.code === "not_allowed"
+      e && e.code === "not_allowed"
           ? "এই বইটা পড়ার অনুমতি নেই। বন্ধু আবার share করলে পড়তে পারবে।"
           : "এই বইটা খোলা গেল না। একটু পরে আবার চেষ্টা করো।", null);
   }

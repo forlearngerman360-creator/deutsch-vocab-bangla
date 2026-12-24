@@ -129,64 +129,6 @@ export async function signInGoogle() {
   throw new Error("Demo mode-এ Google login নেই। Firebase connect করলে চালু হবে। আপাতত email দিয়ে account খোলো।");
 }
 
-// Connect Google Drive for the user's own private books. Asks Google
-// for the drive.file scope ONLY (files this app creates — never the
-// rest of their Drive) via a popup, reauthenticating the signed-in
-// user when there is one. Returns the OAuth access token; the caller
-// keeps it in memory only and must never persist it. Throws an error
-// with code "drive_denied" if the user declines the Drive permission
-// (or the OAuth consent screen does not offer it yet).
-export async function connectGoogleDrive() {
-  if (!FIREBASE_MODE)
-    throw new Error("আগে login করো, তারপর Google Drive connect করো।");
-  const { auth, authMod } = await loadFirebase();
-  const provider = new authMod.GoogleAuthProvider();
-  provider.addScope("https://www.googleapis.com/auth/drive.file");
-  let result;
-  try {
-    result = auth.currentUser
-      ? await authMod.reauthenticateWithPopup(auth.currentUser, provider)
-      : await authMod.signInWithPopup(auth, provider);
-  } catch (err) {
-    const code = err && err.code ? err.code : "";
-    if (code === "auth/popup-closed-by-user" ||
-        code === "auth/cancelled-popup-request" ||
-        code === "auth/popup-blocked") {
-      const denied = new Error("drive_denied");
-      denied.code = "drive_denied";
-      throw denied;
-    }
-    throw err;
-  }
-  const credential = authMod.GoogleAuthProvider.credentialFromResult(result);
-  const token = credential && credential.accessToken;
-  if (!token) {
-    const denied = new Error("drive_denied");
-    denied.code = "drive_denied";
-    throw denied;
-  }
-  // Confirm Google actually granted the Drive scope (the consent
-  // screen may not list it yet). Token goes only to Google itself.
-  try {
-    const info = await fetch(
-      "https://oauth2.googleapis.com/tokeninfo?access_token=" +
-        encodeURIComponent(token));
-    if (info.ok) {
-      const data = await info.json();
-      const scopes = String(data.scope || "").split(/\s+/);
-      if (!scopes.includes("https://www.googleapis.com/auth/drive.file")) {
-        const denied = new Error("drive_denied");
-        denied.code = "drive_denied";
-        throw denied;
-      }
-    }
-  } catch (err) {
-    if (err && err.code === "drive_denied") throw err;
-    // Tokeninfo unreachable: let the first Drive call decide.
-  }
-  return token;
-}
-
 // Link an email/password credential to the currently signed-in user
 // (e.g. after Google sign-in), so they can also log in with
 // email + password from then on.
