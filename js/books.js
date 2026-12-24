@@ -1955,7 +1955,9 @@ async function openMediaPlayer(item) {
   }
   if (!isAv) {
     body.innerHTML = `<iframe class="book-media-frame" src="${esc(url)}"
-      title="${esc(item.title)}" loading="lazy"></iframe>
+      title="${esc(item.title)}" loading="eager"
+      allow="autoplay; fullscreen" allowfullscreen
+      referrerpolicy="no-referrer-when-downgrade"></iframe>
       <p class="book-media-note">ভেতরে না খুললে
       <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">নতুন tab-এ খোলো ↗</a>
       · শেষ হলে ✕ চাপলেই বইয়ে ফিরবে।</p>`;
