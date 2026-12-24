@@ -117,7 +117,7 @@ if (app) {
     notice: "", verifySent: false, sending: false,
     announcementDraft: "", justVerifiedUid: "",
     accessHash: "", accessDraft: "", shelfEntries: null,
-    usernames: null, revokeConfirm: "",
+    usernames: null, revokeConfirm: "", publishConfirm: "",
   };
 
   function readUnlock() {
@@ -276,7 +276,7 @@ if (app) {
       return `<p class="muted">কোনো shared বই নেই।</p>`;
     return `<div class="list">${state.allBooks.map((b) => itemCard({
       cover: "📕", thumb: b.cover, title: b.title || "বই",
-      meta: [b.public ? "🌍 সবার জন্য" : "🔒 private",
+      meta: [b.public ? "🌍 সবার জন্য প্রকাশিত" : "🔒 private (প্রকাশিত না)",
         b.pages ? `${bn(b.pages)} পৃষ্ঠা` : "",
         b.size ? size(b.size) : "", `ref ${bn(b.refCount || 0)}`]
         .join(" · "),
@@ -284,7 +284,13 @@ if (app) {
           state.accessHash === b.hash ? "🔑 Access বন্ধ করো"
             : "🔑 Access দাও / দেখো", true) +
         (b.public
-          ? actionBtn("unpublish-book", b.hash, "🚫 Unpublish") : "") +
+          ? actionBtn("unpublish-book", b.hash, "🚫 Unpublish")
+          : state.publishConfirm === b.hash
+            ? actionBtn("publish-book", b.hash,
+                "সত্যি সবার জন্য প্রকাশ করবে?", true) +
+              actionBtn("publish-cancel", b.hash, "না")
+            : actionBtn("publish-ask", b.hash,
+                "🌍 সবার জন্য প্রকাশ করো")) +
         (state.accessHash === b.hash ? accessHtml(b) : ""),
     })).join("")}</div>`;
   }
@@ -559,10 +565,33 @@ if (app) {
       if (input) input.focus();
       return;
     }
+    if (action === "publish-ask") {
+      state.publishConfirm = id;
+      state.error = ""; state.notice = "";
+      render();
+      return;
+    }
+    if (action === "publish-cancel") {
+      state.publishConfirm = "";
+      render();
+      return;
+    }
     state.busy = id; state.error = ""; state.notice = "";
     render();
     try {
-      if (action === "approve") {
+      if (action === "publish-book") {
+        // Direct publish by admin — no uploader request needed.
+        // Rules: sharedBooks public flip is isFreshAdmin only.
+        await setSharedBookPublic(id, true);
+        const req = (state.requests || [])
+          .find((r) => r.hash === id && r.status === "pending");
+        if (req) await updatePublicRequest(id, { status: "approved",
+          reviewedAt: Date.now(), reviewedBy: state.user.uid });
+        state.publishConfirm = "";
+        state.allBooks = null;
+        state.notice = "🌍 বইটা সবার জন্য প্রকাশিত হয়েছে — " +
+          "“সবার জন্য বই” shelf-এ সবাই দেখতে পাবে।";
+      } else if (action === "approve") {
         await setSharedBookPublic(id, true);
         await updatePublicRequest(id, { status: "approved",
           reviewedAt: Date.now(), reviewedBy: state.user.uid });
