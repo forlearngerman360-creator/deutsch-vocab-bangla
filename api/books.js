@@ -653,13 +653,24 @@ async function handler(req, res) {
       // must never block an upload.
       return res.status(200).json({
         exists: head.status === 200,
-        meta: meta.status === 200 ? meta.fields : null,
+        // Dedupe info only: never leak addedBy/refCount/public.
+        meta: meta.status === 200 && meta.fields ? {
+          title: meta.fields.title, size: meta.fields.size,
+          pages: meta.fields.pages, cover: meta.fields.cover,
+          coverRatioMilli: meta.fields.coverRatioMilli,
+        } : null,
       });
     }
 
     if (action === "presign-upload") {
       if (!validSize(body.size)) {
         return res.status(400).json({ error: "invalid_size" });
+      }
+      // Never hand out a PUT URL for an existing book: that would
+      // let any signed-in user overwrite someone else's PDF.
+      const existing = await headObject(config, key);
+      if (existing.status === 200) {
+        return res.status(409).json({ error: "already_exists" });
       }
       const url = presignUrl({ method: "PUT", key,
                                expiresIn: UPLOAD_EXPIRES, config });
@@ -787,6 +798,17 @@ async function handler(req, res) {
       }
       if (seen.size !== partCount) {
         return res.status(400).json({ error: "invalid_parts" });
+      }
+      // Completing a multipart upload overwrites the key: refuse
+      // if the book already exists (someone else's copy / race),
+      // aborting the staged upload instead of replacing it.
+      const before = await headObject(config, key);
+      if (before.status === 200) {
+        await abortMultipartUpload(config, key, body.uploadId)
+          .catch(() => {});
+        if (before.size === body.size)
+          return res.status(200).json({ ok: true, size: before.size });
+        return res.status(409).json({ error: "already_exists" });
       }
       await completeMultipartUpload(
         config, key, body.uploadId, body.parts);

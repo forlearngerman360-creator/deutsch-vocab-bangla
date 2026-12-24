@@ -2129,6 +2129,9 @@ function wireSharing(user, shelf) {
         size: share.size || (meta && meta.size) || 0,
         pages: share.pages || (meta && meta.pages) || 0,
         via: "share",
+        // Rules verify this share really was sent to me for this
+        // hash before the shelf entry (download access) is allowed.
+        shareId: share.id,
         ownerUid: (meta && meta.addedBy) || share.fromUid || "",
         fromName: String(share.fromName || "").slice(0, 40),
         addedAt: Date.now(),

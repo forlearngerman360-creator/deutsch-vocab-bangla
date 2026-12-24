@@ -196,6 +196,23 @@ r = await worker.fetch(req("/api/books", { method: "POST", headers: admin,
     key: "tmp/staging" }) }), ENV);
 ok("admin-download rejects non-book key", r.status === 400);
 
+// Security: presign-upload must not overwrite an existing book"
+r = await worker.fetch(req("/api/books", { method: "POST", headers: auth,
+  body: JSON.stringify({ action: "presign-upload", hash: HASH,
+    size: 1000 }) }), ENV);
+ok("presign-upload existing book 409 (no overwrite)", r.status === 409);
+
+// Security: admin token brute-force brake (10 failures -> 429)
+let lastStatus = 0;
+for (let i = 0; i < 11; i++) {
+  r = await worker.fetch(req("/api/books", { method: "POST",
+    headers: { "x-admin-token": "wrong-" + i,
+      "cf-connecting-ip": "203.0.113.9" },
+    body: JSON.stringify({ action: "admin-list" }) }), ENV);
+  lastStatus = r.status;
+}
+ok("admin token brute force 429 after 10 failures", lastStatus === 429);
+
 // Buffer shim base64 roundtrip
 ok("buffer base64", _test.Buffer.from("aGVsbG8=", "base64")
   .toString("utf8") === "hello");

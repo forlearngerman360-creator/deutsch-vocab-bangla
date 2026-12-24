@@ -52,10 +52,27 @@ service cloud.firestore {
     // an emailed verification link to the admin Gmail before it
     // unlocks; these rules are the real enforcement for writes.
     function isAdmin() {
+      // Bound to BOTH the @alamin claim and the admin Gmail, so
+      // claiming/releasing the username alone can never make
+      // another account admin.
       return request.auth != null
+        && request.auth.token.email == 'forlearngerman360@gmail.com'
+        && request.auth.token.email_verified == true
         && exists(/databases/$(database)/documents/usernames/alamin)
         && get(/databases/$(database)/documents/usernames/alamin)
              .data.uid == request.auth.uid;
+    }
+    // Privileged WRITES also need a fresh sign-in (the emailed
+    // verification link refreshes auth_time; panel unlock is
+    // 15 minutes). A stolen old session cannot approve/grant/
+    // announce even though it is still signed in as admin.
+    function isFreshAdmin() {
+      return isAdmin()
+        && request.auth.token.auth_time is int
+        && request.time.toMillis() / 1000
+             - request.auth.token.auth_time <= 1200
+        && request.auth.token.auth_time
+             - request.time.toMillis() / 1000 <= 300;
     }
     function validCover(data) {
       return !('cover' in data)
@@ -158,7 +175,15 @@ service cloud.firestore {
     // user can dedupe an upload / see the public shelf; the PDF itself
     // is only handed out by api/books after its own authorisation check.
     match /sharedBooks/{hash} {
-      allow read: if request.auth != null;
+      // get: knowing the SHA-256 hash is the capability (dedupe).
+      // list: only public books, my own, or admin — otherwise any
+      // signed-in user could enumerate every private book's hash
+      // and forge a shelf entry for it.
+      allow get: if request.auth != null;
+      allow list: if isAdmin();
+      allow list: if request.auth != null
+        && (resource.data['public'] == true
+            || resource.data.addedBy == request.auth.uid);
       allow create: if request.auth != null
         && hash.matches('^[a-f0-9]{64}$')
         && request.resource.data.keys().hasOnly(
@@ -223,7 +248,7 @@ service cloud.firestore {
         && request.resource.data.refCount >= 0
         && request.resource.data['public'] is bool
         && (request.resource.data['public'] == resource.data['public']
-            || isAdmin())
+            || isFreshAdmin())
         && request.resource.data.refCount >= resource.data.refCount - 1
         && request.resource.data.refCount <= resource.data.refCount + 1
         && ((request.resource.data.get('cover', '') ==
@@ -258,13 +283,15 @@ service cloud.firestore {
       // become the uploader, and cannot re-share (see shares
       // create). Only via 'upload' rows may change title/cover on
       // their own shelf.
-      allow read, delete: if request.auth != null
+      allow read: if request.auth != null
         && (request.auth.uid == uid || isAdmin());
+      allow delete: if request.auth != null
+        && (request.auth.uid == uid || isFreshAdmin());
       // Admin grant: direct access, no accept step. Only via
       // 'admin', and title/size/pages/ownerUid must match the
       // shared book's own metadata, so a grant cannot invent a
       // book or a different owner.
-      allow create: if isAdmin()
+      allow create: if isFreshAdmin()
         && hash.matches('^[a-f0-9]{64}$')
         && request.resource.data.keys().hasOnly(
              ['title', 'size', 'pages', 'addedAt', 'via', 'ownerUid',
@@ -300,7 +327,7 @@ service cloud.firestore {
         && hash.matches('^[a-f0-9]{64}$')
         && request.resource.data.keys().hasOnly(
              ['title', 'size', 'pages', 'addedAt', 'via', 'ownerUid',
-              'fromName', 'cover', 'coverRatioMilli'])
+              'fromName', 'cover', 'coverRatioMilli', 'shareId'])
         && request.resource.data.keys().hasAll(
              ['title', 'size', 'pages', 'addedAt', 'via'])
         && request.resource.data.title is string
@@ -315,6 +342,35 @@ service cloud.firestore {
         && request.resource.data.addedAt is int
         && request.resource.data.addedAt > 0
         && request.resource.data.via in ['upload', 'share']
+        // via 'share': a real share to ME for THIS hash must exist
+        // (shareId is written by the accept flow). Forging a shelf
+        // entry for someone else's private book is denied.
+        && (request.resource.data.via != 'share'
+            || ('shareId' in request.resource.data
+                && request.resource.data.shareId is string
+                && request.resource.data.shareId.size() <= 200
+                && exists(/databases/$(database)/documents/shares/$(request.resource.data.shareId))
+                && get(/databases/$(database)/documents/shares/$(request.resource.data.shareId))
+                     .data.toUid == request.auth.uid
+                && get(/databases/$(database)/documents/shares/$(request.resource.data.shareId))
+                     .data.hash == hash
+                && get(/databases/$(database)/documents/shares/$(request.resource.data.shareId))
+                     .data.status in ['pending', 'accepted']))
+        // via 'upload': if shared meta exists, ownerUid/size must
+        // match it (no claiming to be the uploader of a book that
+        // is not mine); if meta is missing (best-effort write
+        // failed), only as my own upload.
+        && (request.resource.data.via != 'upload'
+            || (exists(/databases/$(database)/documents/sharedBooks/$(hash))
+                && request.resource.data.get('ownerUid', '') ==
+                     get(/databases/$(database)/documents/sharedBooks/$(hash))
+                       .data.addedBy
+                && request.resource.data.size ==
+                     get(/databases/$(database)/documents/sharedBooks/$(hash))
+                       .data.size)
+            || (!exists(/databases/$(database)/documents/sharedBooks/$(hash))
+                && request.resource.data.get('ownerUid', request.auth.uid)
+                     == request.auth.uid))
         && (!('ownerUid' in request.resource.data)
             || (request.resource.data.ownerUid is string
                 && request.resource.data.ownerUid.size() <= 128))
@@ -335,10 +391,12 @@ service cloud.firestore {
         && hash.matches('^[a-f0-9]{64}$')
         && request.resource.data.keys().hasOnly(
              ['title', 'size', 'pages', 'addedAt', 'via', 'ownerUid',
-              'fromName', 'cover', 'coverRatioMilli'])
+              'fromName', 'cover', 'coverRatioMilli', 'shareId'])
         && request.resource.data.keys().hasAll(
              ['title', 'size', 'pages', 'addedAt', 'via'])
         && request.resource.data.via == resource.data.via
+        && request.resource.data.get('shareId', '') ==
+             resource.data.get('shareId', '')
         && (resource.data.get('ownerUid', '') == ''
             || request.resource.data.get('ownerUid', '') ==
                  resource.data.get('ownerUid', ''))
@@ -551,7 +609,10 @@ service cloud.firestore {
     // read so friends can find each other; only the owner writes it.
     match /usernames/{username} {
       allow read: if request.auth != null;
+      // 'alamin' is the admin identity: it already exists, so a
+      // create can only be a takeover attempt after a release.
       allow create: if request.auth != null
+        && username != 'alamin'
         && username.matches('^[a-z][a-z0-9_]{2,19}$')
         && request.resource.data.keys().hasOnly(['uid', 'name', 'updatedAt'])
         && request.resource.data.keys().hasAll(['uid', 'name', 'updatedAt'])
@@ -570,6 +631,7 @@ service cloud.firestore {
         && request.resource.data.updatedAt is int
         && request.resource.data.updatedAt > 0;
       allow delete: if request.auth != null
+        && username != 'alamin'
         && resource.data.uid == request.auth.uid;
     }
 
@@ -635,8 +697,11 @@ service cloud.firestore {
 
     // Public-book requests: uploader asks, admin decides.
     match /publicRequests/{hash} {
-      allow read: if request.auth != null
+      allow get: if request.auth != null
         && (isAdmin() || resource.data.requestedBy == request.auth.uid);
+      allow list: if isAdmin();
+      allow list: if request.auth != null
+        && resource.data.requestedBy == request.auth.uid;
       allow create: if request.auth != null
         && hash.matches('^[a-f0-9]{64}$')
         && request.resource.data.keys().hasOnly(
@@ -651,6 +716,15 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/sharedBooks/$(hash))
         && get(/databases/$(database)/documents/sharedBooks/$(hash))
              .data.addedBy == request.auth.uid
+        && request.resource.data.title ==
+             get(/databases/$(database)/documents/sharedBooks/$(hash))
+               .data.title
+        && request.resource.data.size ==
+             get(/databases/$(database)/documents/sharedBooks/$(hash))
+               .data.size
+        && request.resource.data.pages ==
+             get(/databases/$(database)/documents/sharedBooks/$(hash))
+               .data.pages
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 120
@@ -679,7 +753,7 @@ service cloud.firestore {
               'reviewedAt', 'reviewedBy'])
         && request.resource.data.requestedBy == resource.data.requestedBy
         && request.resource.data.username == resource.data.username
-        && ((isAdmin()
+        && ((isFreshAdmin()
              && ((resource.data.status == 'pending'
                   && request.resource.data.status in ['approved', 'rejected'])
                  || (resource.data.status == 'approved'
@@ -689,13 +763,26 @@ service cloud.firestore {
              && request.resource.data.pages == resource.data.pages
              && request.resource.data.createdAt == resource.data.createdAt
              && request.resource.data.get('cover', '') ==
-                  resource.data.get('cover', ''))
+                  resource.data.get('cover', '')
+             && request.resource.data.get('coverRatioMilli', 0) ==
+                  resource.data.get('coverRatioMilli', 0)
+             && request.resource.data.get('reviewedBy', '') ==
+                  request.auth.uid)
             || (resource.data.requestedBy == request.auth.uid
                 && resource.data.status in ['rejected', 'unpublished']
                 && request.resource.data.status == 'pending'
                 && exists(/databases/$(database)/documents/sharedBooks/$(hash))
                 && get(/databases/$(database)/documents/sharedBooks/$(hash))
-                     .data.addedBy == request.auth.uid))
+                     .data.addedBy == request.auth.uid
+                && request.resource.data.title ==
+                     get(/databases/$(database)/documents/sharedBooks/$(hash))
+                       .data.title
+                && request.resource.data.size ==
+                     get(/databases/$(database)/documents/sharedBooks/$(hash))
+                       .data.size
+                && request.resource.data.pages ==
+                     get(/databases/$(database)/documents/sharedBooks/$(hash))
+                       .data.pages))
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 120
@@ -707,13 +794,14 @@ service cloud.firestore {
         && request.resource.data.pages <= 10000
         && validCover(request.resource.data);
       allow delete: if request.auth != null
-        && (isAdmin() || resource.data.requestedBy == request.auth.uid);
+        && (isFreshAdmin()
+            || resource.data.requestedBy == request.auth.uid);
     }
 
     // Announcements: admin writes, signed-in users read.
     match /announcements/{id} {
       allow read: if request.auth != null;
-      allow create, update: if isAdmin()
+      allow create, update: if isFreshAdmin()
         && request.resource.data.keys().hasOnly(
              ['text', 'active', 'createdAt', 'createdBy'])
         && request.resource.data.keys().hasAll(
@@ -725,7 +813,7 @@ service cloud.firestore {
         && request.resource.data.createdAt is int
         && request.resource.data.createdAt > 0
         && request.resource.data.createdBy == request.auth.uid;
-      allow delete: if isAdmin();
+      allow delete: if isFreshAdmin();
     }
 
     // Admin access list: read every user's shelf in one

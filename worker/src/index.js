@@ -1552,6 +1552,23 @@ async function adminListBooks(config, continuationToken) {
 
 // Constant-time-ish token check: compare SHA-256 digests bytewise so
 // neither length nor prefix leaks through timing.
+// Brute-force brake for the admin token: per-IP failed attempts
+// in this isolate. Token is 32 random bytes, this is belt+braces.
+const adminFailures = new Map();
+function adminRateLimited(ip) {
+  const now = Date.now();
+  const rec = adminFailures.get(ip);
+  if (!rec || rec.until < now) return false;
+  return rec.count >= 10;
+}
+function adminNoteFailure(ip) {
+  const now = Date.now();
+  const rec = adminFailures.get(ip);
+  if (!rec || rec.until < now)
+    adminFailures.set(ip, { count: 1, until: now + 10 * 60 * 1000 });
+  else rec.count++;
+  if (adminFailures.size > 1000) adminFailures.clear();
+}
 async function adminTokenOk(given, expected) {
   if (!given || !expected) return false;
   const [a, b] = await Promise.all([sha256Hex(given), sha256Hex(expected)]);
@@ -1647,7 +1664,14 @@ async function booksHandler(req, res) {
     const given = String((req.headers &&
       (req.headers["x-admin-token"] ||
        req.headers["X-Admin-Token"])) || "");
+    const adminIp = String((req.headers &&
+      (req.headers["cf-connecting-ip"] ||
+       req.headers["x-forwarded-for"])) || "unknown");
+    if (adminRateLimited(adminIp)) {
+      return res.status(429).json({ error: "too_many_attempts" });
+    }
     if (!await adminTokenOk(given, config.adminToken)) {
+      adminNoteFailure(adminIp);
       return res.status(401).json({ error: "unauthorized" });
     }
     if (!isConfigured(config)) {
@@ -1778,13 +1802,24 @@ async function booksHandler(req, res) {
       // must never block an upload.
       return res.status(200).json({
         exists: head.status === 200,
-        meta: meta.status === 200 ? meta.fields : null,
+        // Dedupe info only: never leak addedBy/refCount/public.
+        meta: meta.status === 200 && meta.fields ? {
+          title: meta.fields.title, size: meta.fields.size,
+          pages: meta.fields.pages, cover: meta.fields.cover,
+          coverRatioMilli: meta.fields.coverRatioMilli,
+        } : null,
       });
     }
 
     if (action === "presign-upload") {
       if (!validSize(body.size)) {
         return res.status(400).json({ error: "invalid_size" });
+      }
+      // Never hand out a PUT URL for an existing book: that would
+      // let any signed-in user overwrite someone else's PDF.
+      const existing = await headObject(config, key);
+      if (existing.status === 200) {
+        return res.status(409).json({ error: "already_exists" });
       }
       const url = await presignUrl({ method: "PUT", key,
                                expiresIn: UPLOAD_EXPIRES, config });
@@ -1912,6 +1947,17 @@ async function booksHandler(req, res) {
       }
       if (seen.size !== partCount) {
         return res.status(400).json({ error: "invalid_parts" });
+      }
+      // Completing a multipart upload overwrites the key: refuse
+      // if the book already exists (someone else's copy / race),
+      // aborting the staged upload instead of replacing it.
+      const before = await headObject(config, key);
+      if (before.status === 200) {
+        await abortMultipartUpload(config, key, body.uploadId)
+          .catch(() => {});
+        if (before.size === body.size)
+          return res.status(200).json({ ok: true, size: before.size });
+        return res.status(409).json({ error: "already_exists" });
       }
       await completeMultipartUpload(
         config, key, body.uploadId, body.parts);
