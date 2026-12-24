@@ -3496,3 +3496,54 @@ body.book-reader-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .book-corner { transition: none; }
 }
+
+/* ===== Real page curl + sharp zoom =====
+   The turning sheet folds along a diagonal fold line: flat front
+   clipped at the fold, backside flap reflected across it, shadow
+   cast on the revealed page, ridge highlight on the fold. JS sets
+   clip-path polygons + the flap reflection matrix per frame. */
+.book-page-canvas { image-rendering: auto; }
+.book-curl {
+  z-index: 5; pointer-events: none; overflow: visible;
+  transform: none; transform-style: flat;
+}
+.book-curl-front, .book-curl-flap {
+  position: absolute; inset: 0; overflow: hidden; background: #fff;
+  will-change: clip-path;
+}
+.book-curl-front { z-index: 2; }
+.book-curl-front .book-page-canvas,
+.book-curl-back-inner .book-page-canvas {
+  width: 100%; height: 100%; display: block;
+}
+.book-curl-front-shade, .book-curl-flap-shade {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+}
+.book-curl-flap {
+  z-index: 3; transform-origin: 0 0; will-change: transform, clip-path;
+}
+.book-curl-back-inner {
+  position: absolute; inset: 0; transform: scaleX(-1);
+  background: #fff;
+}
+/* Mobile single-page peel: flap is the sheet's own backside, so
+   the print shows through faintly like real paper. */
+.book-curl-back-inner.is-show-through .book-page-canvas {
+  opacity: .38; filter: brightness(1.06) saturate(.55);
+}
+.book-curl-back-inner.is-show-through {
+  background: linear-gradient(160deg, #fffdf4, #f3ecd8);
+}
+.book-curl-shadow {
+  position: absolute; top: 0; bottom: 0; left: -100%; width: 300%;
+  z-index: 1; pointer-events: none; opacity: 0;
+  filter: blur(5px); will-change: clip-path, opacity;
+}
+.book-curl-foldline {
+  position: absolute; left: 0; top: 0; height: 3px; z-index: 4;
+  transform-origin: 0 50%; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg,
+    rgba(60,48,16,.38), rgba(255,255,255,.75) 45%,
+    rgba(60,48,16,.30));
+  border-radius: 2px;
+}

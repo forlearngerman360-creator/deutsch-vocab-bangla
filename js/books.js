@@ -20,8 +20,12 @@
 //
 // Reader: FlipHTML5-style flipbook — hard cover board, page-edge
 // stacks that thicken/thin with progress, spine shadow, corner
-// hover lift, drag-from-corner curl following the finger (rotateY +
-// skew + moving shade + cast shadow), two-page spread on desktop
+// hover lift, real page curl: grabbing a corner/edge folds the
+// page along the perpendicular bisector between the grabbed point
+// and the pointer (front clipped, backside flap reflected across
+// the fold, shadow along the fold) like FlipHTML5. Pages render
+// sharp at display size x DPR x zoom (re-rendered on zoom end, so
+// zooming never just stretches a fit-size canvas), two-page spread
 // (cover single, then pairs), one book-like page on mobile, pinch /
 // double-tap zoom + pan, bottom toolbar (close, prev/next, page
 // x/y, jump, zoom, fullscreen), last page remembered per book.
@@ -234,12 +238,14 @@ export function curlSkew(progress, direction, amount = 0.5) {
   const a = Math.max(0, Math.min(1, Number(amount) || 0));
   return (direction > 0 ? 1 : -1) * Math.sin(Math.PI * p) * 7 * a;
 }
-// Release: complete the turn past 35%, or on a flick toward the turn
-// (velocity in px/ms, signed like dx); otherwise spring back.
+// Release: progress is the grabbed corner's travel as a fraction
+// of its full 2-page-width journey; complete past 20% (corner well
+// past the page's middle), or on a flick toward the turn (velocity
+// in px/ms, signed like dx); otherwise spring back.
 export function dragReleaseCompletes(progress, velocity, direction) {
   const toward = direction > 0 ? -(Number(velocity) || 0)
     : (Number(velocity) || 0);
-  return progress >= 0.35 || (progress > 0.04 && toward > 0.45);
+  return progress >= 0.20 || (progress > 0.03 && toward > 0.45);
 }
 // Keep the zoomed book covering the stage: pan is clamped so an edge
 // never drifts inside the stage. At zoom 1 pan is always 0.
@@ -265,6 +271,144 @@ export function zoomAtPoint(state, nextScale, pointX, pointY) {
     x: pointX - (pointX - (Number(state.x) || 0)) * ratio,
     y: pointY - (pointY - (Number(state.y) || 0)) * ratio,
   };
+}
+
+
+// ---------- Sharp rendering scale (unit-tested) ----------
+// Canvas pixels per CSS pixel: supersample at least 2x on open (so
+// text is crisp even on 1x displays), scale with DPR and current
+// zoom, cap at 4x and at 4096px per canvas side. Zooming therefore
+// re-renders the PDF sharp instead of stretching a fit-size canvas
+// (the reported blurry/compressed zoom).
+export const READER_MAX_RENDER_FACTOR = 4;
+export const READER_MAX_CANVAS_SIDE = 4096;
+export function renderFactorFor(zoom, dpr) {
+  const z = clampZoom(zoom);
+  const d = Math.max(1, Math.min(3, Number(dpr) || 1));
+  return Math.min(READER_MAX_RENDER_FACTOR, Math.max(2, d * z));
+}
+// Bucket quality to half steps so pinch zoom does not spawn a new
+// cached canvas for every tiny scale change.
+export function qualityBucketFor(zoom, dpr) {
+  return Math.ceil(renderFactorFor(zoom, dpr) * 2) / 2;
+}
+export function renderScaleFor(pageW, pageH, baseW, baseH, zoom, dpr) {
+  const bw = Math.max(1, Number(baseW) || 1);
+  const bh = Math.max(1, Number(baseH) || 1);
+  let factor = qualityBucketFor(zoom, dpr);
+  const w = Math.max(1, Number(pageW) || 1);
+  const h = Math.max(1, Number(pageH) || 1);
+  factor = Math.min(factor,
+    READER_MAX_CANVAS_SIDE / w, READER_MAX_CANVAS_SIDE / h);
+  factor = Math.max(0.5, factor);
+  return {
+    factor,
+    scale: (w / bw) * factor,
+    canvasW: Math.min(READER_MAX_CANVAS_SIDE, Math.floor(w * factor)),
+    canvasH: Math.min(READER_MAX_CANVAS_SIDE,
+      Math.floor(bh * (w / bw) * factor)),
+  };
+}
+
+// ---------- Real page-curl fold geometry (unit-tested) ----------
+// Grabbed point G on the page edge, pointer P where the finger has
+// dragged it. The fold line is the perpendicular bisector of G->P:
+// paper on the spine side of it stays flat (front polygon = page
+// rect clipped to that half-plane), paper past it folds over —
+// reflected across the fold line, so G lands exactly on P and the
+// backside of the sheet shows in the reflected flap polygon, with
+// the page underneath revealed where the flap has lifted away.
+function clipHalfPlane(poly, mid, nx, ny, keepSign) {
+  const out = [];
+  const dist = (pt) => ((pt.x - mid.x) * nx + (pt.y - mid.y) * ny)
+    * keepSign;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const da = dist(a);
+    const db = dist(b);
+    if (da <= 0) out.push(a);
+    if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+      const t = da / (da - db);
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    }
+  }
+  return out;
+}
+export function foldGeometry(w, h, grab, pointer) {
+  const W = Math.max(1, Number(w) || 1);
+  const H = Math.max(1, Number(h) || 1);
+  const rect = [
+    { x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H },
+  ];
+  const dx = pointer.x - grab.x;
+  const dy = pointer.y - grab.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.5) {
+    return {
+      folded: false, front: rect, flap: [], foldedRegion: [],
+      mid: { x: grab.x, y: grab.y }, normal: { x: 0, y: 0 },
+      foldDir: { x: 0, y: 1 }, segment: null,
+      matrix: [1, 0, 0, 1, 0, 0], progress: 0,
+    };
+  }
+  const nx = dx / len;
+  const ny = dy / len;
+  const mid = { x: (grab.x + pointer.x) / 2, y: (grab.y + pointer.y) / 2 };
+  // Grabbed corner sits at (G-mid).n = -len/2, so the folded
+  // region is the (X-mid).n <= 0 side (same side as the corner);
+  // the flat front remaining on the spine side is >= 0.
+  const front = clipHalfPlane(rect, mid, nx, ny, -1);
+  const foldedRegion = clipHalfPlane(rect, mid, nx, ny, 1);
+  // Reflection across the fold line (direction u perpendicular n):
+  // R = 2uu^T - I, t = mid - R*mid. Maps grab -> pointer exactly.
+  const ux = -ny;
+  const uy = nx;
+  const a = 2 * ux * ux - 1;
+  const b = 2 * ux * uy;
+  const d = 2 * uy * uy - 1;
+  const e = mid.x - (a * mid.x + b * mid.y);
+  const f = mid.y - (b * mid.x + d * mid.y);
+  const reflect = (pt) => ({
+    x: a * pt.x + b * pt.y + e,
+    y: b * pt.x + d * pt.y + f,
+  });
+  const flap = foldedRegion.map(reflect);
+  // Fold segment: where the fold line crosses the page rect (the
+  // shared edge of front and flap), for the fold highlight/shadow.
+  let segment = null;
+  const hits = [];
+  for (let i = 0; i < rect.length; i++) {
+    const p1 = rect[i];
+    const p2 = rect[(i + 1) % rect.length];
+    const d1 = (p1.x - mid.x) * nx + (p1.y - mid.y) * ny;
+    const d2 = (p2.x - mid.x) * nx + (p2.y - mid.y) * ny;
+    if (Math.abs(d1) < 0.01) hits.push(p1);
+    if ((d1 < 0 && d2 > 0) || (d1 > 0 && d2 < 0)) {
+      const t = d1 / (d1 - d2);
+      hits.push({ x: p1.x + (p2.x - p1.x) * t,
+        y: p1.y + (p2.y - p1.y) * t });
+    }
+  }
+  const uniq = hits.filter((pt, i) =>
+    hits.findIndex((q) => Math.hypot(q.x - pt.x, q.y - pt.y) < 0.5) === i);
+  if (uniq.length >= 2) segment = [uniq[0], uniq[1]];
+  return {
+    folded: true, front, flap, foldedRegion, mid,
+    normal: { x: nx, y: ny }, foldDir: { x: ux, y: uy },
+    segment, matrix: [a, b, b, d, e, f],
+    progress: Math.min(1, len / (2 * W)),
+  };
+}
+export function polygonCss(poly, offsetX = 0) {
+  if (!poly || !poly.length) return "polygon(0 0, 0 0, 0 0)";
+  return "polygon(" + poly.map((pt) =>
+    `${(pt.x + offsetX).toFixed(1)}px ${pt.y.toFixed(1)}px`).join(", ")
+    + ")";
+}
+// CSS gradient angle pointing along vector (vx, vy): 0deg = up.
+export function gradientAngleDeg(vx, vy) {
+  return Math.atan2(vx, -vy) * 180 / Math.PI;
 }
 
 // ---------- Module state ----------
@@ -1896,7 +2040,7 @@ const reader = {
   total: 0, page: 1, session: 0,
   flipping: false, renderSeq: 0, pageCache: new Map(),
   savedScrollY: 0, ownerUid: "",
-  zoom: { scale: 1, x: 0, y: 0 }, geo: null,
+  zoom: { scale: 1, x: 0, y: 0 }, geo: null, renderedQuality: 0,
 };
 const isSpread = () => window.innerWidth >= 820;
 
@@ -2118,6 +2262,8 @@ async function openReader({ key, legacyKey = "", title, loadBytes,
   reader.flipping = false;
   reader.zoom = { scale: 1, x: 0, y: 0 };
   reader.geo = null;
+  reader.renderedQuality = 0;
+  clearTimeout(sharpTimer);
   reader.pageCache.clear();
   clearTimeout(prefetchTimer);
   titleEl.textContent = title;
@@ -2225,6 +2371,8 @@ function closeReader({ instant = false } = {}) {
   reader.flipping = false;
   reader.zoom = { scale: 1, x: 0, y: 0 };
   reader.geo = null;
+  reader.renderedQuality = 0;
+  clearTimeout(sharpTimer);
   reader.renderSeq += 1;
   reader.pageCache.clear();
   clearTimeout(prefetchTimer);
@@ -2244,10 +2392,12 @@ function closeReader({ instant = false } = {}) {
 // book can never land in this book's cache or on its screen.
 async function renderPageCanvas(pageNum, pageW, pageH,
     session = reader.session, doc = reader.doc,
-    identity = reader.cacheKey) {
+    identity = reader.cacheKey, zoom = reader.zoom.scale) {
   if (!doc || !readerStillCurrent(session, identity))
     throw staleReaderError();
-  const cacheKey = `${identity}|${pageNum}@${Math.round(pageW)}x${Math.round(pageH)}`;
+  const quality = qualityBucketFor(zoom, window.devicePixelRatio || 1);
+  const cacheKey =
+    `${identity}|${pageNum}@${Math.round(pageW)}x${Math.round(pageH)}q${quality}`;
   const hit = reader.pageCache.get(cacheKey);
   if (hit) {
     reader.pageCache.delete(cacheKey);
@@ -2257,20 +2407,31 @@ async function renderPageCanvas(pageNum, pageW, pageH,
   const page = await doc.getPage(pageNum);
   if (!readerStillCurrent(session, identity)) throw staleReaderError();
   const base = page.getViewport({ scale: 1 });
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const scale = (pageW / base.width) * dpr;
-  const viewport = page.getViewport({ scale });
+  // Sharp: canvas pixels = display size x DPR x zoom (capped), so
+  // zooming re-renders the PDF itself — never a stretched bitmap.
+  const rs = renderScaleFor(pageW, pageH, base.width, base.height,
+    zoom, window.devicePixelRatio || 1);
+  const viewport = page.getViewport({ scale: rs.scale });
   const canvas = document.createElement("canvas");
-  canvas.width = Math.floor(viewport.width);
-  canvas.height = Math.floor(viewport.height);
+  canvas.width = Math.max(1, Math.floor(viewport.width));
+  canvas.height = Math.max(1, Math.floor(viewport.height));
   canvas.className = "book-page-canvas";
+  canvas.dataset.quality = String(quality);
   const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvasContext: ctx, viewport }).promise;
   if (!readerStillCurrent(session, identity)) throw staleReaderError();
+  // Drop lower-quality variants of this page; keep the cache small
+  // because sharp canvases are big.
+  const prefix = `${identity}|${pageNum}@`;
+  for (const k of [...reader.pageCache.keys()])
+    if (k.startsWith(prefix) && k !== cacheKey)
+      reader.pageCache.delete(k);
   reader.pageCache.set(cacheKey, canvas);
-  while (reader.pageCache.size > 10)
+  while (reader.pageCache.size > 7)
     reader.pageCache.delete(reader.pageCache.keys().next().value);
   return canvas;
 }
@@ -2279,8 +2440,19 @@ function cloneCanvas(src) {
   const c = document.createElement("canvas");
   c.width = src.width; c.height = src.height;
   c.className = src.className;
-  c.getContext("2d").drawImage(src, 0, 0);
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, 0, 0);
   return c;
+}
+// Use the cached canvas itself (no copy, no resample) unless the
+// same canvas must appear twice in one scene — then clone once.
+function canvasNode(src, used) {
+  if (!src) return null;
+  if (used && used.has(src)) return cloneCanvas(src);
+  if (used) used.add(src);
+  return src;
 }
 
 // Page box geometry for the stage: spread = two pages + spine,
@@ -2305,28 +2477,33 @@ async function pageGeometry(pageNum = reader.page,
   return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH) };
 }
 
-function pageSlot(side, canvas, pageW, pageH) {
+function pageSlot(side, canvas, pageW, pageH, pageNum = 0, used = null) {
   const slot = document.createElement("div");
   slot.className = `book-page-slot book-page-${side}`;
   slot.style.width = `${pageW}px`;
   slot.style.height = `${pageH}px`;
-  if (canvas) slot.appendChild(cloneCanvas(canvas));
+  if (pageNum) slot.dataset.page = String(pageNum);
+  if (canvas) slot.appendChild(canvasNode(canvas, used));
   else slot.classList.add("book-page-blank");
   return slot;
 }
 
 function spreadFragment(pages, canvases, geo) {
   const frag = document.createDocumentFragment();
+  const used = new Set();
   if (!geo.spread) {
-    frag.appendChild(pageSlot("single", canvases[0], geo.pageW, geo.pageH));
+    frag.appendChild(pageSlot("single", canvases[0], geo.pageW, geo.pageH,
+      pages[0], used));
   } else if (pages.length === 1) {
     // Cover alone on the right, like a real book opening.
     frag.appendChild(pageSlot("left", null, geo.pageW, geo.pageH));
-    frag.appendChild(pageSlot("right", canvases[0], geo.pageW, geo.pageH));
+    frag.appendChild(pageSlot("right", canvases[0], geo.pageW, geo.pageH,
+      pages[0], used));
   } else {
-    frag.appendChild(pageSlot("left", canvases[0], geo.pageW, geo.pageH));
+    frag.appendChild(pageSlot("left", canvases[0], geo.pageW, geo.pageH,
+      pages[0], used));
     frag.appendChild(pageSlot("right", canvases[1] || null,
-      geo.pageW, geo.pageH));
+      geo.pageW, geo.pageH, pages[1] || 0, used));
   }
   return frag;
 }
@@ -2375,6 +2552,8 @@ async function renderSpread(page) {
     book.replaceChildren(frag);
     decorateBook(book, pages);
     book.removeAttribute("aria-busy");
+    reader.renderedQuality = qualityBucketFor(reader.zoom.scale,
+      window.devicePixelRatio || 1);
     applyZoom();
     rememberPage(reader.key, reader.page);
     updateReaderControls();
@@ -2437,10 +2616,55 @@ function applyZoom() {
 function setZoom(nextScale, pointX = 0, pointY = 0) {
   reader.zoom = zoomAtPoint(reader.zoom, nextScale, pointX, pointY);
   applyZoom();
+  scheduleSharpRerender();
 }
 function resetZoom() {
   reader.zoom = { scale: 1, x: 0, y: 0 };
   applyZoom();
+}
+// After zoom settles, re-render the visible pages at the zoomed
+// resolution and swap the canvases in place (no skeleton, no jump),
+// then prefetch neighbours at the same sharpness. Debounced, so a
+// pinch only triggers one re-render when the fingers pause/stop.
+let sharpTimer = null;
+function scheduleSharpRerender() {
+  clearTimeout(sharpTimer);
+  sharpTimer = setTimeout(refreshVisibleSharp, 190);
+}
+async function refreshVisibleSharp() {
+  if (!reader.open || !reader.doc || reader.flipping || !reader.geo)
+    return;
+  const quality = qualityBucketFor(reader.zoom.scale,
+    window.devicePixelRatio || 1);
+  if (quality <= reader.renderedQuality) return;
+  const session = reader.session;
+  const doc = reader.doc;
+  const identity = reader.cacheKey;
+  const geo = reader.geo;
+  const atPage = reader.page;
+  const zoom = reader.zoom.scale;
+  const pages = spreadPages(atPage, reader.total, geo.spread);
+  let canvases;
+  try {
+    canvases = await Promise.all(pages.map((pg) =>
+      renderPageCanvas(pg, geo.pageW, geo.pageH, session, doc,
+        identity, zoom)));
+  } catch (e) { return; }
+  if (!readerStillCurrent(session, identity) || reader.page !== atPage ||
+      reader.flipping)
+    return;
+  const { book } = readerEls();
+  if (!book) return;
+  const used = new Set();
+  pages.forEach((pg, i) => {
+    const slot = book.querySelector(
+      `.book-page-slot[data-page="${pg}"]`);
+    if (!slot) return;
+    slot.replaceChildren(canvasNode(canvases[i], used));
+    slot.classList.remove("book-page-skeleton", "book-page-blank");
+  });
+  reader.renderedQuality = quality;
+  prefetchNeighbors(geo);
 }
 
 function updateReaderControls() {
@@ -2469,13 +2693,17 @@ function updateReaderControls() {
   }
 }
 
-// Premium flip: a 3D leaf (front = page leaving, back = page
-// arriving) rotates around the spine with a moving shade, while the
-// target spread is already underneath. Animation is rAF +
-// transform/opacity only (compositor work, 60fps), and the final
-// spread is built from already-rendered canvases — no PDF render or
-// layout work happens mid-flip, which is what used to stick halfway.
-async function buildFlipScene(target, direction) {
+// Real page curl (FlipHTML5 feel): the turning sheet is NOT a rigid
+// rotateY board. Grabbing a corner/edge point G and dragging it to
+// pointer P folds the paper along the perpendicular bisector of
+// G->P (foldGeometry): the flat front is clipped to the spine side
+// of the fold, the folded part shows the sheet's backside reflected
+// across the fold (grabbed corner lands exactly under the finger),
+// the page underneath is revealed where paper lifted, and a soft
+// shadow + highlight ride the fold line. All pages are rendered
+// (sharp, at current zoom) before the gesture, so no PDF work
+// happens mid-curl.
+async function buildFlipScene(target, direction, grabRelY = 1) {
   const session = reader.session;
   const doc = reader.doc;
   const identity = reader.cacheKey;
@@ -2503,11 +2731,17 @@ async function buildFlipScene(target, direction) {
   if (!readerStillCurrent(session, identity)) return null;
   const { book } = readerEls();
   const under = document.createDocumentFragment();
-  let leafFront, leafBack, leafSide;
+  const used = new Set();
+  let leafFront, leafBack, leafSide, backIsShowThrough = false;
   if (!geo.spread) {
-    under.appendChild(pageSlot("single", rendered[target], geo.pageW, geo.pageH));
+    // Mobile single page: peel the current page away (either
+    // direction) revealing the target underneath; the flap shows
+    // the backside of the same sheet (faint show-through).
+    under.appendChild(pageSlot("single", rendered[target],
+      geo.pageW, geo.pageH, target, used));
     leafFront = rendered[from];
-    leafBack = rendered[target];
+    leafBack = rendered[from];
+    backIsShowThrough = true;
     leafSide = "single";
   } else if (direction > 0) {
     const oldRight = fromPages[fromPages.length - 1];
@@ -2515,9 +2749,11 @@ async function buildFlipScene(target, direction) {
     const newRight = toPages[1];
     under.appendChild(pageSlot("left",
       fromPages.length === 2 ? rendered[fromPages[0]] : null,
-      geo.pageW, geo.pageH));
+      geo.pageW, geo.pageH, fromPages.length === 2 ? fromPages[0] : 0,
+      used));
     under.appendChild(pageSlot("right",
-      newRight ? rendered[newRight] : null, geo.pageW, geo.pageH));
+      newRight ? rendered[newRight] : null, geo.pageW, geo.pageH,
+      newRight || 0, used));
     leafFront = rendered[oldRight];
     leafBack = rendered[newLeft];
     leafSide = "right";
@@ -2526,10 +2762,12 @@ async function buildFlipScene(target, direction) {
     const newRight = toPages[toPages.length - 1];
     under.appendChild(pageSlot("left",
       toPages.length === 2 ? rendered[toPages[0]] : null,
-      geo.pageW, geo.pageH));
+      geo.pageW, geo.pageH, toPages.length === 2 ? toPages[0] : 0,
+      used));
     under.appendChild(pageSlot("right",
       fromPages.length === 2 ? rendered[fromPages[1]] : null,
-      geo.pageW, geo.pageH));
+      geo.pageW, geo.pageH, fromPages.length === 2 ? fromPages[1] : 0,
+      used));
     leafFront = rendered[oldLeft];
     leafBack = rendered[newRight];
     leafSide = "left";
@@ -2539,68 +2777,151 @@ async function buildFlipScene(target, direction) {
   decorateBook(book, fromPages);
   reader.geo = geo;
   applyZoom();
-  // Soft shadow the turning leaf casts on the page underneath.
-  const cast = document.createElement("div");
-  cast.className = `book-leaf-cast book-leaf-cast-${leafSide} ${
-    direction > 0 ? "flip-next" : "flip-prev"}`;
-  cast.setAttribute("aria-hidden", "true");
-  book.appendChild(cast);
   const leaf = document.createElement("div");
-  leaf.className = `book-leaf book-leaf-${leafSide} ${
+  leaf.className = `book-leaf book-curl book-leaf-${leafSide} ${
     direction > 0 ? "flip-next" : "flip-prev"}`;
   leaf.style.width = `${geo.pageW}px`;
   leaf.style.height = `${geo.pageH}px`;
+  leaf.setAttribute("aria-hidden", "true");
+  // Cast shadow on the revealed page, clipped to the flap shape
+  // (element is 3 page-widths wide so the shadow can paint over
+  // the opposite page too; polygon offset by one page width).
+  const shadow = document.createElement("div");
+  shadow.className = "book-curl-shadow";
+  // Flat front of the sheet, clipped at the fold.
   const front = document.createElement("div");
-  front.className = "book-leaf-face book-leaf-front";
-  front.appendChild(cloneCanvas(leafFront));
-  const back = document.createElement("div");
-  back.className = "book-leaf-face book-leaf-back";
-  back.appendChild(cloneCanvas(leafBack));
-  const shade = document.createElement("div");
-  shade.className = "book-leaf-shade";
-  leaf.append(front, back, shade);
+  front.className = "book-curl-front";
+  front.appendChild(canvasNode(leafFront, used));
+  const frontShade = document.createElement("div");
+  frontShade.className = "book-curl-front-shade";
+  front.appendChild(frontShade);
+  // Folded flap: backside content pre-mirrored horizontally (back
+  // page x runs opposite the sheet), whole flap reflected across
+  // the fold line by matrix — un-mirroring it as it lands.
+  const flap = document.createElement("div");
+  flap.className = "book-curl-flap";
+  const backInner = document.createElement("div");
+  backInner.className = "book-curl-back-inner" +
+    (backIsShowThrough ? " is-show-through" : "");
+  backInner.appendChild(canvasNode(leafBack, used));
+  const flapShade = document.createElement("div");
+  flapShade.className = "book-curl-flap-shade";
+  flap.append(backInner, flapShade);
+  // Highlight/shadow ridge exactly on the fold line.
+  const foldLine = document.createElement("div");
+  foldLine.className = "book-curl-foldline";
+  leaf.append(shadow, front, flap, foldLine);
   book.appendChild(leaf);
-  return { leaf, shade, cast, geo, rendered, from, target, direction,
-    session, identity, curlAmount: 0.45 };
+  // Grab point on the fore-edge (snap to corner near top/bottom),
+  // and where it lands when the turn completes (mirrored across
+  // the spine: 2 page-widths of travel).
+  const relY = Math.max(0, Math.min(1,
+    Number.isFinite(Number(grabRelY)) ? Number(grabRelY) : 1));
+  const grabY = relY < 0.18 ? 0 : relY > 0.82 ? geo.pageH
+    : relY * geo.pageH;
+  const grab = direction > 0
+    ? { x: geo.pageW, y: grabY } : { x: 0, y: grabY };
+  const final = direction > 0
+    ? { x: -geo.pageW, y: grabY } : { x: geo.pageW * 2, y: grabY };
+  const scene = {
+    leaf, front, frontShade, flap, flapShade, shadow, foldLine,
+    geo, rendered, from, target, direction, session, identity,
+    grab, final, pointer: { ...grab }, progress: 0,
+  };
+  setCurlPointer(scene, grab);
+  return scene;
 }
 
-function setLeafProgress(scene, progress) {
-  const p = Math.max(0, Math.min(1, progress));
-  const angle = flipAngle(p, scene.direction);
-  const bend = Math.sin(Math.PI * p);
-  const lift = 1 + 0.012 * bend;
-  const skew = curlSkew(p, scene.direction, scene.curlAmount);
-  // Corner-led curl: rotate around the spine, skew so the grabbed
-  // corner lags, and slide the shade highlight across the leaf.
-  scene.leaf.style.transform =
-    `rotateY(${angle}deg) skewY(${skew.toFixed(2)}deg) scale(${lift})`;
-  scene.shade.style.opacity = String(bend * 0.95);
-  scene.shade.style.setProperty("--curl-x",
-    `${Math.round((scene.direction > 0 ? 1 - p : p) * 100)}%`);
-  if (scene.cast) {
-    scene.cast.style.opacity = String(bend * 0.55);
-    const slide = (scene.direction > 0 ? -1 : 1) * p * 46;
-    scene.cast.style.transform =
-      `translateX(${slide.toFixed(1)}%) scaleX(${(0.35 + bend * 0.65).toFixed(3)})`;
+// Position the fold for pointer P (leaf-local px). Clip-paths and
+// the flap reflection matrix only — no layout, no PDF work.
+function setCurlPointer(scene, pointer) {
+  const { pageW: W, pageH: H } = scene.geo;
+  const P = {
+    x: scene.direction > 0
+      ? Math.max(scene.final.x, Math.min(scene.grab.x, pointer.x))
+      : Math.min(scene.final.x, Math.max(scene.grab.x, pointer.x)),
+    y: Math.max(-H * 0.25, Math.min(H * 1.25, pointer.y)),
+  };
+  scene.pointer = P;
+  const travel = Math.abs(scene.final.x - scene.grab.x) || 1;
+  scene.progress = Math.max(0, Math.min(1,
+    Math.abs(P.x - scene.grab.x) / travel));
+  const g = foldGeometry(W, H, scene.grab, P);
+  scene.fold = g;
+  scene.front.style.clipPath = polygonCss(g.front);
+  if (!g.folded || !g.flap.length) {
+    scene.flap.style.display = "none";
+    scene.shadow.style.opacity = "0";
+    scene.foldLine.style.opacity = "0";
+    scene.frontShade.style.opacity = "0";
+    return;
   }
-  scene.progress = p;
+  scene.flap.style.display = "";
+  scene.flap.style.clipPath = polygonCss(g.foldedRegion);
+  const m = g.matrix;
+  scene.flap.style.transform =
+    `matrix(${m[0].toFixed(5)}, ${m[1].toFixed(5)}, ` +
+    `${m[2].toFixed(5)}, ${m[3].toFixed(5)}, ` +
+    `${m[4].toFixed(2)}, ${m[5].toFixed(2)})`;
+  // Shading: flap darkest at the fold, brightening toward the
+  // grabbed corner; front darkens as it approaches the fold.
+  const toCorner = gradientAngleDeg(-g.normal.x, -g.normal.y);
+  const toFold = gradientAngleDeg(g.normal.x, g.normal.y);
+  scene.flapShade.style.background =
+    `linear-gradient(${toCorner.toFixed(1)}deg, ` +
+    "rgba(46,36,12,.42) 0%, rgba(46,36,12,.12) 34%, " +
+    "rgba(255,255,255,.16) 72%, rgba(46,36,12,.20) 100%)";
+  scene.frontShade.style.background =
+    `linear-gradient(${toFold.toFixed(1)}deg, ` +
+    "transparent 55%, rgba(46,36,12,.10) 82%, rgba(46,36,12,.34) 100%)";
+  scene.frontShade.style.opacity = "1";
+  // Shadow cast by the flap onto the page underneath.
+  scene.shadow.style.clipPath = polygonCss(g.flap, W);
+  scene.shadow.style.background =
+    `linear-gradient(${toCorner.toFixed(1)}deg, ` +
+    "rgba(24,18,4,.38) 0%, rgba(24,18,4,.14) 55%, transparent 100%)";
+  scene.shadow.style.opacity =
+    String(Math.min(1, scene.progress * 3) * 0.9);
+  // Fold ridge line along the fold segment.
+  if (g.segment) {
+    const [p1, p2] = g.segment;
+    const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+    scene.foldLine.style.width = `${len.toFixed(1)}px`;
+    scene.foldLine.style.transform =
+      `translate(${p1.x.toFixed(1)}px, ${p1.y.toFixed(1)}px) ` +
+      `rotate(${ang.toFixed(2)}deg)`;
+    scene.foldLine.style.opacity = "1";
+  } else {
+    scene.foldLine.style.opacity = "0";
+  }
 }
 
-// rAF tween of leaf progress; transform/opacity only.
-function animateLeaf(scene, toProgress, duration) {
+// rAF tween of the grabbed point toward `to` (complete = final,
+// spring-back = grab), with a slight arc so the corner lifts
+// like real paper instead of sliding in a straight line.
+function animateCurl(scene, to, duration) {
   return new Promise((resolve) => {
-    const fromProgress = scene.progress || 0;
-    if (duration <= 0 || fromProgress === toProgress) {
-      setLeafProgress(scene, toProgress);
+    const fromP = { ...scene.pointer };
+    if (duration <= 0 ||
+        (fromP.x === to.x && fromP.y === to.y)) {
+      setCurlPointer(scene, to);
       resolve();
       return;
     }
     const start = performance.now();
-    const ease = (t) => 1 - Math.pow(1 - t, 3); // easeOutCubic
+    const ease = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const arc = Math.min(46, scene.geo.pageH * 0.06) *
+      (scene.grab.y > scene.geo.pageH / 2 ? -1 : 1);
     const frame = (now) => {
       const t = Math.min(1, (now - start) / duration);
-      setLeafProgress(scene,
-        fromProgress + (toProgress - fromProgress) * ease(t));
+      const e = ease(t);
+      setCurlPointer(scene, {
+        x: fromP.x + (to.x - fromP.x) * e,
+        y: fromP.y + (to.y - fromP.y) * e +
+          Math.sin(Math.PI * t) * arc * (1 - Math.abs(to.y - fromP.y) /
+            (scene.geo.pageH || 1)),
+      });
       if (t < 1 && reader.open && reader.session === scene.session)
         requestAnimationFrame(frame);
       else resolve();
@@ -2621,10 +2942,9 @@ async function flipTo(target, direction) {
   reader.flipping = true;
   updateReaderControls();
   try {
-    const scene = await buildFlipScene(target, direction);
+    const scene = await buildFlipScene(target, direction, 1);
     if (!scene) return;
-    setLeafProgress(scene, 0);
-    await animateLeaf(scene, 1, 560);
+    await animateCurl(scene, scene.final, 680);
     if (!reader.open) return;
     await finishFlip(scene, true);
   } catch (e) {
@@ -2709,7 +3029,7 @@ function wireReader() {
     if (!drag || drag.mode !== "flip" || !drag.scene) return;
     const scene = drag.scene;
     drag.scene = null;
-    await animateLeaf(scene, 0, 220);
+    await animateCurl(scene, scene.grab, 240);
     if (reader.open) await finishFlip(scene, false);
     reader.flipping = false;
     updateReaderControls();
@@ -2805,7 +3125,7 @@ function wireReader() {
       reader.flipping = true;
       updateReaderControls();
       const d = drag;
-      buildFlipScene(d.target, d.direction).then((scene) => {
+      buildFlipScene(d.target, d.direction, d.grabRelY).then((scene) => {
         if (!scene) return;
         if (drag !== d || d.mode !== "flip") {
           // Gesture already ended / turned into pinch before the
@@ -2816,9 +3136,11 @@ function wireReader() {
           return;
         }
         d.scene = scene;
-        scene.curlAmount = cornerCurlAmount(d.grabRelY);
-        setLeafProgress(scene,
-          dragFlipProgress(d.lastX - d.startX, scene.geo.pageW));
+        // Corner follows the finger exactly from the grab point.
+        setCurlPointer(scene, {
+          x: scene.grab.x + (d.lastX - d.startX),
+          y: scene.grab.y + (d.lastY - d.startY),
+        });
       }).catch(() => {
         reader.flipping = false;
         updateReaderControls();
@@ -2826,8 +3148,10 @@ function wireReader() {
       return;
     }
     if (drag.mode === "flip" && drag.scene) {
-      setLeafProgress(drag.scene,
-        dragFlipProgress(dx, drag.scene.geo.pageW));
+      setCurlPointer(drag.scene, {
+        x: drag.scene.grab.x + dx,
+        y: drag.scene.grab.y + dy,
+      });
     }
   });
   const endPointer = async (e, cancelled) => {
@@ -2858,8 +3182,8 @@ function wireReader() {
       const complete = dragReleaseCompletes(
         progress, wasDrag.velocity, wasDrag.direction);
       const remaining = complete ? 1 - progress : progress;
-      await animateLeaf(scene, complete ? 1 : 0,
-        Math.max(140, Math.min(420, remaining * 520)));
+      await animateCurl(scene, complete ? scene.final : scene.grab,
+        Math.max(160, Math.min(520, remaining * 640)));
       if (reader.open) await finishFlip(scene, complete);
       reader.flipping = false;
       updateReaderControls();
@@ -2867,6 +3191,7 @@ function wireReader() {
     }
     if (wasDrag.mode === "pinch" || wasDrag.mode === "pan") {
       if (reader.zoom.scale <= 1.02) resetZoom();
+      else scheduleSharpRerender();
       return;
     }
     // Tap: double-tap toggles zoom at the tap point; single tap on
