@@ -25,6 +25,8 @@ import {
   listPublicRequests, updatePublicRequest, setSharedBookPublic,
   listAllSharedBooks, listAnnouncements, putAnnouncement,
   deleteAnnouncement, fetchLeaderboard,
+  createShelfBook, deleteShelfBook, listAllShelfEntries,
+  listUsernames, putSharedBookMeta,
 } from "./auth.js";
 
 export const ADMIN_USERNAME = "alamin";
@@ -42,6 +44,45 @@ export function isAdminIdentity(user, adminUid) {
 }
 export function pendingRequestCount(requests) {
   return (requests || []).filter((r) => r.status === "pending").length;
+}
+// "@Rafik " -> "rafik"; "" when it cannot be a username.
+export function normalizeUsernameInput(raw) {
+  const name = String(raw || "").trim().replace(/^@+/, "").toLowerCase();
+  return /^[a-z][a-z0-9_]{2,19}$/.test(name) ? name : "";
+}
+// Who has this book: shelf entries for the hash, labelled with
+// @username when known. Uploader first, then oldest access first.
+export function accessListForBook(entries, usernames, hash) {
+  const byUid = new Map((usernames || []).map((u) => [u.uid, u]));
+  return (entries || [])
+    .filter((e) => e.hash === hash && e.uid)
+    .map((e) => ({ ...e,
+      username: (byUid.get(e.uid) || {}).username || "",
+      name: (byUid.get(e.uid) || {}).name || "" }))
+    .sort((a, b) =>
+      ((b.via === "upload") - (a.via === "upload")) ||
+      ((a.addedAt || 0) - (b.addedAt || 0)));
+}
+// Shelf entry an admin grant writes: direct access, no accept step,
+// recipient permissions (via "admin" is not "upload").
+export function buildAdminShelfEntry(book, now = Date.now()) {
+  const entry = {
+    title: String(book.title || "বই").slice(0, 120),
+    size: Math.max(1, Math.round(book.size || 1)),
+    pages: Math.max(0, Math.round(book.pages || 0)),
+    via: "admin",
+    ownerUid: String(book.addedBy || ""),
+    fromName: "Admin",
+    addedAt: now,
+  };
+  if (typeof book.cover === "string" &&
+      /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(book.cover) &&
+      book.cover.length <= 90000) {
+    entry.cover = book.cover;
+    const ratio = Math.round(book.coverRatioMilli || 0);
+    if (ratio >= 200 && ratio <= 5000) entry.coverRatioMilli = ratio;
+  }
+  return entry;
 }
 export function weekKeyOf(date = new Date()) {
   const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -75,6 +116,8 @@ if (app) {
     users: null, announcements: null, busy: "", error: "",
     notice: "", verifySent: false, sending: false,
     announcementDraft: "", justVerifiedUid: "",
+    accessHash: "", accessDraft: "", shelfEntries: null,
+    usernames: null, revokeConfirm: "",
   };
 
   function readUnlock() {
@@ -237,9 +280,68 @@ if (app) {
         b.pages ? `${bn(b.pages)} পৃষ্ঠা` : "",
         b.size ? size(b.size) : "", `ref ${bn(b.refCount || 0)}`]
         .join(" · "),
-      actions: b.public
-        ? actionBtn("unpublish-book", b.hash, "🚫 Unpublish") : "",
+      actions: actionBtn("access-toggle", b.hash,
+          state.accessHash === b.hash ? "🔑 Access বন্ধ করো"
+            : "🔑 Access দাও / দেখো", true) +
+        (b.public
+          ? actionBtn("unpublish-book", b.hash, "🚫 Unpublish") : "") +
+        (state.accessHash === b.hash ? accessHtml(b) : ""),
     })).join("")}</div>`;
+  }
+  // Grant/revoke direct access to one book. Grant = shelf entry on
+  // the recipient (via "admin"), no accept step on their side.
+  function accessHtml(book) {
+    if (state.shelfEntries === null || state.usernames === null) {
+      if (state.shelfEntries === null) {
+        state.shelfEntries = [];
+        Promise.all([listAllShelfEntries(), listUsernames()])
+          .then(([entries, names]) => {
+            state.shelfEntries = entries;
+            state.usernames = names;
+            render();
+          }).catch(() => {
+            state.error = "কার কাছে access আছে আনা গেল না। " +
+              "নতুন rules publish করা আছে কিনা check করো।";
+            render();
+          });
+      }
+      return `<p class="muted">Access list আনা হচ্ছে…</p>`;
+    }
+    const holders = accessListForBook(
+      state.shelfEntries, state.usernames, book.hash);
+    const viaLabel = (via) => via === "upload" ? "uploader"
+      : via === "admin" ? "admin দিয়েছে"
+      : via === "share" ? "share পেয়েছে" : esc(via || "");
+    return `<div class="access-box">
+      <div class="row">
+        <input type="text" id="access-username" maxlength="24"
+          placeholder="@username লেখো…"
+          value="${esc(state.accessDraft)}"
+          aria-label="কার কাছে access দেবে তার username">
+        <button class="btn btn-primary btn-small" type="button"
+          id="access-grant" ${state.busy === book.hash ? "disabled" : ""}>
+          🔑 Access দাও</button>
+      </div>
+      <p class="muted">Username দিলেই বইটা সরাসরি তার “আমার বই”-এ
+        চলে যাবে — তাকে accept করতে হবে না।</p>
+      <h3 class="access-head">কার কাছে access আছে (${bn(holders.length)})</h3>
+      ${holders.length ? `<div class="access-list">${holders.map((h) => `
+        <div class="access-row">
+          <span>${h.username ? `@${esc(h.username)}`
+            : esc(h.name || "user")} <span class="muted">·
+            ${viaLabel(h.via)}</span></span>
+          ${state.revokeConfirm === `${h.uid}:${book.hash}`
+            ? `<button class="btn btn-small" type="button"
+                data-revoke="${esc(h.uid)}">সত্যি সরাবে?</button>
+               <button class="btn btn-small" type="button"
+                data-revoke-cancel="1">না</button>`
+            : `<button class="btn btn-small" type="button"
+                data-revoke-ask="${esc(h.uid)}"
+                ${state.busy === book.hash ? "disabled" : ""}>
+                🚫 Access সরাও</button>`}
+        </div>`).join("")}</div>`
+        : `<p class="muted">কারো কাছে access নেই।</p>`}
+    </div>`;
   }
   function usersHtml() {
     if (state.users === null) {
@@ -346,10 +448,117 @@ if (app) {
     });
     const add = document.getElementById("announce-add");
     if (add) add.addEventListener("click", addAnnouncement);
+    const accessInput = document.getElementById("access-username");
+    if (accessInput) {
+      accessInput.addEventListener("input", () => {
+        state.accessDraft = accessInput.value;
+      });
+      accessInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          state.accessDraft = accessInput.value;
+          grantAccess();
+        }
+      });
+    }
+    const grant = document.getElementById("access-grant");
+    if (grant) grant.addEventListener("click", grantAccess);
+    app.querySelectorAll("[data-revoke-ask]").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.revokeConfirm = `${b.dataset.revokeAsk}:${state.accessHash}`;
+        render();
+      }));
+    app.querySelectorAll("[data-revoke-cancel]").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.revokeConfirm = "";
+        render();
+      }));
+    app.querySelectorAll("[data-revoke]").forEach((b) =>
+      b.addEventListener("click", () => revokeAccess(b.dataset.revoke)));
+  }
+
+  async function bumpRefCount(book, delta) {
+    // Best effort, like upload/share: the shelf entry is the access.
+    try {
+      await putSharedBookMeta(book.hash,
+        { refCount: Math.max(0, (book.refCount || 0) + delta) });
+      book.refCount = Math.max(0, (book.refCount || 0) + delta);
+    } catch (e) { /* count only */ }
+  }
+  async function grantAccess() {
+    const book = (state.allBooks || [])
+      .find((b) => b.hash === state.accessHash);
+    if (!book || !unlocked() || state.busy) return;
+    const username = normalizeUsernameInput(state.accessDraft);
+    state.error = ""; state.notice = "";
+    if (!username) {
+      state.error = "ঠিক @username লেখো (যেমন @rafik)।";
+      render(); return;
+    }
+    state.busy = book.hash;
+    render();
+    try {
+      const found = await lookupUsername(username);
+      if (!found) {
+        state.error = `@${username} নামে কোনো user নেই।`;
+      } else if ((state.shelfEntries || []).some((e) =>
+          e.hash === book.hash && e.uid === found.uid)) {
+        state.notice = `@${username}-এর কাছে এই বইয়ের access আগেই আছে।`;
+      } else {
+        const entry = buildAdminShelfEntry(book);
+        await createShelfBook(found.uid, book.hash, entry);
+        state.shelfEntries = [...(state.shelfEntries || []),
+          { uid: found.uid, hash: book.hash, ...entry }];
+        if (!(state.usernames || []).some((u) => u.uid === found.uid))
+          state.usernames = [...(state.usernames || []),
+            { uid: found.uid, username, name: found.name || "" }];
+        await bumpRefCount(book, 1);
+        state.accessDraft = "";
+        state.notice = `🔑 @${username}-কে “${book.title || "বই"}” ` +
+          "বইয়ের access দেওয়া হয়েছে — তার “আমার বই”-এ চলে গেছে।";
+      }
+    } catch (e) {
+      state.error = "Access দেওয়া গেল না। নতুন rules publish করা " +
+        "আছে কিনা check করো।";
+    }
+    state.busy = "";
+    render();
+  }
+  async function revokeAccess(uid) {
+    const book = (state.allBooks || [])
+      .find((b) => b.hash === state.accessHash);
+    if (!book || !uid || !unlocked() || state.busy) return;
+    state.busy = book.hash;
+    state.error = ""; state.notice = "";
+    render();
+    try {
+      await deleteShelfBook(uid, book.hash);
+      state.shelfEntries = (state.shelfEntries || [])
+        .filter((e) => !(e.hash === book.hash && e.uid === uid));
+      await bumpRefCount(book, -1);
+      state.notice = "🚫 Access সরিয়ে দেওয়া হয়েছে — বইটা তার " +
+        "“আমার বই” থেকে চলে গেছে।";
+    } catch (e) {
+      state.error = "Access সরানো গেল না। নতুন rules publish করা " +
+        "আছে কিনা check করো।";
+    }
+    state.revokeConfirm = "";
+    state.busy = "";
+    render();
   }
 
   async function doAction(action, id) {
     if (!unlocked()) { render(); return; }
+    if (action === "access-toggle") {
+      state.accessHash = state.accessHash === id ? "" : id;
+      state.accessDraft = "";
+      state.revokeConfirm = "";
+      state.error = ""; state.notice = "";
+      render();
+      const input = document.getElementById("access-username");
+      if (input) input.focus();
+      return;
+    }
     state.busy = id; state.error = ""; state.notice = "";
     render();
     try {

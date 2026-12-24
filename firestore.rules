@@ -25,9 +25,13 @@ rules_version = '2';
 //                     and only when refCount <= 1, so nobody can
 //                     delete a book others still have. The PDF
 //                     object itself has no client delete path.
-// users/{uid}/shelf/{hash} — books on my shelf (uploaded or received
-//                     via an accepted share): owner only. The api/books
-//                     download check trusts this entry.
+// users/{uid}/shelf/{hash} — books on my shelf (uploaded, received
+//                     via an accepted share, or granted directly by
+//                     the admin with via 'admin'): owner only, except
+//                     the admin (@alamin) may create/delete an entry
+//                     on anyone's shelf and read the shelf
+//                     collectionGroup to list who has access. The
+//                     api/books download check trusts this entry.
 // Friends are found by @username only (friend codes were removed;
 // any old friendCodes data is unreachable under these rules).
 // users/{uid}/friends/{friendUid} — my friend list: I read it; either
@@ -243,15 +247,54 @@ service cloud.firestore {
 
     // My shelf: shared books I uploaded or received. Owner only; an
     // entry here is what authorises api/books presign-download.
+    // The admin may additionally grant/revoke access directly
+    // (create/delete on anyone's shelf, via 'admin' only, fields
+    // must match the sharedBooks meta) and read every shelf.
     match /users/{uid}/shelf/{hash} {
-      // Owner only. Deleting here removes ONLY my shelf entry —
-      // the shared copy/object stays for everyone else. A recipient
-      // (via 'share') cannot rename or change the cover, cannot
-      // flip via/ownerUid to become the uploader, and cannot
-      // re-share (see shares create). Only via 'upload' rows may
-      // change title/cover on their own shelf.
+      // Owner only, plus admin read/revoke. Deleting here removes
+      // ONLY the shelf entry — the shared copy/object stays for
+      // everyone else. A recipient (via 'share'/'admin') cannot
+      // rename or change the cover, cannot flip via/ownerUid to
+      // become the uploader, and cannot re-share (see shares
+      // create). Only via 'upload' rows may change title/cover on
+      // their own shelf.
       allow read, delete: if request.auth != null
-        && request.auth.uid == uid;
+        && (request.auth.uid == uid || isAdmin());
+      // Admin grant: direct access, no accept step. Only via
+      // 'admin', and title/size/pages/ownerUid must match the
+      // shared book's own metadata, so a grant cannot invent a
+      // book or a different owner.
+      allow create: if isAdmin()
+        && hash.matches('^[a-f0-9]{64}$')
+        && request.resource.data.keys().hasOnly(
+             ['title', 'size', 'pages', 'addedAt', 'via', 'ownerUid',
+              'fromName', 'cover', 'coverRatioMilli'])
+        && request.resource.data.keys().hasAll(
+             ['title', 'size', 'pages', 'addedAt', 'via', 'ownerUid'])
+        && request.resource.data.via == 'admin'
+        && exists(/databases/$(database)/documents/sharedBooks/$(hash))
+        && request.resource.data.title ==
+             get(/databases/$(database)/documents/sharedBooks/$(hash))
+               .data.title
+        && request.resource.data.size ==
+             get(/databases/$(database)/documents/sharedBooks/$(hash))
+               .data.size
+        && request.resource.data.pages ==
+             get(/databases/$(database)/documents/sharedBooks/$(hash))
+               .data.pages
+        && request.resource.data.ownerUid ==
+             get(/databases/$(database)/documents/sharedBooks/$(hash))
+               .data.addedBy
+        && request.resource.data.addedAt is int
+        && request.resource.data.addedAt > 0
+        && (!('fromName' in request.resource.data)
+            || (request.resource.data.fromName is string
+                && request.resource.data.fromName.size() <= 40))
+        && validCover(request.resource.data)
+        && (!('coverRatioMilli' in request.resource.data)
+            || (request.resource.data.coverRatioMilli is int
+                && request.resource.data.coverRatioMilli >= 200
+                && request.resource.data.coverRatioMilli <= 5000));
       allow create: if request.auth != null
         && request.auth.uid == uid
         && hash.matches('^[a-f0-9]{64}$')
@@ -322,7 +365,7 @@ service cloud.firestore {
         && request.resource.data.pages <= 10000
         && request.resource.data.addedAt is int
         && request.resource.data.addedAt > 0
-        && request.resource.data.via in ['upload', 'share']
+        && request.resource.data.via in ['upload', 'share', 'admin']
         && (!('ownerUid' in request.resource.data)
             || (request.resource.data.ownerUid is string
                 && request.resource.data.ownerUid.size() <= 128))
@@ -683,6 +726,13 @@ service cloud.firestore {
         && request.resource.data.createdAt > 0
         && request.resource.data.createdBy == request.auth.uid;
       allow delete: if isAdmin();
+    }
+
+    // Admin access list: read every user's shelf in one
+    // collectionGroup query (who has which book). Read only, and
+    // only the admin — nobody else can enumerate shelves.
+    match /{path=**}/shelf/{hash} {
+      allow read: if isAdmin();
     }
 
     match /{document=**} {

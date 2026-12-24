@@ -425,6 +425,37 @@ export async function deleteShelfBook(uid, hash, deps) {
   await fsMod.deleteDoc(shelfDoc(fsMod, db, uid, hash));
 }
 
+// ---------- Admin book access (hidden admin panel) ----------
+// The admin (@alamin, rules isAdmin) can grant any shared book to
+// any user directly: a shelf entry with via "admin" appears on the
+// recipient's shelf, no accept step. Revoke deletes that entry.
+// Rules allow only the admin to create/delete another user's shelf
+// entry and to read the shelf collectionGroup.
+export async function createShelfBook(uid, hash, entry, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  // No merge: if the entry already exists this is an update, which
+  // rules deny for the admin — an existing entry is never clobbered.
+  await fsMod.setDoc(shelfDoc(fsMod, db, uid, hash), entry);
+}
+// Every shelf entry of every user (admin only in rules), so the
+// panel can show who has access to a book. uid/hash come from the
+// document path users/{uid}/shelf/{hash}.
+export async function listAllShelfEntries(deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDocs(fsMod.collectionGroup(db, "shelf"));
+  return snap.docs.map((d) => {
+    const parts = String((d.ref && d.ref.path) || "").split("/");
+    return { uid: parts[1] || "", hash: d.id, ...d.data() };
+  });
+}
+// uid -> @username directory (signed-in read), for access lists.
+export async function listUsernames(deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDocs(fsMod.collection(db, "usernames"));
+  return snap.docs.map((d) => ({ username: d.id, ...d.data() }))
+    .filter((u) => u.uid);
+}
+
 // ---------- Public-book approval (admin panel) ----------
 // publicRequests/{hash} {title,cover,coverRatioMilli,size,pages,
 // requestedBy,username,status,createdAt,reviewedAt,reviewedBy}.
