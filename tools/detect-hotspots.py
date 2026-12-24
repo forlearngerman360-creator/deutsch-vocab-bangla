@@ -51,12 +51,17 @@ def detect_page(path):
     both in the left margin (x 3.5%-11.5%)."""
     a = np.asarray(Image.open(path).convert("RGB")).astype(int)
     h, w, _ = a.shape
-    x0, x1 = int(w * 0.035), int(w * 0.115)
+    x0, x1 = int(w * 0.03), int(w * 0.115)
     crop = a[:, x0:x1]
-    dark = crop.max(axis=2) < 170
-    lab, n = ndimage.label(dark)
+    # Übungsbuch icons are grey-blue (missed at <170); light-blue
+    # video icons need the blue mask. Strict size/area filters below
+    # keep text out.
+    dark = crop.max(axis=2) < 205
+    blue = (crop[:, :, 2] > crop[:, :, 0] + 20) & (crop[:, :, 2] > 85)
     found = []
-    for i, s in enumerate(ndimage.find_objects(lab), 1):
+    for mask in (dark, blue):
+     lab, n = ndimage.label(mask)
+     for i, s in enumerate(ndimage.find_objects(lab), 1):
         hh = s[0].stop - s[0].start
         ww = s[1].stop - s[1].start
         area = int((lab[s] == i).sum())
@@ -65,7 +70,7 @@ def detect_page(path):
             continue
         # Validated on A1 Kursbuch: icons sit at x 5.5%-8.2%;
         # wider search picks up exercise letters/text as false icons.
-        if not 0.055 <= (s[1].start + x0) / w <= 0.082:
+        if not 0.04 <= (s[1].start + x0) / w <= 0.085:
             continue
         kind = None
         if 11 <= ww <= 14 and 19 <= hh <= 23 and 120 <= area <= 200:
@@ -142,7 +147,7 @@ def main():
     if args.offset == "auto":
         scores = sorted(
             ((score_offset(detected, groups, o, book["maxPage"]), o)
-             for o in range(-2, 8)), reverse=True)
+             for o in range(-8, 9)), reverse=True)
         print("offset scores:", scores, file=sys.stderr)
         offset = scores[0][1]
     else:
