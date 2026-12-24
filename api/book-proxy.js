@@ -9,6 +9,7 @@
 // first pages (and render a cover) without downloading the whole
 // file. Paid books must never be added here or to PUBLIC_BOOKS.
 
+const { applyCors } = require("./_cors");
 const ALLOWED_HOSTS = new Set(["www.goethe.de", "goethe.de"]);
 const MAX_BYTES = 30 * 1024 * 1024;
 
@@ -22,6 +23,7 @@ function isAllowedBookUrl(raw) {
 }
 
 module.exports = async (req, res) => {
+  if (applyCors(req, res)) return;
   if (req.method !== "GET") {
     res.status(405).json({ error: "method_not_allowed" });
     return;

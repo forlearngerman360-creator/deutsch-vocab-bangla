@@ -16,6 +16,7 @@
 // failure is a 502 and the client shows a Bengali note instead of
 // playing a wrong voice.
 
+const { applyCors } = require("./_cors");
 const MAX_CHARS = 200;
 const ARTICLES = new Set(["der", "die", "das", "den", "dem", "des",
   "ein", "eine", "einen", "einem", "einer", "eines"]);
@@ -346,6 +347,7 @@ async function geminiTts(text) {
 }
 
 async function handler(req, res) {
+  if (applyCors(req, res)) return;
   const sendJson = (status, obj) => {
     res.setHeader("Cache-Control", "no-store");
     return res.status(status).json(obj);

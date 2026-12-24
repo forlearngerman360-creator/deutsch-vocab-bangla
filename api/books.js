@@ -33,6 +33,7 @@
 // (users/{uid}/shelf/{hash}; accepting a share adds a shelf entry
 // client-side) or if sharedBooks/{hash} is marked public.
 
+const { applyCors } = require("./_cors");
 const crypto = require("crypto");
 
 const ACTIONS = [
@@ -568,6 +569,7 @@ function validSize(v) {
 }
 
 async function handler(req, res) {
+  if (applyCors(req, res)) return;
   // Replies carry presigned URLs / per-user authorisation: never cache.
   if (res.setHeader) res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") {

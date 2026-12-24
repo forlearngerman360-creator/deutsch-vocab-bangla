@@ -7,6 +7,7 @@
 // Without the key this returns { error: "ai_not_configured" } and the site
 // keeps working normally; the Ask-Tia panel shows a friendly Bengali note.
 
+const { applyCors } = require("./_cors");
 const ACTIONS = ["chat", "example", "explain", "check", "dictionary", "sentence"];
 const SOURCES = ["home", "article", "meaning", "flashcard", "weak", "library", "practice", "mywords", "sentence", "extension", "grammar"];
 const LEVELS = ["A1", "A2", "B1"];
@@ -243,6 +244,7 @@ async function callGemini({ apiKey, model, prompt, history, turn, json }) {
 }
 
 async function handler(req, res) {
+  if (applyCors(req, res)) return;
   // Replies are personal to the requesting user (their chat history is
   // in the request): never let any cache store or replay them. There is
   // no shared server-side conversation memory — only per-IP rate-limit

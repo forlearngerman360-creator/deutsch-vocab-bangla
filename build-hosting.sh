@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Build the static Firebase Hosting copy (devocabbangla.web.app)
+# into hosting/. API stays on Vercel; js/api-base.js routes /api/*
+# there when the hostname is *.web.app / *.firebaseapp.com.
+set -euo pipefail
+cd "$(dirname "$0")"
+rm -rf hosting
+mkdir -p hosting/css hosting/js hosting/icons
+cp index.html manifest.webmanifest sw.js firebase-config.js logo.svg hosting/
+cp css/styles.css hosting/css/
+# Frontend JS only: no .bak backups, no dead drive.js
+for f in js/*.js; do
+  [ "$(basename "$f")" = "drive.js" ] && continue
+  cp "$f" hosting/js/
+done
+cp icons/*.png hosting/icons/
+echo "hosting/ ready: $(find hosting -type f | wc -l) files, $(du -sh hosting | cut -f1)"

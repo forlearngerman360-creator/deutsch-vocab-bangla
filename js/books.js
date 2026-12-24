@@ -811,7 +811,7 @@ function ensurePublicCovers() {
         let doc = null;
         try {
           doc = await openPdfDocumentUrl(
-            `/api/book-proxy?url=${encodeURIComponent(book.url)}`);
+            `${window.dwApi ? window.dwApi("/api/book-proxy") : "/api/book-proxy"}?url=${encodeURIComponent(book.url)}`);
           info = await generateCoverFromDoc(doc);
           if (info) await cacheCover(identity, info);
         } catch (e) { info = null; }
@@ -1882,7 +1882,7 @@ async function openPublicBook(book) {
   // Same-origin proxy for allowlisted free-book hosts (no CORS
   // header on goethe.de, so PDF.js cannot fetch it directly). The
   // proxy forwards Range requests, so PDF.js streams the book.
-  const proxyUrl = `/api/book-proxy?url=${encodeURIComponent(book.url)}`;
+  const proxyUrl = `${window.dwApi ? window.dwApi("/api/book-proxy") : "/api/book-proxy"}?url=${encodeURIComponent(book.url)}`;
   await openReader({
     key: identity, title: book.title,
     loadUrl: async () => proxyUrl,

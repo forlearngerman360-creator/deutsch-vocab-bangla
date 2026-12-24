@@ -56,7 +56,8 @@ export async function sha256Hex(bytes) {
 // for tests. Progress callbacks get (doneBytes, totalBytes), updated
 // as each chunk is acknowledged by the server.
 export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
-    endpoint = "/api/books" } = {}) {
+    endpoint = (typeof window !== "undefined" && window.dwApi)
+      ? window.dwApi("/api/books") : "/api/books" } = {}) {
   const doFetch = fetchFn || ((...args) => fetch(...args));
 
   function errorFor(status, body) {

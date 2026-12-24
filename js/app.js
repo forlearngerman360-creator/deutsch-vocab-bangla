@@ -1817,7 +1817,7 @@ async function askAi(action, message, displayText) {
   $("ask-send").disabled = true;
 
   try {
-    const res = await fetch("/api/ai", {
+    const res = await fetch(window.dwApi ? window.dwApi("/api/ai") : "/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -3906,7 +3906,7 @@ function startSentenceMaking(words) {
       btn.textContent = "Tia check করছে… 🦜";
       setMascot("my-words-mascot", "curious", "দেখছি… 🤔");
       try {
-        const res = await fetch("/api/ai", {
+        const res = await fetch(window.dwApi ? window.dwApi("/api/ai") : "/api/ai", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "sentence", message: text,
@@ -4737,7 +4737,7 @@ async function runAiDictionary(query) {
   aiDict = { query, status: "loading" };
   preserveScroll(() => renderLibrary());
   try {
-    const res = await fetch("/api/ai", {
+    const res = await fetch(window.dwApi ? window.dwApi("/api/ai") : "/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "dictionary", message: query,
@@ -5205,7 +5205,7 @@ async function loadWordDetail(w, force = false) {
   const owner = currentAskOwner();
   renderWordDetail(null);
   try {
-    const res = await fetch("/api/ai", {
+    const res = await fetch(window.dwApi ? window.dwApi("/api/ai") : "/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "dictionary", message: w.word,

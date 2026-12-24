@@ -6,7 +6,9 @@ window.FIREBASE_CONFIG = {
   // Same-domain auth: /__/auth/* is proxied to Firebase via vercel.json
   // rewrites, so Google redirect sign-in keeps its storage on this
   // domain (cross-site authDomain storage gets partitioned/blocked).
-  authDomain: "deutsch-vocab-bangla.vercel.app",
+  authDomain: /\.(web\.app|firebaseapp\.com)$/.test(location.hostname)
+    ? location.hostname // Firebase Hosting serves /__/auth itself
+    : "deutsch-vocab-bangla.vercel.app",
   projectId: "deutsch-vocab-bangla",
   storageBucket: "deutsch-vocab-bangla.firebasestorage.app",
   messagingSenderId: "1067677484161",
