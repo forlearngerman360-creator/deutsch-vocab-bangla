@@ -26,7 +26,8 @@ import {
   listAllSharedBooks, listAnnouncements, putAnnouncement,
   deleteAnnouncement, fetchLeaderboard,
   createShelfBook, deleteShelfBook, listAllShelfEntries,
-  listUsernames, putSharedBookMeta,
+  listUsernames, putSharedBookMeta, renameSharedBook,
+  deleteSharedBookMeta, deletePublicRequest, getFirebaseIdToken,
 } from "./auth.js";
 
 export const ADMIN_USERNAME = "alamin";
@@ -131,6 +132,7 @@ if (app) {
     accessHash: "", accessDraft: "", shelfEntries: null,
     usernames: null, revokeConfirm: "", publishConfirm: "",
     selectedRequests: new Set(), bulkBusy: false, bulkConfirm: "",
+    renameHash: "", renameDraft: "", deleteConfirm: "",
   };
 
   function readUnlock() {
@@ -338,8 +340,26 @@ if (app) {
               actionBtn("publish-cancel", b.hash, "না")
             : actionBtn("publish-ask", b.hash,
                 "🌍 সবার জন্য প্রকাশ করো")) +
+        actionBtn("rename-ask", b.hash, "✏️ নাম বদলাও") +
+        (state.deleteConfirm === b.hash
+          ? actionBtn("delete-book", b.hash,
+              "🗑️ সত্যি server থেকে মুছবে?", true) +
+            actionBtn("delete-cancel", b.hash, "না")
+          : actionBtn("delete-ask", b.hash, "🗑️ Server থেকে মুছো")) +
+        (state.renameHash === b.hash ? renameHtml(b) : "") +
         (state.accessHash === b.hash ? accessHtml(b) : ""),
     })).join("")}</div>`;
+  }
+  function renameHtml(book) {
+    return `<div class="access-box"><div class="row">
+      <input type="text" id="rename-input" maxlength="120"
+        value="${esc(state.renameDraft)}" aria-label="বইয়ের নতুন নাম">
+      <button class="btn btn-primary btn-small" type="button"
+        id="rename-save" ${state.busy === book.hash ? "disabled" : ""}>
+        রাখো ✓</button>
+      <button class="btn btn-small" type="button" id="rename-cancel">বাতিল</button>
+    </div><p class="muted">নামটা server-এ বদলাবে — সবার shelf-এ
+      এই নতুন নামটাই দেখাবে।</p></div>`;
   }
   // Grant/revoke direct access to one book. Grant = shelf entry on
   // the recipient (via "admin"), no accept step on their side.
@@ -549,6 +569,25 @@ if (app) {
     }
     const grant = document.getElementById("access-grant");
     if (grant) grant.addEventListener("click", grantAccess);
+    const renameInput = document.getElementById("rename-input");
+    if (renameInput) {
+      renameInput.addEventListener("input", () => {
+        state.renameDraft = renameInput.value;
+      });
+      renameInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          state.renameDraft = renameInput.value;
+          renameBook();
+        }
+      });
+    }
+    const renameSave = document.getElementById("rename-save");
+    if (renameSave) renameSave.addEventListener("click", renameBook);
+    const renameCancel = document.getElementById("rename-cancel");
+    if (renameCancel) renameCancel.addEventListener("click", () => {
+      state.renameHash = ""; state.renameDraft = ""; render();
+    });
     app.querySelectorAll("[data-revoke-ask]").forEach((b) =>
       b.addEventListener("click", () => {
         state.revokeConfirm = `${b.dataset.revokeAsk}:${state.accessHash}`;
@@ -633,6 +672,58 @@ if (app) {
     render();
   }
 
+  async function renameBook() {
+    const book = (state.allBooks || [])
+      .find((b) => b.hash === state.renameHash);
+    const title = state.renameDraft.trim().slice(0, 120);
+    if (!book || !title || !unlocked() || state.busy) return;
+    state.busy = book.hash; state.error = ""; state.notice = "";
+    render();
+    try {
+      await renameSharedBook(book.hash, title);
+      book.title = title;
+      // Keep a public request's title in sync (best effort).
+      if ((state.requests || []).some((r) => r.hash === book.hash)) {
+        await updatePublicRequest(book.hash, { title })
+          .catch(() => {});
+        state.requests = state.requests.map((r) =>
+          r.hash === book.hash ? { ...r, title } : r);
+      }
+      state.renameHash = ""; state.renameDraft = "";
+      state.notice = `✏️ নাম বদলে “${title}” হয়েছে — সবার ` +
+        "shelf-এ এখন এই নামটাই দেখাবে।";
+    } catch (e) {
+      state.error = "নামটা বদলানো গেল না। Gmail verification-এর " +
+        "পর আবার চেষ্টা করো, rules publish আছে কিনা check করো।";
+    }
+    state.busy = "";
+    render();
+  }
+  // Delete a book from the server entirely: PDF object (worker,
+  // fresh-admin JWT), every shelf entry, public request, meta.
+  async function deleteBookEverywhere(book) {
+    const token = await getFirebaseIdToken();
+    const endpoint = (typeof window !== "undefined" && window.dwApi)
+      ? window.dwApi("/api/books") : "/api/books";
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json",
+        Authorization: "Bearer " + token },
+      body: JSON.stringify({ action: "admin-delete-book",
+        hash: book.hash }),
+    });
+    if (!res.ok) throw new Error("object_delete_failed");
+    if (state.shelfEntries === null)
+      state.shelfEntries = await listAllShelfEntries().catch(() => []);
+    const holders = (state.shelfEntries || [])
+      .filter((e) => e.hash === book.hash && e.uid);
+    for (const h of holders) await deleteShelfBook(h.uid, book.hash);
+    state.shelfEntries = (state.shelfEntries || [])
+      .filter((e) => e.hash !== book.hash);
+    await deletePublicRequest(book.hash).catch(() => {});
+    await deleteSharedBookMeta(book.hash);
+  }
+
   // Bulk approve/reject selected pending requests, one doc at a
   // time (rules unchanged). Partial failures stay selected.
   async function bulkDecide(kind) {
@@ -686,6 +777,29 @@ if (app) {
       if (input) input.focus();
       return;
     }
+    if (action === "rename-ask") {
+      const book = (state.allBooks || []).find((b) => b.hash === id);
+      state.renameHash = state.renameHash === id ? "" : id;
+      state.renameDraft = book ? (book.title || "") : "";
+      state.deleteConfirm = "";
+      state.error = ""; state.notice = "";
+      render();
+      const input = document.getElementById("rename-input");
+      if (input) { input.focus(); input.select(); }
+      return;
+    }
+    if (action === "delete-ask") {
+      state.deleteConfirm = id;
+      state.renameHash = "";
+      state.error = ""; state.notice = "";
+      render();
+      return;
+    }
+    if (action === "delete-cancel") {
+      state.deleteConfirm = "";
+      render();
+      return;
+    }
     if (action === "publish-ask") {
       state.publishConfirm = id;
       state.error = ""; state.notice = "";
@@ -700,7 +814,19 @@ if (app) {
     state.busy = id; state.error = ""; state.notice = "";
     render();
     try {
-      if (action === "publish-book") {
+      if (action === "delete-book") {
+        const book = (state.allBooks || []).find((b) => b.hash === id);
+        if (!book) throw new Error("book_not_found");
+        await deleteBookEverywhere(book);
+        state.deleteConfirm = "";
+        state.accessHash = "";
+        state.allBooks = (state.allBooks || [])
+          .filter((b) => b.hash !== id);
+        state.requests = (state.requests || [])
+          .filter((r) => r.hash !== id);
+        state.notice = `🗑️ “${book.title || "বই"}” server থেকে ` +
+          "মুছে ফেলা হয়েছে — কারো shelf-এ আর নেই।";
+      } else if (action === "publish-book") {
         // Direct publish by admin — no uploader request needed.
         // Rules: sharedBooks public flip is isFreshAdmin only.
         await setSharedBookPublic(id, true);
@@ -740,7 +866,10 @@ if (app) {
       state.requests = await listPublicRequests().catch(
         () => state.requests);
     } catch (e) {
-      state.error = "কাজটা করা গেল না। Rules publish করা আছে কিনা check করো।";
+      state.error = action === "delete-book"
+        ? "বইটা মুছা গেল না। Gmail verification fresh আছে কিনা " +
+          "আর rules publish করা আছে কিনা check করো।"
+        : "কাজটা করা গেল না। Rules publish করা আছে কিনা check করো।";
     }
     state.busy = "";
     render();

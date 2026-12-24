@@ -38,7 +38,7 @@ import {
   listShelfBooks, putShelfBook, updateShelfBook, deleteShelfBook,
   createBookShare, listIncomingBookShares,
   updateBookShare, lookupUsername,
-  putPublicRequest,
+  putPublicRequest, renameSharedBook, updatePublicRequest,
   listMyPublicRequests,
   listPublicSharedBooks, listAnnouncements,
 } from "./auth.js";
@@ -779,10 +779,10 @@ export function coverRatioMilliOf(book) {
 // renaming. A recipient who accepted a share may only read it and
 // remove it from their OWN shelf — never change the cover/name,
 // re-send it, or delete the shared copy/server object. Legacy
-// private books are the owner's alone, so full access. A deduped
-// re-upload (via "upload" but addedBy is someone else) may rename
-// its own shelf entry and send, but the shared cover stays with
-// the original uploader.
+// private books are the owner's alone, so full access. The book
+// name lives on the server (sharedBooks title): only the uploader
+// (or admin) may rename it, and everyone then sees that one name.
+// A deduped re-upload may send, but cannot rename/cover.
 export function bookPermissions(book, uid) {
   if (!book || book.source !== "shared")
     return { isUploader: true, isRecipient: false, canRead: true,
@@ -798,7 +798,7 @@ export function bookPermissions(book, uid) {
     canRead: true,
     canShare: !isRecipient,
     canCover: isUploader,
-    canRename: !isRecipient,
+    canRename: isUploader,
     canRemoveFromShelf: true,
   };
 }
@@ -1367,6 +1367,8 @@ async function loadMyBooks(uid) {
     const meta = await getSharedBookMeta(b.hash);
     if (!meta) return;
     if (meta.addedBy) b.ownerUid = meta.addedBy;
+    // Server name wins over any stale shelf-row title.
+    if (meta.title) b.title = meta.title;
     b.public = Boolean(meta.public);
     if (isValidCoverDataUrl(meta.cover)) {
       b.cover = meta.cover;
@@ -1494,7 +1496,24 @@ function wireMyShelf(user) {
       renderBooks();
       try {
         if (book.source === "shared") {
-          await updateShelfBook(user.uid, book.hash, { title });
+          // Rename on the server first (sharedBooks title) so every
+          // shelf/public list shows the new name; own shelf row too.
+          try {
+            await renameSharedBook(book.hash, title);
+          } catch (e) {
+            // Meta doc missing (best-effort write failed at upload):
+            // shelf-row rename is all there is; rethrow otherwise.
+            const meta = await getSharedBookMeta(book.hash)
+              .catch(() => null);
+            if (meta) throw e;
+          }
+          await updateShelfBook(user.uid, book.hash, { title })
+            .catch(() => {});
+          // Keep a pending/approved public request's title in sync.
+          if (myPublicRequests[book.hash]) {
+            myPublicRequests[book.hash].title = title;
+            updatePublicRequest(book.hash, { title }).catch(() => {});
+          }
         } else {
           await updateBookMeta(user.uid, book.id, { title });
         }
@@ -2129,7 +2148,7 @@ function wireSharing(user, shelf) {
       try { meta = await getSharedBookMeta(share.hash); }
       catch (e) { /* the share itself carries title/size/pages */ }
       const entry = {
-        title: share.title || (meta && meta.title) || "বই",
+        title: (meta && meta.title) || share.title || "বই",
         size: share.size || (meta && meta.size) || 0,
         pages: share.pages || (meta && meta.pages) || 0,
         via: "share",

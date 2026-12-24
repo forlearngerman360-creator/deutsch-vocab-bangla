@@ -1008,7 +1008,7 @@ const BOOK_ACTIONS = [
   "presign-download", "upload-init", "upload-chunk",
   "upload-complete", "upload-abort", "download-range",
   // Owner-only processing access (x-admin-token == env.ADMIN_TOKEN).
-  "admin-list", "admin-download",
+  "admin-list", "admin-download", "admin-delete-book",
 ];
 const ADMIN_RANGE_BYTES = 16 * 1024 * 1024;
 // Multipart geometry: S3/B2/R2 require parts >= 5 MiB except the
@@ -1577,6 +1577,34 @@ async function adminTokenOk(given, expected) {
   return diff === 0;
 }
 
+// Strict object delete for admin book deletion (unlike the
+// best-effort temp cleanup): caller must know it really went.
+// 404/403 = already gone / B2 key without listFiles sees missing
+// as 403; the Firestore records are removed right after anyway.
+async function deleteBookObject(config, key) {
+  const res = await s3Request(config, { method: "DELETE", key });
+  if ((res.status >= 200 && res.status < 300) ||
+      res.status === 404 || res.status === 403) return true;
+  throw new Error("admin_delete_failed_" + res.status);
+}
+const ADMIN_EMAIL = "forlearngerman360@gmail.com";
+// Fresh-admin gate for panel actions hitting the Worker: verified
+// admin Gmail + fresh sign-in (auth_time <= 20 min, the emailed
+// verification link refreshes it) + uid owns @alamin (Firestore
+// read with the caller's own token; rules allow signed-in read).
+async function isFreshAdminUser(config, idToken, user, nowSeconds) {
+  const now = nowSeconds !== undefined
+    ? nowSeconds : Math.floor(Date.now() / 1000);
+  if (!user || user.email !== ADMIN_EMAIL ||
+      user.email_verified !== true) return false;
+  if (typeof user.auth_time !== "number" ||
+      now - user.auth_time > 1200 || user.auth_time - now > 300)
+    return false;
+  const claim = await firestoreGet(config, idToken, "usernames/alamin");
+  return claim.status === 200 && claim.fields &&
+    claim.fields.uid === user.uid;
+}
+
 // ---------------------------------------------------------- Firestore REST
 
 function parseFirestoreValue(v) {
@@ -1790,6 +1818,17 @@ async function booksHandler(req, res) {
   const key = "books/" + hash + ".pdf";
 
   try {
+    if (action === "admin-delete-book") {
+      // Panel delete: remove the PDF object from storage. The
+      // panel then deletes shelf entries, public request and the
+      // sharedBooks meta in Firestore (fresh-admin rules).
+      if (!await isFreshAdminUser(config, idToken, user)) {
+        return res.status(403).json({ error: "not_allowed" });
+      }
+      await deleteBookObject(config, key);
+      return res.status(200).json({ ok: true, hash });
+    }
+
     if (action === "check-hash") {
       const [head, meta] = await Promise.all([
         headObject(config, key),

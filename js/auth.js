@@ -494,6 +494,23 @@ export async function listPublicRequests(deps) {
   return snap.docs.map((d) => ({ hash: d.id, ...d.data() }))
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
+// Server title is the one name everywhere: rename writes
+// sharedBooks/{hash}.title (rules: uploader or fresh admin only);
+// shelf rows resolve their displayed title from this meta on load.
+export async function renameSharedBook(hash, title, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.updateDoc(sharedBookDoc(fsMod, db, hash),
+    { title: String(title || "").trim().slice(0, 120) });
+}
+// Admin delete: meta doc itself (rules: fresh admin, any refCount).
+export async function deleteSharedBookMeta(hash, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.deleteDoc(sharedBookDoc(fsMod, db, hash));
+}
+export async function deletePublicRequest(hash, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.deleteDoc(publicRequestDoc(fsMod, db, hash));
+}
 export async function setSharedBookPublic(hash, isPublic, deps) {
   const { db, fsMod } = await bookDb(deps);
   await fsMod.updateDoc(sharedBookDoc(fsMod, db, hash),

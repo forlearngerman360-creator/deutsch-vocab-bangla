@@ -19,12 +19,15 @@ rules_version = '2';
 //                     of the file): any signed-in user can read (so
 //                     dedupe/public shelf work); create only as
 //                     yourself; afterwards only refCount may move
-//                     by one, and cover/public only by the uploader
-//                     (addedBy) — a share recipient can never change
-//                     the book profile; delete only by the uploader
-//                     and only when refCount <= 1, so nobody can
-//                     delete a book others still have. The PDF
-//                     object itself has no client delete path.
+//                     by one; title (the one server name everyone
+//                     sees) only by the uploader (addedBy) or the
+//                     fresh admin, cover only by the uploader,
+//                     public only by the fresh admin — a share
+//                     recipient can never change the book profile.
+//                     Delete: uploader only when refCount <= 1, or
+//                     the fresh admin anytime (panel delete also
+//                     removes shelf entries, the public request and
+//                     the PDF object via the worker).
 // users/{uid}/shelf/{hash} — books on my shelf (uploaded, received
 //                     via an accepted share, or granted directly by
 //                     the admin with via 'admin'): owner only, except
@@ -217,10 +220,11 @@ service cloud.firestore {
                 && request.resource.data.coverRatioMilli >= 200
                 && request.resource.data.coverRatioMilli <= 5000));
       // Only refCount may move (any signed-in user adding/removing the
-      // book from their shelf), and public only by the admin
-      // (@alamin) after approving a publicRequests entry. Nobody
-      // can self-publish: create forces public == false.
-      // Title/size/pages/addedBy/addedAt are immutable.
+      // book from their shelf), public only by the fresh admin
+      // (@alamin) after approving a publicRequests entry, and title
+      // only by the uploader or fresh admin (server rename).
+      // Nobody can self-publish: create forces public == false.
+      // Size/pages/addedBy/addedAt are immutable.
       allow update: if request.auth != null
         && request.resource.data.keys().hasOnly(
              ['title', 'size', 'pages', 'addedBy', 'addedAt',
@@ -229,7 +233,9 @@ service cloud.firestore {
              ['title', 'size', 'pages', 'addedBy', 'addedAt',
               'refCount', 'public'])
         && request.resource.data.addedBy == resource.data.addedBy
-        && request.resource.data.title == resource.data.title
+        && (request.resource.data.title == resource.data.title
+            || request.auth.uid == resource.data.addedBy
+            || isFreshAdmin())
         && request.resource.data.size == resource.data.size
         && request.resource.data.pages == resource.data.pages
         && request.resource.data.addedAt == resource.data.addedAt
@@ -265,9 +271,10 @@ service cloud.firestore {
             || (request.resource.data.coverRatioMilli is int
                 && request.resource.data.coverRatioMilli >= 200
                 && request.resource.data.coverRatioMilli <= 5000));
-      allow delete: if request.auth != null
-        && request.auth.uid == resource.data.addedBy
-        && resource.data.refCount <= 1;
+      allow delete: if isFreshAdmin()
+        || (request.auth != null
+            && request.auth.uid == resource.data.addedBy
+            && resource.data.refCount <= 1);
     }
 
     // My shelf: shared books I uploaded or received. Owner only; an
@@ -745,7 +752,8 @@ service cloud.firestore {
         && validCover(request.resource.data);
       // Admin decides (pending -> approved/rejected, approved ->
       // unpublished); uploader may re-request after reject/unpublish.
-      // Nothing else may change.
+      // A title-only change by the uploader/fresh admin keeps the
+      // request in sync after a server rename. Nothing else changes.
       allow update: if request.auth != null
         && request.resource.data.keys().hasOnly(
              ['title', 'cover', 'coverRatioMilli', 'size', 'pages',
@@ -753,7 +761,21 @@ service cloud.firestore {
               'reviewedAt', 'reviewedBy'])
         && request.resource.data.requestedBy == resource.data.requestedBy
         && request.resource.data.username == resource.data.username
-        && ((isFreshAdmin()
+        && (((request.auth.uid == resource.data.requestedBy
+              || isFreshAdmin())
+             && request.resource.data.status == resource.data.status
+             && request.resource.data.size == resource.data.size
+             && request.resource.data.pages == resource.data.pages
+             && request.resource.data.createdAt == resource.data.createdAt
+             && request.resource.data.get('cover', '') ==
+                  resource.data.get('cover', '')
+             && request.resource.data.get('coverRatioMilli', 0) ==
+                  resource.data.get('coverRatioMilli', 0)
+             && request.resource.data.get('reviewedAt', 0) ==
+                  resource.data.get('reviewedAt', 0)
+             && request.resource.data.get('reviewedBy', '') ==
+                  resource.data.get('reviewedBy', ''))
+            || (isFreshAdmin()
              && ((resource.data.status == 'pending'
                   && request.resource.data.status in ['approved', 'rejected'])
                  || (resource.data.status == 'approved'
@@ -782,7 +804,7 @@ service cloud.firestore {
                        .data.size
                 && request.resource.data.pages ==
                      get(/databases/$(database)/documents/sharedBooks/$(hash))
-                       .data.pages))
+                       .data.pages)))
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 120

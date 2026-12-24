@@ -25,6 +25,21 @@ const payload = b64u(JSON.stringify({
 const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey,
   new TextEncoder().encode(header + "." + payload));
 const TOKEN = header + "." + payload + "." + b64u(sig);
+async function makeToken(claims) {
+  const body = b64u(JSON.stringify({
+    aud: "deutsch-vocab-bangla",
+    iss: "https://securetoken.google.com/deutsch-vocab-bangla",
+    iat: now - 10, exp: now + 3600, ...claims }));
+  const s2 = await crypto.subtle.sign("RSASSA-PKCS1-v1_5",
+    pair.privateKey, new TextEncoder().encode(header + "." + body));
+  return header + "." + body + "." + b64u(s2);
+}
+const ADMIN_JWT = await makeToken({ sub: "admin1",
+  email: "forlearngerman360@gmail.com", email_verified: true,
+  auth_time: now - 60 });
+const STALE_ADMIN_JWT = await makeToken({ sub: "admin1",
+  email: "forlearngerman360@gmail.com", email_verified: true,
+  auth_time: now - 7200 });
 
 // ---- mock fetch routing ----
 const pdfBytes = new TextEncoder().encode("%PDF-1.4 fake book bytes here");
@@ -47,6 +62,8 @@ globalThis.fetch = async (url, opts = {}) => {
     return new Response(pdfBytes,
       { headers: { "content-type": "application/pdf" } });
   if (u.includes("firestore.googleapis.com")) {
+    if (u.includes("/usernames/alamin"))
+      return Response.json({ fields: { uid: { stringValue: "admin1" } } });
     if (u.includes("/shelf/"))
       return Response.json({ fields: { title: { stringValue: "Book" } } });
     return new Response("{}", { status: 404 });
@@ -201,6 +218,29 @@ r = await worker.fetch(req("/api/books", { method: "POST", headers: auth,
   body: JSON.stringify({ action: "presign-upload", hash: HASH,
     size: 1000 }) }), ENV);
 ok("presign-upload existing book 409 (no overwrite)", r.status === 409);
+
+// Admin delete book: only fresh admin JWT deletes the object
+r = await worker.fetch(req("/api/books", { method: "POST", headers: auth,
+  body: JSON.stringify({ action: "admin-delete-book", hash: HASH }) }),
+  ENV);
+ok("admin-delete-book non-admin 403", r.status === 403);
+r = await worker.fetch(req("/api/books", { method: "POST",
+  headers: { ...ORIGIN, Authorization: "Bearer " + STALE_ADMIN_JWT },
+  body: JSON.stringify({ action: "admin-delete-book", hash: HASH }) }),
+  ENV);
+ok("admin-delete-book stale admin 403", r.status === 403);
+const deletesBefore = s3Calls.filter((c) => c.method === "DELETE").length;
+r = await worker.fetch(req("/api/books", { method: "POST",
+  headers: { ...ORIGIN, Authorization: "Bearer " + ADMIN_JWT },
+  body: JSON.stringify({ action: "admin-delete-book", hash: HASH }) }),
+  ENV);
+j = await r.json();
+ok("admin-delete-book fresh admin deletes object",
+  r.status === 200 && j.ok === true &&
+  s3Calls.filter((c) => c.method === "DELETE").length ===
+    deletesBefore + 1 &&
+  s3Calls.some((c) => c.method === "DELETE" &&
+    c.url.includes(HASH + ".pdf")));
 
 // Security: admin token brute-force brake (10 failures -> 429)
 let lastStatus = 0;
