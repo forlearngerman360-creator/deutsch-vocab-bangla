@@ -1951,6 +1951,48 @@ function stopMediaPlayer() {
   box.classList.add("hidden");
   box.innerHTML = "";
 }
+
+// Publisher exercises (Klett Onlineübung etc.) are desktop-width
+// pages: in a phone-width iframe their right side is cut off.
+// Render the frame at desktop width and scale it to fit the sheet;
+// the zoom button steps scale up (wrap scrolls/pans) for reading.
+function fitMediaFrame(box) {
+  const wrap = box.querySelector(".book-media-frame-wrap");
+  const frame = box.querySelector(".book-media-frame");
+  if (!wrap || !frame) return;
+  const DESIGN_W = 860;
+  const apply = () => {
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return;
+    const fit = Math.min(1, w / DESIGN_W);
+    const zoom = Number(wrap.dataset.zoom || 0);
+    const scale = zoom ? Math.min(1, fit * zoom) : fit;
+    frame.style.width = DESIGN_W + "px";
+    frame.style.height = Math.round(h / scale) + "px";
+    frame.style.transform = `scale(${scale})`;
+    wrap.classList.toggle("is-zoomed", !!zoom);
+  };
+  apply();
+  requestAnimationFrame(apply);
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(apply);
+    ro.observe(wrap);
+    // stop observing once the player closes/re-renders
+    const mo = new MutationObserver(() => {
+      if (!document.contains(wrap)) { ro.disconnect(); mo.disconnect(); }
+    });
+    mo.observe(box, { childList: true });
+  }
+  const zb = box.querySelector(".book-media-zoom");
+  if (zb) zb.addEventListener("click", () => {
+    const steps = [0, 1.6, 2.4];
+    const cur = steps.indexOf(Number(wrap.dataset.zoom || 0));
+    const next = steps[(cur + 1) % steps.length];
+    wrap.dataset.zoom = next || "";
+    zb.textContent = next ? "🔍 পুরোটা দেখো" : "🔍 বড় করে দেখো";
+    apply();
+  });
+}
 async function openMediaPlayer(item) {
   const overlay = $("book-reader");
   if (!overlay) return;
@@ -2003,13 +2045,16 @@ async function openMediaPlayer(item) {
           rel="noopener noreferrer">${allangoTypeMeta(item.type).icon} খোলো ↗</a></p>`;
       return;
     }
-    body.innerHTML = `<iframe class="book-media-frame" src="${esc(embed)}"
+    body.innerHTML = `<div class="book-media-frame-wrap">
+      <iframe class="book-media-frame" src="${esc(embed)}"
       title="${esc(item.title)}" loading="eager"
       allow="autoplay; fullscreen; encrypted-media" allowfullscreen
-      referrerpolicy="no-referrer-when-downgrade"></iframe>
-      <p class="book-media-note">ভেতরে না খুললে
+      referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+      <p class="book-media-note"><button type="button" class="book-media-zoom">🔍 বড় করে দেখো</button>
+      ভেতরে না খুললে
       <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">নতুন tab-এ খোলো ↗</a>
       · শেষ হলে ✕ চাপলেই বইয়ে ফিরবে।</p>`;
+    fitMediaFrame(box);
     return;
   }
   const tag = item.type;
