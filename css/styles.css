@@ -2417,9 +2417,6 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
   .grammar-card, .grammar-option { transition: none; }
 }
 
-/* PWA install */
-.install-btn { margin-top: 10px; }
-.install-pill { font: inherit; cursor: pointer; }
 
 /* ---------- আমার শব্দ (My Words) ---------- */
 .my-words-head h3 { margin-bottom: 6px; }
@@ -2978,43 +2975,22 @@ button.level-stat-card:hover { transform: translateY(-1px); border-color: var(--
   font-weight: 750;
 }
 .book-share-picker-label { font-weight: 800; }
-.books-friends-card {
-  display: grid; gap: 12px;
-  padding: 18px 20px; margin-top: 18px; border-radius: 22px;
-  border: 1px solid var(--glass-border);
-  background: linear-gradient(120deg, rgba(255,255,255,.16), transparent 45%), var(--glass);
-  box-shadow: var(--glass-highlight), var(--shadow-sm);
-}
-.books-friends-card h3 { font-size: 1.08rem; }
-.books-friends-card > p { font-weight: 650; }
-.friend-my-username {
-  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
-}
-.friend-my-username-label { font-weight: 800; }
-.friend-username-chip {
-  padding: 7px 14px; border-radius: 12px;
-  background: var(--surface-soft); border: 1.5px dashed var(--line-strong);
-  color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 1.05rem; font-weight: 800; letter-spacing: .14em;
-  overflow-wrap: anywhere;
-}
-.friend-add {
-  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
-}
-.friend-list { display: grid; gap: 8px; }
-.friend-row {
+.book-share-progress { flex: 1 1 100%; font-weight: 750; }
+.books-incoming { display: grid; gap: 8px; margin-bottom: 14px; }
+.book-incoming-row {
   display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
   justify-content: space-between;
-  padding: 10px 14px; border-radius: 14px;
-  background: var(--surface-soft); border: 1px solid var(--glass-border);
-  font-weight: 700;
+  padding: 12px 14px; border-radius: 16px; font-weight: 700;
+  background: var(--banner-bg); color: var(--banner-ink);
+  border: 1.5px solid var(--banner-line);
 }
-.friend-row-actions {
+.book-incoming-actions {
   display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
 }
+.share-username { color: var(--primary-ink); font-weight: 800; }
 @media (max-width: 560px) {
-  .books-friends-card, .books-shared-card { padding: 16px; }
-    .friend-row { align-items: flex-start; }
+  .books-shared-card { padding: 16px; }
+  .book-incoming-row { align-items: flex-start; }
 }
 
 /* Reader overlay: a quiet dark room, the book lit in the middle. */
@@ -3166,7 +3142,7 @@ body.book-reader-open { overflow: hidden; }
   .book-leaf.turning .book-leaf-shade { animation: none; }
 }
 
-/* Books list rows + right-side ⋯ menu + friend chat */
+/* Books list rows + right-side ⋯ menu + send-to-friend dialog */
 .books-list { display: grid; gap: 12px; }
 .book-row { position: relative; align-items: flex-start; }
 .book-row .book-cover { width: 52px; min-height: 72px; font-size: 1.6rem; }
@@ -3196,64 +3172,15 @@ body.book-reader-open { overflow: hidden; }
   display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
   flex: 1 1 100%;
 }
-.friend-username-input {
+.share-username-input {
   flex: 1 1 180px; min-width: 0; padding: 9px 12px; border-radius: 12px;
   border: 1.5px solid var(--line-strong); background: var(--surface);
   color: var(--ink); font: inherit; font-weight: 700;
-}
-.friend-username { color: var(--primary-ink); font-weight: 800; }
-.friend-username-missing {
-  padding: 10px 12px; border-radius: 14px; font-weight: 700;
-  background: var(--banner-bg); color: var(--banner-ink);
-  border: 1px solid var(--banner-line);
-}
-.books-chat-card {
-  display: grid; gap: 10px; margin-top: 14px;
-  padding: 16px 18px; border-radius: 22px;
-  border: 1px solid var(--glass-border);
-  background: linear-gradient(120deg, rgba(255,255,255,.16), transparent 45%), var(--glass);
-  box-shadow: var(--glass-highlight), var(--shadow-sm);
-}
-.chat-head {
-  display: flex; gap: 10px; align-items: center;
-  justify-content: space-between; flex-wrap: wrap;
-}
-.chat-messages {
-  display: grid; gap: 8px; max-height: 380px; overflow-y: auto;
-  padding: 6px 2px; scroll-behavior: smooth;
-}
-.chat-msg { display: flex; }
-.chat-msg.mine { justify-content: flex-end; }
-.chat-msg.theirs { justify-content: flex-start; }
-.chat-bubble {
-  max-width: min(78%, 460px); padding: 9px 13px; border-radius: 16px;
-  background: var(--surface-soft); border: 1px solid var(--glass-border);
-  font-weight: 650; overflow-wrap: anywhere; white-space: pre-wrap;
-}
-.chat-msg.mine .chat-bubble {
-  background: var(--primary-grad); color: #fff; border-color: transparent;
-}
-.chat-book-card {
-  display: flex; gap: 10px; align-items: flex-start;
-  max-width: min(88%, 480px); padding: 12px 14px; border-radius: 16px;
-  background: var(--surface); border: 1.5px dashed var(--line-strong);
-}
-.chat-book-icon { font-size: 1.6rem; line-height: 1.1; }
-.chat-book-body { display: grid; gap: 4px; min-width: 0; }
-.chat-book-body strong { overflow-wrap: anywhere; }
-.chat-empty { text-align: center; font-weight: 650; padding: 14px 0; }
-.chat-compose { display: flex; gap: 8px; align-items: center; }
-.chat-input {
-  flex: 1 1 auto; min-width: 0; padding: 10px 13px; border-radius: 999px;
-  border: 1.5px solid var(--line-strong); background: var(--surface);
-  color: var(--ink); font: inherit; font-weight: 650;
 }
 @media (max-width: 560px) {
   .book-row { gap: 12px; padding: 14px; }
   .book-row .book-cover { width: 44px; min-height: 62px; font-size: 1.35rem; }
   .book-menu { min-width: 175px; }
-  .chat-bubble, .chat-book-card { max-width: 92%; }
-  .books-chat-card { padding: 14px; }
 }
 
 /* Reader hand-drag flip + zoom/pan */

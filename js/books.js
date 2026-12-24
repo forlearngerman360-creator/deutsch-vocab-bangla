@@ -9,9 +9,9 @@
 //    users/{uid}/books/{bookId} + chunks subcollection, owner-only
 //    rules, as the always-available fallback, (b) Shared
 //    (js/shared-books.js): one stored copy per book, keyed by its
-//    hash, so re-uploading a known book uploads nothing; friends
-//    (found by @username, never email) can share Shared books with
-//    each other. Firebase books stay visible to the owner only; a
+//    hash, so re-uploading a known book uploads nothing; any of my books can be sent to another user by @username (never email)
+//    from the book's ⋯ menu, and the recipient accepts it from a
+//    simple banner in Books. No friends list, no chat section. Firebase books stay visible to the owner only; a
 //    Shared book is readable only from the shelf of someone who
 //    uploaded it or accepted a share. PDFs are cached in memory and
 //    in IndexedDB, always keyed by the book's full identity
@@ -35,15 +35,10 @@ import {
   updateBookMeta, deleteBook,
   getFirebaseIdToken, getSharedBookMeta, putSharedBookMeta,
   listShelfBooks, putShelfBook, updateShelfBook, deleteShelfBook,
-  listFriends, putFriend,
-  deleteFriend, createFriendRequest, listIncomingFriendRequests,
-  updateFriendRequest, createBookShare, listIncomingBookShares,
-  updateBookShare, lookupUsername, ensureChat, listChatMessages,
-  subscribeChatMessages, sendChatMessage,
+  createBookShare, listIncomingBookShares,
+  updateBookShare, lookupUsername,
 } from "./auth.js";
-import {
-  normalizeUsername, usernameProblem, chatPairId, cleanChatText,
-} from "./social.js";
+import { normalizeUsername, usernameProblem } from "./social.js";
 import { createSharedBooksClient } from "./shared-books.js";
 
 // ---------- Public shelf config (free/open books only) ----------
@@ -426,24 +421,22 @@ let lastBooksUid = ""; // account whose private cache is on this device
 const coverCache = new Map(); // identity -> { cover, coverRatioMilli }
 const coverAttempts = new Set(); // identities already tried this session
 let uploadDest = ""; // "firebase" | "shared" ("" = default)
-// Shared books + friends: status is fetched once per account and
-// cached; resetBooks() clears everything below on account switch.
+// Shared books: status is fetched once per account and cached;
+// resetBooks() clears everything below on account switch. Sharing
+// lives only in the book ⋯ menu; incoming book requests show as a
+// banner. There is no friends list and no chat section.
 let sharedClient = null;
 let sharedStatus = null; // null = not checked yet | true | false
 let sharedStatusOwner = "";
 let sharedStatusPromise = null;
-let friendsState = null; // { owner, friends, requests, shares }
-let friendsLoading = false;
-let friendError = "";
-let friendBusy = false;
+let sharesState = null; // { owner, shares } incoming pending only
+let sharesLoading = false;
+let shareError = "";
+let shareBusy = false;
+let shareProgress = ""; // "পাঠানো হচ্ছে…" line inside the send dialog
 let sharePickerBookId = "";
 let openMenuBookId = ""; // book row whose ⋯ menu (right side) is open
 let shareUsernameDraft = "";
-let friendUsernameDraft = "";
-let chatState = null; // { owner, friendUid, messages }
-let chatUnsubscribe = null;
-let chatDraft = "";
-let chatBusy = false;
 let myBooksLoadSeq = 0; // stale shelf loads never overwrite newer ones
 
 const $ = (id) => document.getElementById(id);
@@ -805,17 +798,14 @@ export function resetBooks() {
   sharedStatus = null;
   sharedStatusOwner = "";
   sharedStatusPromise = null;
-  friendsState = null;
-  friendsLoading = false;
-  friendError = "";
-  friendBusy = false;
+  sharesState = null;
+  sharesLoading = false;
+  shareError = "";
+  shareBusy = false;
+  shareProgress = "";
   sharePickerBookId = "";
   openMenuBookId = "";
   shareUsernameDraft = "";
-  friendUsernameDraft = "";
-  closeChat();
-  chatDraft = "";
-  chatBusy = false;
 }
 
 export function renderBooks() {
@@ -902,7 +892,7 @@ function renderMyShelf(user) {
   lastBooksUid = user.uid;
   ensureSharedStatus(user);
   const shared = sharedReady(user);
-  if (shared) loadFriends(user);
+  if (shared) loadIncomingShares(user);
   const dest = uploadDest === "shared" && shared ? "shared" : "firebase";
   const destHtml = shared ? `
       <div class="books-dest" role="group" aria-label="বই কোথায় থাকবে">
@@ -920,7 +910,7 @@ function renderMyShelf(user) {
         ${uploading ? "disabled" : ""}>➕ PDF বই যোগ করো</button>
       ${destHtml}
       <p class="muted books-upload-note">${dest === "shared"
-        ? "Shared-এ রাখলে বন্ধুদের share করতে পারবে। একই বই আগেই থাকলে আবার উঠবে না, সরাসরি তোমার shelf-এ যোগ হবে।"
+        ? "Shared-এ রাখলে বন্ধুকে বই পাঠাতে পারবে। একই বই আগেই থাকলে আবার উঠবে না, সরাসরি তোমার shelf-এ যোগ হবে।"
         : "তোমার বই শুধু তুমিই দেখতে পাবে।"}</p>
       ${uploading ? `<div class="books-progress" role="status">
           <div class="books-progress-bar"><span style="width:${uploading.total
@@ -954,12 +944,12 @@ function renderMyShelf(user) {
       <div class="books-shared-icon" aria-hidden="true">☁️</div>
       <div class="books-shared-body">
         <h3>☁️ Shared বই শীঘ্রই আসছে</h3>
-        <p class="muted">বন্ধুদের সঙ্গে বই share করা, আর একই বই দুইবার না উঠিয়ে সরাসরি তোমার shelf-এ যোগ করা — এই সুবিধাটা শীঘ্রই আসছে।</p>
+        <p class="muted">বন্ধুকে বই পাঠানো, আর একই বই দুইবার না উঠিয়ে সরাসরি তোমার shelf-এ যোগ করা — এই সুবিধাটা শীঘ্রই আসছে।</p>
       </div>
     </div>` : "";
-  const friendsHtml = shared ? friendsCardHtml(user) : "";
+  const incomingHtml = shared ? incomingSharesHtml(user) : "";
   shelf.innerHTML =
-    uploadHtml + sharedCardHtml + undoHtml + listHtml + friendsHtml;
+    uploadHtml + sharedCardHtml + undoHtml + incomingHtml + listHtml;
   wireMyShelf(user);
 }
 
@@ -989,7 +979,7 @@ function myBookCard(b) {
       <button class="btn btn-small book-delete-yes" type="button" data-delete-yes="${esc(b.id)}">হ্যাঁ, মুছো</button>
       <button class="btn btn-ghost btn-small" type="button" data-delete-no>না</button>
     </span>`;
-  } else if (b.source === "shared" && sharePickerBookId === b.id) {
+  } else if (sharePickerBookId === b.id) {
     extra = sharePickerHtml(b);
   }
   const menuOpen = openMenuBookId === b.id;
@@ -999,8 +989,8 @@ function myBookCard(b) {
         aria-label="বইয়ের option" title="Option">⋯</button>
       ${menuOpen ? `<div class="book-menu" role="menu">
         <button type="button" role="menuitem" data-read-mine="${esc(b.id)}">📖 পড়ো</button>
-        ${b.source === "shared" ? `<button type="button" role="menuitem"
-          data-share="${esc(b.id)}">🤝 Share করো</button>` : ""}
+        <button type="button" role="menuitem"
+          data-share="${esc(b.id)}">🤝 বন্ধুকে বই পাঠাও</button>
         <button type="button" role="menuitem" data-rename="${esc(b.id)}">✏️ নাম বদলাও</button>
         <button type="button" role="menuitem" class="book-menu-danger"
           data-delete="${esc(b.id)}">🗑️ মুছে ফেলো</button>
@@ -1275,7 +1265,7 @@ async function addMyBook(user, file) {
       parsedDoc = null;
       deps.showToast(result.deduped
         ? "এই বইটা আগেই আছে, তোমার shelf-এ যোগ হলো ☁️"
-        : `“${title}” Shared-এ যোগ হয়েছে ☁️ বন্ধুদের share করতে পারবে।`);
+        : `“${title}” Shared-এ যোগ হয়েছে ☁️ বন্ধুকে বই পাঠাতে পারবে।`);
       renderBooks();
       return;
     }
@@ -1327,7 +1317,7 @@ async function addMyBook(user, file) {
   }
 }
 
-// ---------- Shared books + friends ----------
+// ---------- Shared books + send to a friend ----------
 // deps.sharedBooksClient may be injected by tests; production builds
 // one client whose token comes from the signed-in Firebase user.
 function sharedBooksClient() {
@@ -1400,30 +1390,23 @@ function ensureSharedStatus(user) {
   })();
 }
 
-function loadFriends(user) {
-  if (!user || friendsLoading) return;
-  if (friendsState && friendsState.owner === user.uid) return;
-  friendsLoading = true;
+function loadIncomingShares(user) {
+  if (!user || sharesLoading) return;
+  if (sharesState && sharesState.owner === user.uid) return;
+  sharesLoading = true;
   const uid = user.uid;
   (async () => {
-    const [friendsR, requestsR, sharesR] = await Promise.allSettled([
-      listFriends(uid),
-      listIncomingFriendRequests(uid),
-      listIncomingBookShares(uid),
-    ]);
-    friendsLoading = false;
+    let shares = [];
+    try {
+      shares = (await listIncomingBookShares(uid))
+        .filter((sh) => sh.status === "pending");
+    } catch (e) {
+      if (!shareError)
+        shareError = "আসা বইয়ের অনুরোধ আনা গেল না। একটু পরে আবার চেষ্টা করো।";
+    }
+    sharesLoading = false;
     if (!deps.getUser() || deps.getUser().uid !== uid) return;
-    friendsState = {
-      owner: uid,
-      friends: friendsR.status === "fulfilled" ? friendsR.value : [],
-      requests: requestsR.status === "fulfilled"
-        ? requestsR.value.filter((r) => r.status === "pending") : [],
-      shares: sharesR.status === "fulfilled"
-        ? sharesR.value.filter((s) => s.status === "pending") : [],
-    };
-    if ([friendsR, requestsR, sharesR]
-        .some((r) => r.status === "rejected") && !friendError)
-      friendError = "বন্ধুদের তালিকা আনা গেল না। একটু পরে আবার চেষ্টা করো।";
+    sharesState = { owner: uid, shares };
     if (shelfTab === "mine") renderBooks();
   })();
 }
@@ -1433,184 +1416,63 @@ function myUsername() {
   return normalizeUsername(p && p.username);
 }
 
+// Small dialog under the book row: type the friend's @username,
+// Enter / পাঠাও sends this book's request to that user.
 function sharePickerHtml(book) {
-  const user = deps.getUser();
-  const friends = friendsState && user &&
-      friendsState.owner === user.uid ? friendsState.friends : null;
-  const friendBtns = friends && friends.length
-    ? `<span class="book-share-picker-label">বন্ধু বেছে নাও:</span>
-      ${friends.map((f) => `<button class="btn btn-ghost btn-small"
-        type="button" data-share-to="${esc(f.uid)}"
-        data-share-book="${esc(book.id)}" ${friendBusy ? "disabled" : ""}
-        >🤝 ${esc(f.name || "বন্ধু")}${f.username ? ` <span class="friend-username">@${esc(f.username)}</span>` : ""}</button>`).join("")}`
-    : friends
-      ? `<span class="muted">বন্ধুদের তালিকায় এখনো কেউ নেই — username লিখেই পাঠাতে পারো।</span>`
-      : `<span class="muted">বন্ধুদের তালিকা আনা হচ্ছে…</span>`;
-  return `<span class="book-share-picker">
-    <span class="book-share-picker-label">কাকে share করবে?</span>
+  return `<span class="book-share-picker" role="dialog"
+      aria-label="বন্ধুকে বই পাঠাও">
+    <span class="book-share-picker-label">🤝 বন্ধুকে বই পাঠাও — বন্ধুর @username লেখো:</span>
     <span class="book-share-username">
-      <input class="friend-username-input" id="share-username-input" type="text"
+      <input class="share-username-input" id="share-username-input" type="text"
         maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false"
         placeholder="@username লেখো" value="${esc(shareUsernameDraft)}"
-        aria-label="যাকে share করবে তার username">
+        aria-label="বন্ধুর username" ${shareBusy ? "disabled" : ""}>
       <button class="btn btn-primary btn-small" type="button"
         data-share-username data-share-book="${esc(book.id)}"
-        ${friendBusy ? "disabled" : ""}>পাঠাও 🤝</button>
+        ${shareBusy ? "disabled" : ""}>${shareBusy ? "পাঠানো হচ্ছে…" : "পাঠাও 🤝"}</button>
+      <button class="btn btn-ghost btn-small" type="button"
+        data-share-cancel ${shareBusy ? "disabled" : ""}>বাতিল</button>
     </span>
-    ${friendBtns}
-    <button class="btn btn-ghost btn-small" type="button"
-      data-share-cancel>বাতিল</button>
+    ${shareBusy ? `<span class="book-share-progress muted" role="status">${esc(shareProgress || "পাঠানো হচ্ছে…")}</span>` : ""}
+    ${shareError ? `<span class="msg error books-error">${esc(shareError)}</span>` : ""}
   </span>`;
 }
 
-function friendLabel(f) {
-  return `${esc(f.name || "বন্ধু")}${f.username
-    ? ` <span class="friend-username">@${esc(f.username)}</span>` : ""}`;
+// Incoming book requests: one simple banner card per book, accept
+// adds it to my shelf, decline dismisses it. Nothing else.
+function incomingSharesHtml(user) {
+  const state = sharesState && sharesState.owner === user.uid
+    ? sharesState : null;
+  if (!state || !state.shares.length) return "";
+  return `<div class="books-incoming" aria-label="আসা বই">
+    ${state.shares.map((sh) => `<div class="book-incoming-row">
+      <span>📖 <strong>${esc(sh.fromName || "বন্ধু")}</strong>${sh.fromUsername
+        ? ` <span class="share-username">@${esc(sh.fromUsername)}</span>` : ""}
+        তোমাকে “${esc(sh.title || "একটা বই")}” পাঠিয়েছে</span>
+      <span class="book-incoming-actions">
+        <button class="btn btn-primary btn-small" type="button"
+          data-share-accept="${esc(sh.id)}"
+          ${shareBusy ? "disabled" : ""}>আমার বইয়ে যোগ করো ✓</button>
+        <button class="btn btn-ghost btn-small" type="button"
+          data-share-decline="${esc(sh.id)}"
+          ${shareBusy ? "disabled" : ""}>না</button>
+      </span></div>`).join("")}
+  </div>`;
 }
 
-function chatHtml(user) {
-  if (!chatState || chatState.owner !== user.uid) return "";
-  const friend = friendsState && friendsState.owner === user.uid
-    ? friendsState.friends.find((f) => f.uid === chatState.friendUid)
-    : null;
-  const name = (friend && friend.name) || chatState.friendName || "বন্ধু";
-  const pendingShares = friendsState && friendsState.owner === user.uid
-    ? friendsState.shares : [];
-  const msgs = chatState.messages || [];
-  const body = msgs.length ? msgs.map((m) => {
-    const mine = m.fromUid === user.uid;
-    if (m.type === "book") {
-      const pending = !mine &&
-        pendingShares.some((sh) => sh.id === m.shareId);
-      return `<div class="chat-msg ${mine ? "mine" : "theirs"}">
-        <div class="chat-book-card">
-          <span class="chat-book-icon" aria-hidden="true">📖</span>
-          <span class="chat-book-body">
-            <strong>${esc(m.title || "একটা বই")}</strong>
-            <span class="muted">${mine
-              ? "তুমি এই বইটা share করেছো"
-              : `${esc(m.fromName || name)} তোমাকে এই বইটা share করেছে`}${m.pages ? ` · ${bn(m.pages)} পৃষ্ঠা` : ""}</span>
-            ${pending ? `<span class="friend-row-actions">
-              <button class="btn btn-primary btn-small" type="button"
-                data-share-accept="${esc(m.shareId)}"
-                ${friendBusy ? "disabled" : ""}>Shelf-এ যোগ করো ✓</button>
-              <button class="btn btn-ghost btn-small" type="button"
-                data-share-decline="${esc(m.shareId)}"
-                ${friendBusy ? "disabled" : ""}>না</button>
-            </span>` : ""}
-          </span>
-        </div>
-      </div>`;
-    }
-    return `<div class="chat-msg ${mine ? "mine" : "theirs"}">
-      <div class="chat-bubble">${esc(m.text || "")}</div>
-    </div>`;
-  }).join("") : `<p class="muted chat-empty">এখনো কোনো message নেই। প্রথম message টা পাঠাও 💬</p>`;
-  return `<section class="books-chat-card" aria-label="বন্ধুর সঙ্গে chat">
-    <div class="chat-head">
-      <strong>💬 ${esc(name)}${friend && friend.username
-        ? ` <span class="friend-username">@${esc(friend.username)}</span>` : ""}</strong>
-      <button class="btn btn-ghost btn-small" type="button"
-        data-chat-close>বন্ধ করো ✕</button>
-    </div>
-    <div class="chat-messages" id="chat-messages">${body}</div>
-    <div class="chat-compose">
-      <input class="chat-input" id="chat-input" type="text" maxlength="2000"
-        autocomplete="off" placeholder="Message লেখো…"
-        value="${esc(chatDraft)}" aria-label="Message লেখো">
-      <button class="btn btn-primary btn-small" type="button"
-        data-chat-send ${chatBusy ? "disabled" : ""}>পাঠাও</button>
-    </div>
-  </section>`;
-}
-
-function friendsCardHtml(user) {
-  const username = myUsername();
-  const state = friendsState && friendsState.owner === user.uid
-    ? friendsState : null;
-  const requestsHtml = state && state.requests.length ? `
-    <div class="friend-list">
-      ${state.requests.map((r) => `<div class="friend-row">
-        <span>👋 <strong>${esc(r.fromName || "বন্ধু")}</strong>${r.fromUsername
-          ? ` <span class="friend-username">@${esc(r.fromUsername)}</span>` : ""} তোমার বন্ধু হতে চায়</span>
-        <span class="friend-row-actions">
-          <button class="btn btn-primary btn-small" type="button"
-            data-request-accept="${esc(r.id)}"
-            ${friendBusy ? "disabled" : ""}>Accept করো ✓</button>
-          <button class="btn btn-ghost btn-small" type="button"
-            data-request-decline="${esc(r.id)}"
-            ${friendBusy ? "disabled" : ""}>না</button>
-        </span></div>`).join("")}
-    </div>` : "";
-  const sharesHtml = state && state.shares.length ? `
-    <div class="friend-list">
-      ${state.shares.map((sh) => `<div class="friend-row">
-        <span>📖 <strong>${esc(sh.fromName || "বন্ধু")}</strong>${sh.fromUsername
-          ? ` <span class="friend-username">@${esc(sh.fromUsername)}</span>` : ""} তোমাকে
-          “${esc(sh.title || "একটা বই")}” share করেছে</span>
-        <span class="friend-row-actions">
-          <button class="btn btn-primary btn-small" type="button"
-            data-share-accept="${esc(sh.id)}"
-            ${friendBusy ? "disabled" : ""}>Shelf-এ যোগ করো ✓</button>
-          <button class="btn btn-ghost btn-small" type="button"
-            data-share-decline="${esc(sh.id)}"
-            ${friendBusy ? "disabled" : ""}>না</button>
-        </span></div>`).join("")}
-    </div>` : "";
-  const friendsHtml = !state
-    ? `<p class="muted books-loading">বন্ধুদের তালিকা আনা হচ্ছে…</p>`
-    : state.friends.length ? `
-    <div class="friend-list">
-      ${state.friends.map((f) => `<div class="friend-row">
-        <span>🧑 ${friendLabel(f)}</span>
-        <span class="friend-row-actions">
-          <button class="btn btn-ghost btn-small" type="button"
-            data-chat-open="${esc(f.uid)}"
-            ${friendBusy ? "disabled" : ""}>💬 Chat</button>
-          <button class="btn btn-ghost btn-small" type="button"
-            data-friend-remove="${esc(f.uid)}"
-            ${friendBusy ? "disabled" : ""}>সরিয়ে দাও</button>
-        </span></div>`).join("")}
-    </div>`
-    : `<p class="muted">এখনো কোনো বন্ধু নেই। বন্ধুর @username উপরে লিখে যোগ করো।</p>`;
-  return `
-  <section class="books-friends-card" aria-label="বন্ধুরা">
-    <h3>👥 বন্ধুরা</h3>
-    <p class="muted">@username দিয়ে বন্ধু যোগ করো, chat করো, আর তোমার ☁️ Shared বই বন্ধুদের share করো। বন্ধুরা শুধু তুমি যেই বই share করবে, সেটাই পাবে।</p>
-    ${username ? `<div class="friend-my-username">
-      <span class="friend-my-username-label">তোমার username:</span>
-      <code class="friend-username-chip">@${esc(username)}</code>
-      <button class="btn btn-ghost btn-small" type="button" data-username-copy>📋 Copy করো</button>
-    </div>` : `<p class="friend-username-missing">বন্ধু যোগ আর বই share করতে আগে একটা <strong>@username</strong> নাও — Settings → Profile থেকে নিতে পারবে।</p>`}
-    <div class="friend-add">
-      <input class="friend-username-input" id="friend-username-input" type="text"
-        maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false"
-        placeholder="বন্ধুর @username লেখো"
-        value="${esc(friendUsernameDraft)}" aria-label="বন্ধুর username">
-      <button class="btn btn-primary btn-small" type="button" data-friend-add-username
-        ${friendBusy ? "disabled" : ""}>বন্ধু যোগ করো</button>
-    </div>
-    ${friendError ? `<p class="msg error books-error">${esc(friendError)}</p>` : ""}
-    ${requestsHtml}
-    ${sharesHtml}
-    ${friendsHtml}
-  </section>
-  ${chatHtml(user)}`;
-}
-
-// One friend-card action at a time; specific problems set friendError
-// in Bengali, anything unexpected gets the friendly generic line.
-async function friendAction(user, fn) {
-  if (friendBusy) return;
-  friendBusy = true;
-  friendError = "";
+// One share action at a time; specific problems set shareError in
+// Bengali, anything unexpected gets the friendly generic line.
+async function shareAction(user, fn) {
+  if (shareBusy) return;
+  shareBusy = true;
+  shareError = "";
   renderBooks();
   try {
     await fn();
   } catch (e) {
-    friendError = "কাজটা করা গেল না। একটু পরে আবার চেষ্টা করো।";
+    shareError = "কাজটা করা গেল না। একটু পরে আবার চেষ্টা করো।";
   } finally {
-    friendBusy = false;
+    shareBusy = false;
     if (deps.getUser() && deps.getUser().uid === user.uid &&
         shelfTab === "mine") renderBooks();
   }
@@ -1618,237 +1480,183 @@ async function friendAction(user, fn) {
 
 function stillMe(user) {
   return Boolean(deps.getUser() && deps.getUser().uid === user.uid &&
-    friendsState && friendsState.owner === user.uid);
+    sharesState && sharesState.owner === user.uid);
 }
 
-async function shareBookToRecipient(user, book, recipient) {
-  // recipient: { uid, name, username }
-  const shareId = `${user.uid}_${recipient.uid}_${book.hash}`;
-  await createBookShare(shareId, {
-    fromUid: user.uid, toUid: recipient.uid,
-    fromName: displayName().slice(0, 40),
-    fromUsername: myUsername(),
-    toUsername: recipient.username || "",
-    hash: book.hash, title: book.title,
-    size: book.size || 0, pages: book.pages || 0,
-    ...(isValidCoverDataUrl(book.cover)
-      ? { cover: book.cover, coverRatioMilli: coverRatioMilliOf(book) }
-      : {}),
-    status: "pending", createdAt: Date.now(),
-  });
-  // The same share lands in our 1:1 chat as a book card, so the
-  // recipient can accept it right there too. Best effort: the share
-  // request above already works on its own.
-  try {
-    const pairId = chatPairId(user.uid, recipient.uid);
-    await ensureChat(pairId, [user.uid, recipient.uid]);
-    await sendChatMessage(pairId, {
-      fromUid: user.uid,
-      fromName: displayName().slice(0, 40),
-      fromUsername: myUsername(),
-      type: "book", text: "",
-      shareId, hash: book.hash, title: book.title,
-      size: book.size || 0, pages: book.pages || 0,
-      createdAt: Date.now(),
-    });
-  } catch (e) { /* share request still stands */ }
-  return shareId;
+// Test-injectable ops (deps.* in tests, real Firestore in prod).
+const shareOps = () => ({
+  lookupUsername: (deps && deps.lookupUsername) || lookupUsername,
+  createBookShare: (deps && deps.createBookShare) || createBookShare,
+  downloadBookChunks: (deps && deps.downloadBookChunks) || downloadBookChunks,
+  getSharedBookMeta: (deps && deps.getSharedBookMeta) || getSharedBookMeta,
+  putSharedBookMeta: (deps && deps.putSharedBookMeta) || putSharedBookMeta,
+});
+
+function setShareProgress(text) {
+  shareProgress = text || "";
+  const el = document.querySelector(".book-share-progress");
+  if (el) el.textContent = shareProgress;
 }
 
-async function shareBookToFriend(user, bookId, friendUid) {
-  const book = (myBooks || [])
-    .find((b) => b.id === bookId && b.source === "shared");
-  const friend = friendsState && friendsState.owner === user.uid
-    ? friendsState.friends.find((f) => f.uid === friendUid) : null;
-  if (!book || !friend || friendBusy) return;
-  friendBusy = true;
-  renderBooks();
-  try {
-    await shareBookToRecipient(user, book, {
-      uid: friendUid, name: friend.name || "বন্ধু",
-      username: friend.username || "",
-    });
-    sharePickerBookId = "";
-    deps.showToast(
-      `“${book.title}” ${friend.name || "বন্ধু"}-কে share করা হয়েছে 🤝 সে accept করলেই তার shelf-এ যোগ হবে।`);
-  } catch (e) {
-    shelfError = "বইটা share করা গেল না। একটু পরে আবার চেষ্টা করো।";
-  } finally {
-    friendBusy = false;
-    if (shelfTab === "mine") renderBooks();
+// Is the Shared store usable for sending? Re-checks once if the
+// cached status is missing/false (it may have just been set up).
+async function ensureSharedReadyForSend(user) {
+  if (sharedReady(user)) return true;
+  if (sharedStatusPromise && sharedStatusOwner === user.uid) {
+    try { await sharedStatusPromise; } catch (e) { /* fall through */ }
+    if (sharedReady(user)) return true;
   }
+  let configured = false;
+  try {
+    configured = Boolean((await sharedBooksClient().status()).configured);
+  } catch (e) { configured = false; }
+  if (deps.getUser() && deps.getUser().uid === user.uid) {
+    sharedStatusOwner = user.uid;
+    sharedStatus = configured;
+  }
+  return configured;
+}
+
+// Private (Firebase-chunk) book bytes: memory cache -> IndexedDB ->
+// download+assemble chunks (then cache for next time).
+async function privateBookBytes(user, book, onProgress) {
+  const identity = bookIdentityKey({
+    source: "firebase", uid: user.uid, id: book.id, hash: book.hash,
+  });
+  const mem = pdfCache.get(identity);
+  if (mem && mem.bytes && mem.bytes.length) return mem.bytes;
+  const cached = await cachedBookBytes(identity);
+  if (cached && cached.length) {
+    rememberPdfInMemory(identity, cached, null);
+    return cached;
+  }
+  const chunks = await shareOps().downloadBookChunks(
+    user.uid, book.id, book.chunkCount,
+    (done, total) => {
+      if (onProgress && total)
+        onProgress(Math.round((done / total) * 100));
+    });
+  const bytes = assembleChunks(chunks);
+  if (!bytes.length) throw new Error("book_empty");
+  seedBookCache(identity, bytes, null);
+  return bytes;
+}
+
+// Make sure this book exists in the Shared store and return its
+// hash. Already-Shared books skip everything; a private book is
+// uploaded once through the dedupe flow (same book already there
+// uploads nothing). The sender's own shelf is left as-is — no
+// duplicate row; the recipient's accept adds it to their shelf.
+async function ensureBookSharedForSend(user, book) {
+  if (book.source === "shared" && book.hash)
+    return { hash: book.hash, size: book.size || 0,
+      pages: book.pages || 0 };
+  if (!(await ensureSharedReadyForSend(user))) {
+    const err = new Error("not_configured");
+    err.code = "not_configured";
+    throw err;
+  }
+  setShareProgress("পাঠানো হচ্ছে… বইটা তৈরি হচ্ছে");
+  const bytes = await privateBookBytes(user, book, (pct) =>
+    setShareProgress(`পাঠানো হচ্ছে… বইটা আনা হচ্ছে ${bn(pct)}%`));
+  if (!deps.getUser() || deps.getUser().uid !== user.uid)
+    throw new Error("account_changed");
+  setShareProgress("পাঠানো হচ্ছে…");
+  const result = await sharedBooksClient().uploadSharedBook({
+    bytes, title: book.title, pages: book.pages || 0,
+    onProgress: (done, total) => {
+      if (total)
+        setShareProgress(
+          `পাঠানো হচ্ছে… ${bn(Math.round((done / total) * 100))}%`);
+    },
+  });
+  // Shared-copy record, best effort (same as a Shared upload):
+  // create when new, count this send when it was already there.
+  try {
+    const ops = shareOps();
+    if (result.deduped) {
+      const existing = await ops.getSharedBookMeta(result.hash);
+      if (existing)
+        await ops.putSharedBookMeta(result.hash, {
+          refCount: (existing.refCount || 1) + 1,
+        });
+    } else {
+      await ops.putSharedBookMeta(result.hash, {
+        title: book.title, size: bytes.length,
+        pages: book.pages || 0, refCount: 1,
+        addedBy: user.uid, addedAt: Date.now(), public: false,
+        ...(isValidCoverDataUrl(book.cover)
+          ? { cover: book.cover,
+              coverRatioMilli: coverRatioMilliOf(book) }
+          : {}),
+      });
+    }
+  } catch (e) { /* best effort */ }
+  return { hash: result.hash, size: result.size || bytes.length,
+    pages: book.pages || 0 };
 }
 
 async function shareBookByUsername(user, bookId) {
-  const book = (myBooks || [])
-    .find((b) => b.id === bookId && b.source === "shared");
-  if (!book || friendBusy) return;
+  // Every book on my shelf can be sent — Shared or private.
+  // (Public সবার জন্য বই has no send option at all.)
+  const book = (myBooks || []).find((b) => b.id === bookId);
+  if (!book || shareBusy) return;
   const problem = usernameProblem(shareUsernameDraft);
-  if (problem) { shelfError = problem; renderBooks(); return; }
+  if (problem) { shareError = problem; renderBooks(); return; }
   const username = normalizeUsername(shareUsernameDraft);
   if (username && username === myUsername()) {
-    shelfError = "এটা তো তোমার নিজের username! যাকে পাঠাবে তার username লেখো।";
+    shareError = "এটা তো তোমার নিজের username! যাকে পাঠাবে তার username লেখো।";
     renderBooks(); return;
   }
-  friendBusy = true;
-  shelfError = "";
+  shareBusy = true;
+  shareError = "";
+  shareProgress = "পাঠানো হচ্ছে…";
   renderBooks();
   try {
-    const found = await lookupUsername(username);
+    const ops = shareOps();
+    const found = await ops.lookupUsername(username);
     if (!found) {
-      shelfError = `@${username} নামে কাউকে পাওয়া গেল না। Username টা আবার দেখে লেখো।`;
+      shareError = `@${username} নামে কাউকে পাওয়া গেল না। Username টা আবার দেখে লেখো।`;
       return;
     }
     if (found.uid === user.uid) {
-      shelfError = "এটা তো তোমার নিজের username!";
+      shareError = "এটা তো তোমার নিজের username!";
       return;
     }
-    await shareBookToRecipient(user, book, {
-      uid: found.uid, name: found.name || "বন্ধু", username,
+    // Private book: upload to Shared (dedupe) first, then send.
+    const sharedBook = await ensureBookSharedForSend(user, book);
+    if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
+    setShareProgress("পাঠানো হচ্ছে…");
+    // One book request straight to that user; they accept it from
+    // the banner in their Books. No friend list, no chat.
+    await ops.createBookShare(
+      `${user.uid}_${found.uid}_${sharedBook.hash}`, {
+      fromUid: user.uid, toUid: found.uid,
+      fromName: displayName().slice(0, 40),
+      fromUsername: myUsername(),
+      toUsername: username,
+      hash: sharedBook.hash, title: book.title,
+      size: sharedBook.size || book.size || 0,
+      pages: sharedBook.pages || book.pages || 0,
+      ...(isValidCoverDataUrl(book.cover)
+        ? { cover: book.cover, coverRatioMilli: coverRatioMilliOf(book) }
+        : {}),
+      status: "pending", createdAt: Date.now(),
     });
     sharePickerBookId = "";
     shareUsernameDraft = "";
     deps.showToast(
-      `“${book.title}” @${username}-কে পাঠানো হয়েছে 🤝 সে accept করলেই তার shelf-এ যোগ হবে।`);
+      `“${book.title}” @${username}-কে পাঠানো হয়েছে 🤝 সে accept করলেই তার বইয়ে যোগ হবে।`);
   } catch (e) {
-    shelfError = "বইটা share করা গেল না। একটু পরে আবার চেষ্টা করো।";
+    shareError = e && e.code === "not_configured"
+      ? "বন্ধুকে বই পাঠানো এখনো চালু হয়নি। একটু পরে আবার চেষ্টা করো।"
+      : "বইটা পাঠানো গেল না। একটু পরে আবার চেষ্টা করো।";
   } finally {
-    friendBusy = false;
+    shareBusy = false;
+    shareProgress = "";
     if (shelfTab === "mine") renderBooks();
   }
 }
-
-async function addFriendByUsername(user) {
-  if (!myUsername()) {
-    friendError =
-      "আগে নিজের @username নাও — Settings → Profile থেকে নিতে পারবে।";
-    return;
-  }
-  const problem = usernameProblem(friendUsernameDraft);
-  if (problem) { friendError = problem; return; }
-  const username = normalizeUsername(friendUsernameDraft);
-  if (username === myUsername()) {
-    friendError = "এটা তো তোমার নিজের username! বন্ধুর username টা লেখো।";
-    return;
-  }
-  const found = await lookupUsername(username);
-  if (!stillMe(user)) return;
-  if (!found) {
-    friendError =
-      `@${username} নামে কাউকে পাওয়া গেল না। Username টা আবার দেখে লেখো।`;
-    return;
-  }
-  if (found.uid === user.uid) {
-    friendError = "এটা তো তোমার নিজের username!";
-    return;
-  }
-  const name = found.name || "বন্ধু";
-  if (friendsState.friends.some((f) => f.uid === found.uid)) {
-    friendError = `${name} (@${username}) আগেই তোমার বন্ধু।`;
-    return;
-  }
-  if (friendsState.requests.some((r) => r.fromUid === found.uid)) {
-    friendError =
-      `${name} আগেই তোমাকে বন্ধু হতে চেয়েছে — নিচে Accept করো।`;
-    return;
-  }
-  await createFriendRequest(`${user.uid}_${found.uid}`, {
-    fromUid: user.uid, toUid: found.uid,
-    fromName: displayName().slice(0, 40),
-    fromUsername: myUsername(), toUsername: username,
-    status: "pending", createdAt: Date.now(),
-  });
-  friendUsernameDraft = "";
-  deps.showToast(
-    `${name} (@${username})-কে বন্ধু হওয়ার অনুরোধ পাঠানো হয়েছে 👥 সে accept করলেই তোমরা বন্ধু।`);
-}
-
-// ---------- Friend chat (1:1) ----------
-function closeChat() {
-  if (chatUnsubscribe) {
-    try { chatUnsubscribe(); } catch (e) { /* already gone */ }
-    chatUnsubscribe = null;
-  }
-  chatState = null;
-}
-
-async function openChat(user, friendUid) {
-  const friend = friendsState && friendsState.owner === user.uid
-    ? friendsState.friends.find((f) => f.uid === friendUid) : null;
-  if (!friend) return;
-  closeChat();
-  chatState = {
-    owner: user.uid, friendUid,
-    friendName: friend.name || "বন্ধু", messages: [],
-  };
-  chatDraft = "";
-  renderBooks();
-  const pairId = chatPairId(user.uid, friendUid);
-  try {
-    await ensureChat(pairId, [user.uid, friendUid]);
-    if (!chatState || chatState.owner !== user.uid ||
-        chatState.friendUid !== friendUid) return;
-    chatUnsubscribe = await subscribeChatMessages(pairId, (messages) => {
-      if (!chatState || chatState.owner !== user.uid ||
-          chatState.friendUid !== friendUid) return;
-      chatState.messages = messages;
-      if (shelfTab === "mine") {
-        const draft = chatDraft;
-        renderBooks();
-        chatDraft = draft;
-        const box = $("chat-messages");
-        if (box) box.scrollTop = box.scrollHeight;
-        const input = $("chat-input");
-        if (input && document.activeElement !== input &&
-            draft) input.value = draft;
-      }
-    });
-  } catch (e) {
-    friendError = "Chat খোলা গেল না। একটু পরে আবার চেষ্টা করো।";
-    if (shelfTab === "mine") renderBooks();
-  }
-  const box = $("chat-messages");
-  if (box) box.scrollTop = box.scrollHeight;
-}
-
-async function sendChatText(user) {
-  if (!chatState || chatState.owner !== user.uid || chatBusy) return;
-  const text = cleanChatText(chatDraft);
-  if (!text) return;
-  const friendUid = chatState.friendUid;
-  chatBusy = true;
-  renderBooks();
-  try {
-    const pairId = chatPairId(user.uid, friendUid);
-    await ensureChat(pairId, [user.uid, friendUid]);
-    const sent = await sendChatMessage(pairId, {
-      fromUid: user.uid,
-      fromName: displayName().slice(0, 40),
-      fromUsername: myUsername(),
-      type: "text", text,
-      shareId: "", hash: "", title: "", size: 0, pages: 0,
-      createdAt: Date.now(),
-    });
-    if (chatState && chatState.owner === user.uid &&
-        chatState.friendUid === friendUid &&
-        !chatState.messages.some((m) => m.id === sent.id))
-      chatState.messages = [...chatState.messages, sent];
-    chatDraft = "";
-  } catch (e) {
-    friendError = "Message পাঠানো গেল না। একটু পরে আবার চেষ্টা করো।";
-  } finally {
-    chatBusy = false;
-    if (shelfTab === "mine" && deps.getUser() &&
-        deps.getUser().uid === user.uid) {
-      renderBooks();
-      const box = $("chat-messages");
-      if (box) box.scrollTop = box.scrollHeight;
-      const input = $("chat-input");
-      if (input) input.focus();
-    }
-  }
-}
-
 
 function wireSharing(user, shelf) {
   shelf.querySelectorAll("[data-share]").forEach((btn) =>
@@ -1856,70 +1664,21 @@ function wireSharing(user, shelf) {
       sharePickerBookId =
         sharePickerBookId === btn.dataset.share ? "" : btn.dataset.share;
       confirmDeleteId = ""; renameId = ""; openMenuBookId = "";
-      loadFriends(user);
+      shareError = "";
       renderBooks();
+      const input = $("share-username-input");
+      if (input) input.focus();
     }));
   shelf.querySelectorAll("[data-share-cancel]").forEach((btn) =>
     btn.addEventListener("click", () => {
       sharePickerBookId = "";
+      shareError = "";
+      shareProgress = "";
       renderBooks();
     }));
-  shelf.querySelectorAll("[data-share-to]").forEach((btn) =>
-    btn.addEventListener("click", () =>
-      shareBookToFriend(user, btn.dataset.shareBook, btn.dataset.shareTo)));
-  shelf.querySelectorAll("[data-request-accept]").forEach((btn) =>
-    btn.addEventListener("click", () => friendAction(user, async () => {
-      const req = friendsState.requests
-        .find((r) => r.id === btn.dataset.requestAccept);
-      if (!req) return;
-      const now = Date.now();
-      // Both sides, so the book picker works for each of us.
-      await putFriend(user.uid, req.fromUid,
-        { name: req.fromName || "বন্ধু",
-          username: req.fromUsername || "", addedAt: now });
-      await putFriend(req.fromUid, user.uid,
-        { name: displayName().slice(0, 40),
-          username: myUsername(), addedAt: now });
-      await updateFriendRequest(req.id,
-        { status: "accepted" });
-      if (!stillMe(user)) return;
-      friendsState.requests =
-        friendsState.requests.filter((r) => r.id !== req.id);
-      if (!friendsState.friends.some((f) => f.uid === req.fromUid))
-        friendsState.friends.push(
-          { uid: req.fromUid, name: req.fromName || "বন্ধু",
-            username: req.fromUsername || "", addedAt: now });
-      deps.showToast(
-        `${req.fromName || "বন্ধু"} এখন তোমার বন্ধু 👥 Shared বই share করতে পারবে।`);
-    })));
-  shelf.querySelectorAll("[data-request-decline]").forEach((btn) =>
-    btn.addEventListener("click", () => friendAction(user, async () => {
-      const req = friendsState.requests
-        .find((r) => r.id === btn.dataset.requestDecline);
-      if (!req) return;
-      await updateFriendRequest(req.id,
-        { status: "declined" });
-      if (!stillMe(user)) return;
-      friendsState.requests =
-        friendsState.requests.filter((r) => r.id !== req.id);
-    })));
-  shelf.querySelectorAll("[data-friend-remove]").forEach((btn) =>
-    btn.addEventListener("click", () => friendAction(user, async () => {
-      const friendUid = btn.dataset.friendRemove;
-      const friend = friendsState.friends
-        .find((f) => f.uid === friendUid);
-      await deleteFriend(user.uid, friendUid);
-      // Best effort: take me off their list too.
-      await deleteFriend(friendUid, user.uid).catch(() => {});
-      if (!stillMe(user)) return;
-      friendsState.friends =
-        friendsState.friends.filter((f) => f.uid !== friendUid);
-      deps.showToast(
-        `${(friend && friend.name) || "বন্ধু"}-কে বন্ধুদের তালিকা থেকে সরিয়ে দেওয়া হয়েছে।`);
-    })));
   shelf.querySelectorAll("[data-share-accept]").forEach((btn) =>
-    btn.addEventListener("click", () => friendAction(user, async () => {
-      const share = friendsState.shares
+    btn.addEventListener("click", () => shareAction(user, async () => {
+      const share = sharesState.shares
         .find((s) => s.id === btn.dataset.shareAccept);
       if (!share) return;
       let meta = null;
@@ -1929,7 +1688,8 @@ function wireSharing(user, shelf) {
         title: share.title || (meta && meta.title) || "বই",
         size: share.size || (meta && meta.size) || 0,
         pages: share.pages || (meta && meta.pages) || 0,
-        via: "share", addedAt: Date.now(),
+        via: "share", fromName: share.fromName || "",
+        addedAt: Date.now(),
         ...(isValidCoverDataUrl(share.cover)
           ? { cover: share.cover,
               coverRatioMilli: coverRatioMilliOf(share) }
@@ -1939,26 +1699,24 @@ function wireSharing(user, shelf) {
             : {}),
       };
       await putShelfBook(user.uid, share.hash, entry);
-      await updateBookShare(share.id,
-        { status: "accepted" });
+      await updateBookShare(share.id, { status: "accepted" });
       if (!stillMe(user)) return;
-      friendsState.shares =
-        friendsState.shares.filter((s) => s.id !== share.id);
+      sharesState.shares =
+        sharesState.shares.filter((s) => s.id !== share.id);
       invalidateMyBooks(); // shelf reloads with the new book
-      deps.showToast(`“${entry.title}” তোমার shelf-এ যোগ হলো 📖`);
+      deps.showToast(`“${entry.title}” তোমার বইয়ে যোগ হলো 📖`);
     })));
   shelf.querySelectorAll("[data-share-decline]").forEach((btn) =>
-    btn.addEventListener("click", () => friendAction(user, async () => {
-      const share = friendsState.shares
+    btn.addEventListener("click", () => shareAction(user, async () => {
+      const share = sharesState.shares
         .find((s) => s.id === btn.dataset.shareDecline);
       if (!share) return;
-      await updateBookShare(share.id,
-        { status: "declined" });
+      await updateBookShare(share.id, { status: "declined" });
       if (!stillMe(user)) return;
-      friendsState.shares =
-        friendsState.shares.filter((s) => s.id !== share.id);
+      sharesState.shares =
+        sharesState.shares.filter((s) => s.id !== share.id);
     })));
-  // Share by username (from the book ⋯ menu picker)
+  // Send by username (from the book ⋯ menu dialog); Enter sends too.
   const shareUserInput = $("share-username-input");
   if (shareUserInput) {
     shareUserInput.addEventListener("input", () => {
@@ -1978,60 +1736,6 @@ function wireSharing(user, shelf) {
       if (shareUserInput) shareUsernameDraft = shareUserInput.value;
       shareBookByUsername(user, btn.dataset.shareBook);
     }));
-  // Friend by username + copy my username
-  const usernameCopy = shelf.querySelector("[data-username-copy]");
-  if (usernameCopy) usernameCopy.addEventListener("click", async () => {
-    const username = myUsername();
-    if (!username) return;
-    try { await navigator.clipboard.writeText("@" + username); }
-    catch (e) { /* shown on screen anyway */ }
-    deps.showToast("Username copy হয়েছে 📋 বন্ধুকে পাঠিয়ে দাও।");
-  });
-  const friendUserInput = $("friend-username-input");
-  if (friendUserInput) {
-    friendUserInput.addEventListener("input", () => {
-      friendUsernameDraft = friendUserInput.value;
-    });
-    friendUserInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        friendUsernameDraft = friendUserInput.value;
-        friendAction(user, () => addFriendByUsername(user));
-      }
-    });
-  }
-  const addByUsername = shelf.querySelector("[data-friend-add-username]");
-  if (addByUsername) addByUsername.addEventListener("click", () => {
-    if (friendUserInput) friendUsernameDraft = friendUserInput.value;
-    friendAction(user, () => addFriendByUsername(user));
-  });
-  // Friend chat
-  shelf.querySelectorAll("[data-chat-open]").forEach((btn) =>
-    btn.addEventListener("click", () => openChat(user, btn.dataset.chatOpen)));
-  const chatClose = shelf.querySelector("[data-chat-close]");
-  if (chatClose) chatClose.addEventListener("click", () => {
-    closeChat();
-    chatDraft = "";
-    renderBooks();
-  });
-  const chatInput = $("chat-input");
-  if (chatInput) {
-    chatInput.addEventListener("input", () => {
-      chatDraft = chatInput.value;
-    });
-    chatInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        chatDraft = chatInput.value;
-        sendChatText(user);
-      }
-    });
-  }
-  const chatSend = shelf.querySelector("[data-chat-send]");
-  if (chatSend) chatSend.addEventListener("click", () => {
-    if (chatInput) chatDraft = chatInput.value;
-    sendChatText(user);
-  });
 }
 
 // ---------- Reader ----------
@@ -3250,4 +2954,9 @@ export const __booksTest = {
     pageCacheSize: reader.pageCache.size,
   }),
   setLastBooksUid: (uid) => { lastBooksUid = uid || ""; },
+  shareBookByUsername, ensureBookSharedForSend, privateBookBytes,
+  setMyBooks: (books, uid) => { myBooks = books; myBooksOwner = uid || ""; },
+  setShareDraft: (v) => { shareUsernameDraft = v || ""; },
+  shareState: () => ({ shareBusy, shareError, shareProgress,
+    sharePickerBookId }),
 };
