@@ -1,0 +1,20 @@
+name: Deploy website
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['worker/**', 'promo/**', '**.md']
+permissions:
+  contents: read
+  id-token: write
+concurrency: hosting-deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ./build-hosting.sh
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/1067677484161/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: github-hosting-deploy@deutsch-vocab-bangla.iam.gserviceaccount.com
+      - run: npx -y firebase-tools deploy --only hosting --project deutsch-vocab-bangla
