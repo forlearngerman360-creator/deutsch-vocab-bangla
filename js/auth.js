@@ -324,12 +324,11 @@ export async function deleteBook(uid, bookId, chunkCount, deps) {
 //                                   one shared copy
 //   users/{uid}/shelf/{hash}        "this book is on my shelf"
 //                                   {title,size,pages,via,addedAt}
-//   friendCodes/{code}              {uid,name} — how a code finds a
-//                                   person; display name only, never
-//                                   email
-//   users/{uid}/friends/{friendUid} {name,code,addedAt}
-//   friendRequests/{id}             {fromUid,toUid,fromName,fromCode,
-//                                   status,createdAt}
+//   users/{uid}/friends/{friendUid} {name,username,addedAt}
+//   friendRequests/{id}             {fromUid,toUid,fromName,
+//                                   fromUsername,toUsername,status,
+//                                   createdAt} — found by @username,
+//                                   never email
 //   shares/{id}                     {fromUid,toUid,fromName,hash,
 //                                   title,status,createdAt}
 // Request/share ids are deterministic (from_to, from_to_hash) so
@@ -397,22 +396,6 @@ export async function updateShelfBook(uid, hash, patch, deps) {
 export async function deleteShelfBook(uid, hash, deps) {
   const { db, fsMod } = await bookDb(deps);
   await fsMod.deleteDoc(shelfDoc(fsMod, db, uid, hash));
-}
-
-// Publish (or refresh) my friend code so friends can find me by it.
-// Only uid + display name are stored — never email.
-export async function publishFriendCode(code, uid, name, deps) {
-  const { db, fsMod } = await bookDb(deps);
-  await fsMod.setDoc(fsMod.doc(db, "friendCodes", code),
-    { uid, name: name || "", updatedAt: Date.now() });
-}
-
-export async function lookupFriendCode(code, deps) {
-  const { db, fsMod } = await bookDb(deps);
-  const snap = await fsMod.getDoc(fsMod.doc(db, "friendCodes", code));
-  if (!snap.exists()) return null;
-  const data = snap.data();
-  return data && data.uid ? { uid: data.uid, name: data.name || "" } : null;
 }
 
 export async function listFriends(uid, deps) {

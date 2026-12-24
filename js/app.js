@@ -2024,7 +2024,6 @@ function defaultProgress() {
     weeklyXp: { weekKey: "", xp: 0, lastTotal: 0 },
     tiaChats: { activeId: "", chats: [] }, tiaTrash: [],
     bookPages: {}, // bookId (or public:<id>) -> last page read
-    friendCode: "", // my code for adding friends / sharing Shared books
     username: "", // unique @username friends find me by (never email)
     usernamePromptDismissed: false,
   };
@@ -2159,8 +2158,7 @@ function sanitizeProgress(raw) {
         .slice(0, 200)) : {};
   p.username = normalizeUsername(p.username);
   p.usernamePromptDismissed = p.usernamePromptDismissed === true;
-  p.friendCode = typeof p.friendCode === "string"
-    ? p.friendCode.slice(0, 12) : "";
+  delete p.friendCode; // friend codes removed; @username only
   // Old book-storage choice flags are ignored and dropped.
   delete p.driveConnected;
   delete p.drivePromptDismissed;

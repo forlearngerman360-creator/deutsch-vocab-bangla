@@ -24,8 +24,8 @@ rules_version = '2';
 // users/{uid}/shelf/{hash} — books on my shelf (uploaded or received
 //                     via an accepted share): owner only. The api/books
 //                     download check trusts this entry.
-// friendCodes/{code} — look a friend up by their code: signed-in read,
-//                     each user owns only their own code entry.
+// Friends are found by @username only (friend codes were removed;
+// any old friendCodes data is unreachable under these rules).
 // users/{uid}/friends/{friendUid} — my friend list: I read it; either
 //                     side of the friendship may write the entry (so
 //                     accepting a request can create both sides).
@@ -48,7 +48,8 @@ service cloud.firestore {
         allow create, update: if request.auth != null
           && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(
-               ['title', 'fileName', 'size', 'pages', 'chunkCount', 'addedAt'])
+               ['title', 'fileName', 'size', 'pages', 'chunkCount', 'addedAt',
+                'cover', 'coverRatioMilli'])
           && request.resource.data.keys().hasAll(
                ['title', 'fileName', 'size', 'pages', 'chunkCount', 'addedAt'])
           && request.resource.data.title is string
@@ -66,7 +67,16 @@ service cloud.firestore {
           && request.resource.data.chunkCount >= 1
           && request.resource.data.chunkCount <= 800
           && request.resource.data.addedAt is int
-          && request.resource.data.addedAt > 0;
+          && request.resource.data.addedAt > 0
+        && (!('cover' in request.resource.data)
+            || (request.resource.data.cover is string
+                && request.resource.data.cover.size() <= 90000
+                && request.resource.data.cover.matches(
+                     '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+$')))
+        && (!('coverRatioMilli' in request.resource.data)
+            || (request.resource.data.coverRatioMilli is int
+                && request.resource.data.coverRatioMilli >= 200
+                && request.resource.data.coverRatioMilli <= 5000));
 
         match /chunks/{chunkId} {
           allow read, delete: if request.auth != null
@@ -127,7 +137,7 @@ service cloud.firestore {
         && hash.matches('^[a-f0-9]{64}$')
         && request.resource.data.keys().hasOnly(
              ['title', 'size', 'pages', 'addedBy', 'addedAt',
-              'refCount', 'public'])
+              'refCount', 'public', 'cover', 'coverRatioMilli'])
         && request.resource.data.keys().hasAll(
              ['title', 'size', 'pages', 'addedBy', 'addedAt',
               'refCount', 'public'])
@@ -145,14 +155,23 @@ service cloud.firestore {
         && request.resource.data.addedAt > 0
         && request.resource.data.refCount is int
         && request.resource.data.refCount >= 0
-        && request.resource.data['public'] is bool;
+        && request.resource.data['public'] is bool
+        && (!('cover' in request.resource.data)
+            || (request.resource.data.cover is string
+                && request.resource.data.cover.size() <= 90000
+                && request.resource.data.cover.matches(
+                     '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+$')))
+        && (!('coverRatioMilli' in request.resource.data)
+            || (request.resource.data.coverRatioMilli is int
+                && request.resource.data.coverRatioMilli >= 200
+                && request.resource.data.coverRatioMilli <= 5000));
       // Only refCount may move (any signed-in user adding/removing the
       // book from their shelf), and public only by whoever added it.
       // Title/size/pages/addedBy/addedAt are immutable.
       allow update: if request.auth != null
         && request.resource.data.keys().hasOnly(
              ['title', 'size', 'pages', 'addedBy', 'addedAt',
-              'refCount', 'public'])
+              'refCount', 'public', 'cover', 'coverRatioMilli'])
         && request.resource.data.keys().hasAll(
              ['title', 'size', 'pages', 'addedBy', 'addedAt',
               'refCount', 'public'])
@@ -176,7 +195,19 @@ service cloud.firestore {
         && request.resource.data.refCount >= 0
         && request.resource.data['public'] is bool
         && (request.resource.data['public'] == resource.data['public']
-            || request.auth.uid == resource.data.addedBy);
+            || request.auth.uid == resource.data.addedBy)
+        && (request.resource.data.get('cover', '') ==
+              resource.data.get('cover', '')
+            || resource.data.get('cover', '') == '')
+        && (!('cover' in request.resource.data)
+            || (request.resource.data.cover is string
+                && request.resource.data.cover.size() <= 90000
+                && request.resource.data.cover.matches(
+                     '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+$')))
+        && (!('coverRatioMilli' in request.resource.data)
+            || (request.resource.data.coverRatioMilli is int
+                && request.resource.data.coverRatioMilli >= 200
+                && request.resource.data.coverRatioMilli <= 5000));
       allow delete: if request.auth != null
         && request.auth.uid == resource.data.addedBy;
     }
@@ -190,7 +221,8 @@ service cloud.firestore {
         && request.auth.uid == uid
         && hash.matches('^[a-f0-9]{64}$')
         && request.resource.data.keys().hasOnly(
-             ['title', 'size', 'pages', 'addedAt', 'via'])
+             ['title', 'size', 'pages', 'addedAt', 'via',
+              'cover', 'coverRatioMilli'])
         && request.resource.data.keys().hasAll(
              ['title', 'size', 'pages', 'addedAt', 'via'])
         && request.resource.data.title is string
@@ -204,38 +236,16 @@ service cloud.firestore {
         && request.resource.data.pages <= 10000
         && request.resource.data.addedAt is int
         && request.resource.data.addedAt > 0
-        && request.resource.data.via in ['upload', 'share'];
-    }
-
-    // Friend-code directory: signed-in users can look a code up, but a
-    // code entry can only ever be claimed/kept by its own uid.
-    match /friendCodes/{code} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(
-             ['uid', 'name', 'updatedAt'])
-        && request.resource.data.keys().hasAll(
-             ['uid', 'name', 'updatedAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.name is string
-        && request.resource.data.name.size() >= 1
-        && request.resource.data.name.size() <= 40
-        && request.resource.data.updatedAt is int
-        && request.resource.data.updatedAt > 0;
-      allow update: if request.auth != null
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(
-             ['uid', 'name', 'updatedAt'])
-        && request.resource.data.keys().hasAll(
-             ['uid', 'name', 'updatedAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.name is string
-        && request.resource.data.name.size() >= 1
-        && request.resource.data.name.size() <= 40
-        && request.resource.data.updatedAt is int
-        && request.resource.data.updatedAt > 0;
-      allow delete: if request.auth != null
-        && resource.data.uid == request.auth.uid;
+        && request.resource.data.via in ['upload', 'share']
+        && (!('cover' in request.resource.data)
+            || (request.resource.data.cover is string
+                && request.resource.data.cover.size() <= 90000
+                && request.resource.data.cover.matches(
+                     '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+$')))
+        && (!('coverRatioMilli' in request.resource.data)
+            || (request.resource.data.coverRatioMilli is int
+                && request.resource.data.coverRatioMilli >= 200
+                && request.resource.data.coverRatioMilli <= 5000));
     }
 
     // Friend list entries. I read my own list; either side may write an
@@ -248,12 +258,13 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(
              ['name', 'code', 'username', 'addedAt'])
         && request.resource.data.keys().hasAll(
-             ['name', 'code', 'username', 'addedAt'])
+             ['name', 'username', 'addedAt'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1
         && request.resource.data.name.size() <= 40
-        && request.resource.data.code is string
-        && request.resource.data.code.size() <= 12
+        && (!('code' in request.resource.data)
+            || (request.resource.data.code is string
+                && request.resource.data.code.size() <= 12))
         && (!('username' in request.resource.data)
             || (request.resource.data.username is string
                 && request.resource.data.username.size() <= 20))
@@ -265,17 +276,15 @@ service cloud.firestore {
     match /friendRequests/{id} {
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(
-             ['fromUid', 'fromName', 'fromCode', 'fromUsername', 'toUsername', 'toUid', 'status',
+             ['fromUid', 'fromName', 'fromUsername', 'toUsername', 'toUid', 'status',
               'createdAt'])
         && request.resource.data.keys().hasAll(
-             ['fromUid', 'fromName', 'fromCode', 'fromUsername', 'toUsername', 'toUid', 'status',
+             ['fromUid', 'fromName', 'fromUsername', 'toUsername', 'toUid', 'status',
               'createdAt'])
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.fromName is string
         && request.resource.data.fromName.size() >= 1
         && request.resource.data.fromName.size() <= 40
-        && request.resource.data.fromCode is string
-        && request.resource.data.fromCode.size() <= 12
         && (!('fromUsername' in request.resource.data)
             || (request.resource.data.fromUsername is string
                 && request.resource.data.fromUsername.size() <= 20))
@@ -286,7 +295,16 @@ service cloud.firestore {
         && request.resource.data.toUid.size() >= 1
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt is int
-        && request.resource.data.createdAt > 0;
+        && request.resource.data.createdAt > 0
+        && (!('cover' in request.resource.data)
+            || (request.resource.data.cover is string
+                && request.resource.data.cover.size() <= 90000
+                && request.resource.data.cover.matches(
+                     '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+$')))
+        && (!('coverRatioMilli' in request.resource.data)
+            || (request.resource.data.coverRatioMilli is int
+                && request.resource.data.coverRatioMilli >= 200
+                && request.resource.data.coverRatioMilli <= 5000));
       allow read, delete: if request.auth != null
         && (resource.data.fromUid == request.auth.uid
             || resource.data.toUid == request.auth.uid);
@@ -297,20 +315,21 @@ service cloud.firestore {
              ['fromUid', 'fromName', 'fromCode', 'fromUsername', 'toUsername', 'toUid', 'status',
               'createdAt'])
         && request.resource.data.keys().hasAll(
-             ['fromUid', 'fromName', 'fromCode', 'fromUsername', 'toUsername', 'toUid', 'status',
+             ['fromUid', 'fromName', 'fromUsername', 'toUsername', 'toUid', 'status',
               'createdAt'])
         && request.resource.data.fromUid == resource.data.fromUid
         && request.resource.data.toUid == resource.data.toUid
         && request.resource.data.fromName == resource.data.fromName
-        && request.resource.data.fromCode == resource.data.fromCode
+        && request.resource.data.get('fromCode', '') == resource.data.get('fromCode', '')
         && request.resource.data.get('fromUsername', '') == resource.data.get('fromUsername', '')
         && request.resource.data.get('toUsername', '') == resource.data.get('toUsername', '')
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.fromName is string
         && request.resource.data.fromName.size() >= 1
         && request.resource.data.fromName.size() <= 40
-        && request.resource.data.fromCode is string
-        && request.resource.data.fromCode.size() <= 12
+        && (!('fromCode' in request.resource.data)
+            || (request.resource.data.fromCode is string
+                && request.resource.data.fromCode.size() <= 12))
         && request.resource.data.status in ['accepted', 'declined']
         && request.resource.data.createdAt is int
         && request.resource.data.createdAt > 0;
@@ -320,7 +339,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(
              ['hash', 'title', 'size', 'pages', 'fromUid', 'fromName', 'fromUsername', 'toUsername', 'toUid', 'status',
-              'createdAt'])
+              'createdAt', 'cover', 'coverRatioMilli'])
         && request.resource.data.keys().hasAll(
              ['hash', 'title', 'size', 'pages', 'fromUid', 'fromName', 'fromUsername', 'toUsername', 'toUid', 'status',
               'createdAt'])
@@ -360,7 +379,7 @@ service cloud.firestore {
         && resource.data.toUid == request.auth.uid
         && request.resource.data.keys().hasOnly(
              ['hash', 'title', 'size', 'pages', 'fromUid', 'fromName', 'fromUsername', 'toUsername', 'toUid', 'status',
-              'createdAt'])
+              'createdAt', 'cover', 'coverRatioMilli'])
         && request.resource.data.keys().hasAll(
              ['hash', 'title', 'size', 'pages', 'fromUid', 'fromName', 'fromUsername', 'toUsername', 'toUid', 'status',
               'createdAt'])
@@ -372,6 +391,9 @@ service cloud.firestore {
         && request.resource.data.get('toUsername', '') == resource.data.get('toUsername', '')
         && request.resource.data.get('size', 0) == resource.data.get('size', 0)
         && request.resource.data.get('pages', 0) == resource.data.get('pages', 0)
+        && request.resource.data.get('cover', '') == resource.data.get('cover', '')
+        && request.resource.data.get('coverRatioMilli', 0) ==
+             resource.data.get('coverRatioMilli', 0)
         && request.resource.data.toUid == resource.data.toUid
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.hash is string

@@ -3,7 +3,7 @@
 // One copy of a book is stored for everyone, keyed by the SHA-256 of
 // its bytes: uploading a book that is already there uploads nothing,
 // the book is simply added to your shelf. Friends can share a book
-// with each other by friend code (see books.js); reading a shared
+// with each other by @username (see books.js); reading a shared
 // book needs it on your shelf (uploaded by you or shared with you).
 //
 // Server contract: POST /api/books with a JSON body {action, ...} and
@@ -43,39 +43,6 @@ export async function sha256Hex(bytes) {
   const digest = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(digest)]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-// ---------- Friend codes ----------
-// 8 characters, grouped XXXX-XXXX, from an alphabet with no lookalikes
-// (no 0/O, 1/I/L) so a code read aloud or copied from a screenshot
-// still works.
-const FRIEND_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
-export function generateFriendCode() {
-  const n = FRIEND_CODE_ALPHABET.length; // 31
-  const limit = Math.floor(256 / n) * n; // rejection sampling, no bias
-  let out = "";
-  while (out.length < 8) {
-    const buf = new Uint8Array(16);
-    crypto.getRandomValues(buf);
-    for (const b of buf) {
-      if (b >= limit) continue;
-      out += FRIEND_CODE_ALPHABET[b % n];
-      if (out.length === 8) break;
-    }
-  }
-  return `${out.slice(0, 4)}-${out.slice(4)}`;
-}
-
-// Accept however the user typed it ("abcd efgh", "abcdefgh",
-// "ABCD-EFGH") and return the grouped form, or "" when it cannot be
-// a friend code at all.
-export function normalizeFriendCode(input) {
-  const raw = String(input || "").toUpperCase().replace(/[\s-]+/g, "");
-  if (raw.length !== 8) return "";
-  for (const ch of raw)
-    if (!FRIEND_CODE_ALPHABET.includes(ch)) return "";
-  return `${raw.slice(0, 4)}-${raw.slice(4)}`;
 }
 
 // ---------- Client ----------

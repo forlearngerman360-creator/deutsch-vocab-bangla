@@ -5,7 +5,9 @@
 // browser cannot fetch them directly; this endpoint fetches the PDF
 // server-side and returns it same-origin. It is an allowlist proxy,
 // not an open proxy: only the hosts below, only .pdf paths, size
-// capped. Paid books must never be added here or to PUBLIC_BOOKS.
+// capped. Range requests are forwarded so PDF.js can stream the
+// first pages (and render a cover) without downloading the whole
+// file. Paid books must never be added here or to PUBLIC_BOOKS.
 
 const ALLOWED_HOSTS = new Set(["www.goethe.de", "goethe.de"]);
 const MAX_BYTES = 30 * 1024 * 1024;
@@ -30,8 +32,12 @@ module.exports = async (req, res) => {
     return;
   }
   try {
-    const upstream = await fetch(url.toString(), { redirect: "follow" });
-    if (!upstream.ok) {
+    const range = req.headers && req.headers.range;
+    const upstream = await fetch(url.toString(), {
+      redirect: "follow",
+      headers: range ? { Range: range } : {},
+    });
+    if (!upstream.ok && upstream.status !== 206) {
       res.status(502).json({ error: "book_fetch_failed" });
       return;
     }
@@ -41,9 +47,36 @@ module.exports = async (req, res) => {
       return;
     }
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Length", String(buf.length));
+    res.setHeader("Accept-Ranges", "bytes");
     res.setHeader("Cache-Control",
       "public, s-maxage=86400, stale-while-revalidate=604800");
+    const contentRange = upstream.headers.get("content-range");
+    if (upstream.status === 206 && contentRange) {
+      // Pass the partial response through untouched: PDF.js asked
+      // for exactly these bytes.
+      res.setHeader("Content-Range", contentRange);
+      res.setHeader("Content-Length", String(buf.length));
+      res.status(206).send(buf);
+      return;
+    }
+    if (range) {
+      // Upstream ignored Range and sent the whole file: slice the
+      // requested bytes ourselves so streaming still works.
+      const m = /^bytes=(\d+)-(\d*)$/.exec(String(range).trim());
+      if (m) {
+        const start = Math.min(Number(m[1]), buf.length);
+        const end = m[2]
+          ? Math.min(Number(m[2]), buf.length - 1) : buf.length - 1;
+        if (start <= end) {
+          res.setHeader("Content-Range",
+            `bytes ${start}-${end}/${buf.length}`);
+          res.setHeader("Content-Length", String(end - start + 1));
+          res.status(206).send(buf.subarray(start, end + 1));
+          return;
+        }
+      }
+    }
+    res.setHeader("Content-Length", String(buf.length));
     res.status(200).send(buf);
   } catch (e) {
     res.status(502).json({ error: "book_fetch_failed" });

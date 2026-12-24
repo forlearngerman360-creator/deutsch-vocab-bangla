@@ -2987,11 +2987,11 @@ button.level-stat-card:hover { transform: translateY(-1px); border-color: var(--
 }
 .books-friends-card h3 { font-size: 1.08rem; }
 .books-friends-card > p { font-weight: 650; }
-.friend-my-code {
+.friend-my-username {
   display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
 }
-.friend-my-code-label { font-weight: 800; }
-.friend-code-chip {
+.friend-my-username-label { font-weight: 800; }
+.friend-username-chip {
   padding: 7px 14px; border-radius: 12px;
   background: var(--surface-soft); border: 1.5px dashed var(--line-strong);
   color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -3000,15 +3000,6 @@ button.level-stat-card:hover { transform: translateY(-1px); border-color: var(--
 }
 .friend-add {
   display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
-}
-.friend-code-input {
-  flex: 1 1 220px; min-width: 0; padding: 9px 12px; border-radius: 12px;
-  border: 1.5px solid var(--line-strong); background: var(--surface);
-  color: var(--ink); font: inherit; font-weight: 700;
-  letter-spacing: .06em; text-transform: uppercase;
-}
-.friend-code-input::placeholder {
-  text-transform: none; letter-spacing: normal; font-weight: 650;
 }
 .friend-list { display: grid; gap: 8px; }
 .friend-row {
@@ -3023,8 +3014,7 @@ button.level-stat-card:hover { transform: translateY(-1px); border-color: var(--
 }
 @media (max-width: 560px) {
   .books-friends-card, .books-shared-card { padding: 16px; }
-  .friend-code-input { flex: 1 1 100%; }
-  .friend-row { align-items: flex-start; }
+    .friend-row { align-items: flex-start; }
 }
 
 /* Reader overlay: a quiet dark room, the book lit in the middle. */
@@ -3217,10 +3207,6 @@ body.book-reader-open { overflow: hidden; }
   background: var(--banner-bg); color: var(--banner-ink);
   border: 1px solid var(--banner-line);
 }
-.friend-code-details { display: grid; gap: 10px; }
-.friend-code-details summary {
-  cursor: pointer; font-weight: 800; color: var(--muted);
-}
 .books-chat-card {
   display: grid; gap: 10px; margin-top: 14px;
   padding: 16px 18px; border-radius: 22px;
@@ -3289,4 +3275,31 @@ body.book-reader-open { overflow: hidden; }
 .book-zoom-level { min-width: 64px; font-weight: 800; }
 @media (max-width: 700px) {
   .book-zoom { order: 2; }
+}
+
+/* Book cover thumbnails (PDF first page, exact page ratio) */
+.book-cover.has-thumb {
+  min-height: 0; padding: 0; overflow: hidden; background: #fff;
+  align-self: start;
+}
+.book-cover.has-thumb img {
+  width: 100%; height: 100%; display: block; object-fit: cover;
+}
+.book-row .book-cover.has-thumb { width: 52px; min-height: 0; }
+@media (max-width: 700px) {
+  .book-row .book-cover.has-thumb { width: 44px; min-height: 0; }
+}
+/* Reader loading skeleton: page-shaped shimmer instead of the
+   previous book or a blank stage while the next book opens. */
+.book-page-skeleton {
+  background: linear-gradient(100deg, #e9e6da 40%, #f7f5ec 50%, #e9e6da 60%);
+  background-size: 220% 100%;
+  animation: book-skeleton-shimmer 1.15s ease-in-out infinite;
+}
+@keyframes book-skeleton-shimmer {
+  from { background-position: 130% 0; }
+  to { background-position: -90% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-page-skeleton { animation: none; }
 }

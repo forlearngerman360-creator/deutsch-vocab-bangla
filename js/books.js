@@ -10,11 +10,13 @@
 //    rules, as the always-available fallback, (b) Shared
 //    (js/shared-books.js): one stored copy per book, keyed by its
 //    hash, so re-uploading a known book uploads nothing; friends
-//    (added by friend code, never email) can share Shared books with
+//    (found by @username, never email) can share Shared books with
 //    each other. Firebase books stay visible to the owner only; a
 //    Shared book is readable only from the shelf of someone who
-//    uploaded it or accepted a share. Assembled PDFs are cached in
-//    memory only.
+//    uploaded it or accepted a share. PDFs are cached in memory and
+//    in IndexedDB, always keyed by the book's full identity
+//    (account + source + id/hash), so one book can never be served
+//    for another, and a reopened book needs no network at all.
 //
 // Reader: PDF.js canvas pages, two-page spread on desktop (cover
 // single, then pairs), one page on mobile, premium 3D page-flip
@@ -27,7 +29,7 @@ import {
   updateBookMeta, deleteBook,
   getFirebaseIdToken, getSharedBookMeta, putSharedBookMeta,
   listShelfBooks, putShelfBook, updateShelfBook, deleteShelfBook,
-  publishFriendCode, lookupFriendCode, listFriends, putFriend,
+  listFriends, putFriend,
   deleteFriend, createFriendRequest, listIncomingFriendRequests,
   updateFriendRequest, createBookShare, listIncomingBookShares,
   updateBookShare, lookupUsername, ensureChat, listChatMessages,
@@ -36,9 +38,7 @@ import {
 import {
   normalizeUsername, usernameProblem, chatPairId, cleanChatText,
 } from "./social.js";
-import {
-  createSharedBooksClient, generateFriendCode, normalizeFriendCode,
-} from "./shared-books.js";
+import { createSharedBooksClient } from "./shared-books.js";
 
 // ---------- Public shelf config (free/open books only) ----------
 // Goethe-Institut Wortlisten: free official exam word lists published
@@ -149,6 +149,42 @@ export function formatBookSize(bytes, bn) {
   return bn ? bn(text) : text;
 }
 
+// ---------- Book identity + PDF cache planning (unit-tested) ----------
+// Every cache (memory, IndexedDB, rendered pages) and the reader
+// session itself are keyed by this identity. A Firebase book, a
+// Shared book and a public book can never collide, and neither can
+// two accounts' copies of the "same" shelf entry.
+export function bookIdentityKey({ source, uid = "", id = "", hash = "" } = {}) {
+  if (source === "public") return `public:${id}`;
+  if (source === "shared") return `mine:${uid}:shared:${hash || id}`;
+  return `mine:${uid}:firebase:${id}`;
+}
+export function identityOwnerUid(identity) {
+  const m = /^mine:([^:]+):/.exec(String(identity || ""));
+  return m ? m[1] : "";
+}
+// IndexedDB byte cache: LRU by total bytes. planCacheEviction picks
+// the oldest entries to drop so existing + incoming fits the cap;
+// the incoming book itself is never evicted, and a book bigger than
+// the whole cap is simply not cached.
+export const BOOK_CACHE_CAP_BYTES = 600 * 1024 * 1024;
+export function planCacheEviction(entries, capBytes, incomingKey, incomingSize) {
+  const cap = Number(capBytes) || BOOK_CACHE_CAP_BYTES;
+  const size = Number(incomingSize) || 0;
+  if (size > cap) return { cache: false, evict: [] };
+  const others = (entries || [])
+    .filter((e) => e && e.key !== incomingKey)
+    .sort((a, b) => (a.lastUsed || 0) - (b.lastUsed || 0));
+  let total = size + others.reduce((n, e) => n + (Number(e.size) || 0), 0);
+  const evict = [];
+  for (const e of others) {
+    if (total <= cap) break;
+    evict.push(e.key);
+    total -= Number(e.size) || 0;
+  }
+  return { cache: total <= cap, evict };
+}
+
 // ---------- Reader drag / zoom math (unit-tested) ----------
 export const READER_MIN_ZOOM = 1;
 export const READER_MAX_ZOOM = 4;
@@ -211,7 +247,10 @@ let uploading = null; // { title, done, total }
 let confirmDeleteId = "";
 let renameId = "";
 let pendingDelete = null; // { uid, book, timer }
-const pdfCache = new Map(); // cacheKey -> { bytes, doc } memory only
+const pdfCache = new Map(); // identity -> { identity, bytes, doc }
+let lastBooksUid = ""; // account whose private cache is on this device
+const coverCache = new Map(); // identity -> { cover, coverRatioMilli }
+const coverAttempts = new Set(); // identities already tried this session
 let uploadDest = ""; // "firebase" | "shared" ("" = default)
 // Shared books + friends: status is fetched once per account and
 // cached; resetBooks() clears everything below on account switch.
@@ -223,8 +262,6 @@ let friendsState = null; // { owner, friends, requests, shares }
 let friendsLoading = false;
 let friendError = "";
 let friendBusy = false;
-let friendCodeDraft = "";
-let friendCodeOwner = ""; // code ensured + published for this account
 let sharePickerBookId = "";
 let openMenuBookId = ""; // book row whose ⋯ menu (right side) is open
 let shareUsernameDraft = "";
@@ -244,7 +281,7 @@ const reducedMotion = () =>
 function lastPageOf(key) {
   const p = deps.getProgress();
   const n = p && p.bookPages ? Number(p.bookPages[key]) : 0;
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 let savePageTimer = null;
 function rememberPage(key, page) {
@@ -284,6 +321,271 @@ async function openPdfDocument(bytes) {
   // must stay usable for a reopen.
   return pdfjs.getDocument({ data: bytes.slice() }).promise;
 }
+// Streaming open for URL books (Shared presigned / public proxy):
+// PDF.js fetches byte ranges, so the first pages render after the
+// first chunks instead of after the whole file. Auto-fetch keeps
+// filling the rest in the background, which is what later lets us
+// cache the complete bytes without a second download.
+export const PDF_RANGE_CHUNK_BYTES = 256 * 1024;
+async function openPdfDocumentUrl(url, onProgress) {
+  const pdfjs = await loadPdfJs();
+  const task = pdfjs.getDocument({
+    url,
+    rangeChunkSize: PDF_RANGE_CHUNK_BYTES,
+    disableRange: false,
+    disableStream: false,
+    disableAutoFetch: false,
+  });
+  if (onProgress && task.onProgress) {
+    task.onProgress = ({ loaded, total }) => {
+      if (total) onProgress(Math.round((loaded / total) * 100));
+    };
+  }
+  return task.promise;
+}
+
+// ---------- IndexedDB byte cache (per account, LRU-capped) ----------
+// deps.bookCacheStore may be injected by tests; production uses
+// IndexedDB. Every operation is best-effort: no IndexedDB (private
+// mode, old browser) just means books download as before.
+const BOOK_CACHE_DB = "dw-book-cache";
+const BOOK_CACHE_STORE = "pdfs";
+let bookCacheDbPromise = null;
+function bookCacheDb() {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  if (!bookCacheDbPromise) {
+    bookCacheDbPromise = new Promise((resolve) => {
+      let req;
+      try { req = indexedDB.open(BOOK_CACHE_DB, 1); }
+      catch (e) { resolve(null); return; }
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(BOOK_CACHE_STORE))
+          db.createObjectStore(BOOK_CACHE_STORE, { keyPath: "key" });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => { bookCacheDbPromise = null; resolve(null); };
+      req.onblocked = () => resolve(null);
+    });
+  }
+  return bookCacheDbPromise;
+}
+function idbRequest(makeRequest) {
+  return bookCacheDb().then((db) => {
+    if (!db) return null;
+    return new Promise((resolve) => {
+      let req;
+      try {
+        req = makeRequest(db.transaction(BOOK_CACHE_STORE, "readwrite")
+          .objectStore(BOOK_CACHE_STORE));
+      } catch (e) { resolve(null); return; }
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    });
+  }).catch(() => null);
+}
+const idbBookCacheStore = {
+  async get(key) {
+    const row = await idbRequest((store) => store.get(key));
+    if (!row || !row.bytes) return null;
+    // Touch for LRU; fire-and-forget.
+    idbRequest((store) => store.put({ ...row, lastUsed: Date.now() }));
+    return row;
+  },
+  async put(row) { await idbRequest((store) => store.put(row)); },
+  async delete(key) { await idbRequest((store) => store.delete(key)); },
+  async list() {
+    const rows = await idbRequest((store) => store.getAll());
+    return Array.isArray(rows) ? rows : [];
+  },
+};
+function bookCacheStore() {
+  return (deps && deps.bookCacheStore) || idbBookCacheStore;
+}
+async function cachedBookBytes(identity) {
+  try {
+    const row = await bookCacheStore().get(identity);
+    if (!row || row.key !== identity || !row.bytes) return null;
+    const bytes = row.bytes instanceof Uint8Array
+      ? row.bytes : new Uint8Array(row.bytes);
+    return bytes.length ? bytes : null;
+  } catch (e) { return null; }
+}
+async function storeBookBytes(identity, bytes) {
+  if (!identity || !bytes || !bytes.length) return false;
+  // A private book is only written while its owner is still the
+  // signed-in account, so a slow download finishing after an
+  // account switch cannot resurrect the previous user's book.
+  const owner = identityOwnerUid(identity);
+  if (owner) {
+    const user = deps && deps.getUser();
+    if (!user || user.uid !== owner) return false;
+  }
+  try {
+    const store = bookCacheStore();
+    const rows = await store.list();
+    const plan = planCacheEviction(
+      rows.filter((r) => !String(r.key).startsWith("cover:"))
+        .map((r) => ({ key: r.key, size: r.size, lastUsed: r.lastUsed })),
+      BOOK_CACHE_CAP_BYTES, identity, bytes.length);
+    if (!plan.cache) return false;
+    for (const key of plan.evict) await store.delete(key);
+    await store.put({
+      key: identity,
+      bytes: bytes.buffer.slice(
+        bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      size: bytes.length,
+      lastUsed: Date.now(),
+    });
+    return true;
+  } catch (e) { return false; }
+}
+async function evictCachedBook(identity) {
+  const entry = pdfCache.get(identity);
+  pdfCache.delete(identity);
+  if (entry && entry.doc && entry.doc.destroy &&
+      !(reader.open && reader.cacheKey === identity))
+    entry.doc.destroy().catch(() => {});
+  coverCache.delete(identity);
+  try {
+    await bookCacheStore().delete(identity);
+    await bookCacheStore().delete(`cover:${identity}`);
+  } catch (e) { /* ok */ }
+}
+async function clearPrivateBookCache(uid) {
+  if (!uid) return;
+  const prefix = `mine:${uid}:`;
+  for (const key of [...pdfCache.keys()]) {
+    if (!key.startsWith(prefix)) continue;
+    const entry = pdfCache.get(key);
+    pdfCache.delete(key);
+    if (entry && entry.doc && entry.doc.destroy)
+      entry.doc.destroy().catch(() => {});
+  }
+  try {
+    const store = bookCacheStore();
+    const rows = await store.list();
+    await Promise.all(rows
+      .filter((r) => String(r.key).startsWith(prefix) ||
+        String(r.key).startsWith(`cover:${prefix}`))
+      .map((r) => store.delete(r.key)));
+  } catch (e) { /* best effort */ }
+}
+// Seed both caches with bytes we already have (just-uploaded book),
+// so its first open is instant and unmistakably that book.
+function seedBookCache(identity, bytes, doc) {
+  if (!identity || !bytes) return;
+  rememberPdfInMemory(identity, bytes, doc || null);
+  storeBookBytes(identity, bytes);
+}
+function rememberPdfInMemory(identity, bytes, doc) {
+  pdfCache.delete(identity);
+  pdfCache.set(identity, { identity, bytes: bytes || null, doc: doc || null });
+  while (pdfCache.size > 2) {
+    const oldest = pdfCache.keys().next().value;
+    if (oldest === identity) break;
+    // Never destroy the document currently on screen.
+    if (reader.open && reader.cacheKey === oldest) {
+      const keep = pdfCache.get(oldest);
+      pdfCache.delete(oldest);
+      pdfCache.set(oldest, keep);
+      break;
+    }
+    const old = pdfCache.get(oldest);
+    pdfCache.delete(oldest);
+    if (old && old.doc && old.doc.destroy) old.doc.destroy().catch(() => {});
+  }
+}
+
+// ---------- Book covers (PDF first page thumbnail) ----------
+// Rendered small from page 1, stored with the book meta/shelf entry
+// (private/shared) and in IndexedDB (public + lazy copies), shown
+// in the list row at the page's exact aspect ratio. The emoji icon
+// is only a fallback until a cover is ready.
+export function isValidCoverDataUrl(v) {
+  return typeof v === "string" && v.length <= 90000 &&
+    /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+}
+export function coverRatioMilliOf(book) {
+  const n = Number(book && book.coverRatioMilli);
+  return Number.isFinite(n) && n >= 200 && n <= 5000 ? Math.round(n) : 1414;
+}
+async function generateCoverFromDoc(doc) {
+  try {
+    const page = await doc.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const ratioMilli = Math.round((base.height / base.width) * 1000);
+    const width = 240;
+    const viewport = page.getViewport({ scale: width / base.width });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    let cover = canvas.toDataURL("image/jpeg", 0.82);
+    if (!isValidCoverDataUrl(cover))
+      cover = canvas.toDataURL("image/jpeg", 0.6);
+    if (!isValidCoverDataUrl(cover)) return null;
+    return { cover, coverRatioMilli: ratioMilli };
+  } catch (e) { return null; }
+}
+async function cacheCover(identity, info) {
+  if (!identity || !info || !isValidCoverDataUrl(info.cover)) return;
+  coverCache.set(identity, info);
+  try {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify(info));
+    await bookCacheStore().put({
+      key: `cover:${identity}`,
+      bytes: bytes.buffer.slice(
+        bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      size: bytes.length, lastUsed: Date.now(),
+    });
+  } catch (e) { /* best effort */ }
+}
+async function loadCachedCover(identity) {
+  if (coverCache.has(identity)) return coverCache.get(identity);
+  try {
+    const row = await bookCacheStore().get(`cover:${identity}`);
+    if (!row || !row.bytes) return null;
+    const text = new TextDecoder().decode(
+      row.bytes instanceof Uint8Array ? row.bytes : new Uint8Array(row.bytes));
+    const info = JSON.parse(text);
+    if (!isValidCoverDataUrl(info.cover)) return null;
+    const clean = {
+      cover: info.cover,
+      coverRatioMilli: coverRatioMilliOf(info),
+    };
+    coverCache.set(identity, clean);
+    return clean;
+  } catch (e) { return null; }
+}
+// Public covers: cached copy first; otherwise stream just enough of
+// the PDF (range requests through the proxy) to render page 1,
+// cache it in IndexedDB, and swap the fallback icon for the cover.
+function ensurePublicCovers() {
+  for (const book of PUBLIC_BOOKS) {
+    const identity = bookIdentityKey({ source: "public", id: book.id });
+    if (coverCache.has(identity) || coverAttempts.has(identity)) continue;
+    coverAttempts.add(identity);
+    (async () => {
+      let info = await loadCachedCover(identity);
+      if (!info) {
+        let doc = null;
+        try {
+          doc = await openPdfDocumentUrl(
+            `/api/book-proxy?url=${encodeURIComponent(book.url)}`);
+          info = await generateCoverFromDoc(doc);
+          if (info) await cacheCover(identity, info);
+        } catch (e) { info = null; }
+        if (doc && doc.destroy) doc.destroy().catch(() => {});
+      }
+      if (info && shelfTab === "public") renderBooks();
+    })();
+  }
+}
 
 // ---------- Shelf UI ----------
 export function initBooks(d) {
@@ -305,10 +607,20 @@ export function resetBooks() {
   }
   uploadDest = "";
   closeReader({ instant: true });
-  for (const entry of pdfCache.values()) {
-    if (entry.doc && entry.doc.destroy) entry.doc.destroy().catch(() => {});
+  // Account switch / logout: the previous account's private PDFs
+  // leave memory AND IndexedDB. Public books may stay cached.
+  // (First auth callback: lastBooksUid is "", nothing is cleared,
+  // so a returning user's cache survives a plain reload.)
+  const currentUid = (deps && deps.getUser() && deps.getUser().uid) || "";
+  if (lastBooksUid && lastBooksUid !== currentUid)
+    clearPrivateBookCache(lastBooksUid);
+  lastBooksUid = currentUid;
+  for (const [key, entry] of [...pdfCache.entries()]) {
+    if (!key.startsWith("public:")) {
+      pdfCache.delete(key);
+      if (entry.doc && entry.doc.destroy) entry.doc.destroy().catch(() => {});
+    }
   }
-  pdfCache.clear();
   myBooks = null;
   myBooksOwner = "";
   myBooksLoadSeq += 1;
@@ -323,8 +635,6 @@ export function resetBooks() {
   friendsLoading = false;
   friendError = "";
   friendBusy = false;
-  friendCodeDraft = "";
-  friendCodeOwner = "";
   sharePickerBookId = "";
   openMenuBookId = "";
   shareUsernameDraft = "";
@@ -356,9 +666,15 @@ export function renderBooks() {
   else renderMyShelf(user);
 }
 
-function bookCardHtml({ cover, title, meta, lastPage, actions, menu = "", extra = "" }) {
+function bookCardHtml({ cover, coverThumb = "", coverRatioMilli = 1414,
+    title, meta, lastPage, actions, menu = "", extra = "" }) {
+  const thumb = isValidCoverDataUrl(coverThumb)
+    ? `<div class="book-cover has-thumb" aria-hidden="true"
+        style="aspect-ratio: 1000 / ${coverRatioMilliOf({ coverRatioMilli })}">
+        <img src="${coverThumb}" alt="" loading="lazy"></div>`
+    : `<div class="book-cover" aria-hidden="true"><span>${esc(cover)}</span></div>`;
   return `<article class="book-card book-row">
-    <div class="book-cover" aria-hidden="true"><span>${esc(cover)}</span></div>
+    ${thumb}
     <div class="book-card-body">
       <h3 class="book-title">${esc(title)}</h3>
       <p class="book-meta muted">${meta}</p>
@@ -378,14 +694,21 @@ function renderPublicShelf() {
       <h3>শীঘ্রই আসছে</h3><p class="muted">সবার জন্য ফ্রি বই এখানে আসবে।</p></div>`;
     return;
   }
-  shelf.innerHTML = `<div class="books-list">${PUBLIC_BOOKS.map((b) =>
-    bookCardHtml({
-      cover: b.cover || "📕", title: b.title,
+  shelf.innerHTML = `<div class="books-list">${PUBLIC_BOOKS.map((b) => {
+    const cached = coverCache.get(
+      bookIdentityKey({ source: "public", id: b.id }));
+    return bookCardHtml({
+      cover: b.cover || "📕",
+      coverThumb: cached ? cached.cover : "",
+      coverRatioMilli: cached ? cached.coverRatioMilli : 1414,
+      title: b.title,
       meta: esc(b.author || ""),
       lastPage: lastPageOf(`public:${b.id}`),
       actions: `<button class="btn btn-primary btn-small" type="button"
         data-read-public="${esc(b.id)}">📖 পড়ো</button>`,
-    })).join("")}</div>`;
+    });
+  }).join("")}</div>`;
+  ensurePublicCovers();
   shelf.querySelectorAll("[data-read-public]").forEach((btn) =>
     btn.addEventListener("click", () => {
       const book = PUBLIC_BOOKS.find((b) => b.id === btn.dataset.readPublic);
@@ -402,9 +725,10 @@ function renderMyShelf(user) {
       <p class="muted">তোমার নিজের বই শুধু তোমার account-এই থাকবে। Login করে এখানে PDF যোগ করলেই বাইরে গিয়েও পড়তে পারবে।</p></div>`;
     return;
   }
+  lastBooksUid = user.uid;
   ensureSharedStatus(user);
   const shared = sharedReady(user);
-  if (shared) { ensureFriendCode(user); loadFriends(user); }
+  if (shared) loadFriends(user);
   const dest = uploadDest === "shared" && shared ? "shared" : "firebase";
   const destHtml = shared ? `
       <div class="books-dest" role="group" aria-label="বই কোথায় থাকবে">
@@ -508,9 +832,21 @@ function myBookCard(b) {
           data-delete="${esc(b.id)}">🗑️ মুছে ফেলো</button>
       </div>` : ""}
     </div>`;
+  const identity = bookIdentityKey({
+    source: b.source === "shared" ? "shared" : "firebase",
+    uid: (deps.getUser() || {}).uid || "", id: b.id, hash: b.hash,
+  });
+  const cachedCover = coverCache.get(identity);
   return bookCardHtml({
-    cover: "📕", title: b.title, meta,
-    lastPage: lastPageOf(b.id),
+    cover: "📕",
+    coverThumb: b.cover || (cachedCover ? cachedCover.cover : ""),
+    coverRatioMilli: b.coverRatioMilli ||
+      (cachedCover ? cachedCover.coverRatioMilli : 1414),
+    title: b.title, meta,
+    lastPage: lastPageOf(bookIdentityKey({
+      source: b.source === "shared" ? "shared" : "firebase",
+      uid: (deps.getUser() || {}).uid || "", id: b.id, hash: b.hash,
+    })) || lastPageOf(b.id),
     actions: `<button class="btn btn-primary btn-small" type="button"
       data-read-mine="${esc(b.id)}">📖 পড়ো</button>`,
     menu, extra,
@@ -628,7 +964,10 @@ function wireMyShelf(user) {
       confirmDeleteId = "";
       if (!book) { renderBooks(); return; }
       myBooks = myBooks.filter((b) => b.id !== book.id);
-      pdfCache.delete(`mine:${user.uid}:${book.id}`);
+      evictCachedBook(bookIdentityKey({
+        source: book.source === "shared" ? "shared" : "firebase",
+        uid: user.uid, id: book.id, hash: book.hash,
+      }));
       const timer = setTimeout(async () => {
         if (pendingDelete && pendingDelete.book.id === book.id)
           pendingDelete = null;
@@ -670,6 +1009,7 @@ async function addMyBook(user, file) {
   }
   const title = bookTitleFromFileName(file.name);
   const state = { title, done: 0, total: 0, cancelled: false };
+  let parsedDoc = null;
   uploading = state;
   renderBooks();
   try {
@@ -679,18 +1019,20 @@ async function addMyBook(user, file) {
     // and we learn the page count for the shelf card.
     let pages = 0;
     try {
-      const doc = await openPdfDocument(bytes);
-      pages = doc.numPages;
-      if (doc.destroy) await doc.destroy();
+      parsedDoc = await openPdfDocument(bytes);
+      pages = parsedDoc.numPages;
     } catch (e) {
       if (state.cancelled) throw new Error("upload_cancelled");
       shelfError = "এই PDF-টা পড়া গেল না। ফাইলটা ঠিক আছে কিনা দেখে আবার চেষ্টা করো।";
       uploading = null; renderBooks(); return;
     }
     if (state.cancelled) throw new Error("upload_cancelled");
+    const coverInfo = parsedDoc
+      ? await generateCoverFromDoc(parsedDoc) : null;
     if (uploadDest === "shared") {
       if (!sharedReady(user)) {
         shelfError = "Shared বই এখনো চালু হয়নি। একটু পরে আবার চেষ্টা করো।";
+        if (parsedDoc && parsedDoc.destroy) parsedDoc.destroy().catch(() => {});
         uploading = null; renderBooks(); return;
       }
       state.done = 0; state.total = file.size;
@@ -728,21 +1070,35 @@ async function addMyBook(user, file) {
           await putSharedBookMeta(result.hash, {
             title, size: file.size, pages, refCount: 1,
             addedBy: user.uid, addedAt: now, public: false,
+            ...(coverInfo || {}),
           });
         }
       } catch (e) { /* best effort */ }
+      const shelfCover = (result.deduped && meta.cover)
+        ? { cover: meta.cover, coverRatioMilli: coverRatioMilliOf(meta) }
+        : coverInfo;
       await putShelfBook(user.uid, result.hash, {
         title: shelfTitle, size: shelfSize, pages: shelfPages,
-        via: "upload", addedAt: now,
+        via: "upload", addedAt: now, ...(shelfCover || {}),
       });
       if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
       uploading = null;
       const saved = sharedBookShape({
         hash: result.hash, title: shelfTitle, size: shelfSize,
         pages: shelfPages, via: "upload", addedAt: now,
+        ...(shelfCover || {}),
       });
+      if (shelfCover) cacheCover(bookIdentityKey({
+        source: "shared", uid: user.uid, hash: result.hash,
+      }), shelfCover);
       if (myBooks && myBooksOwner === user.uid)
         myBooks = [saved, ...myBooks.filter((b) => b.id !== saved.id)];
+      // Seed the caches with the bytes already in hand: the first
+      // open of this just-uploaded book is instant, no download.
+      seedBookCache(bookIdentityKey({
+        source: "shared", uid: user.uid, hash: result.hash,
+      }), bytes, parsedDoc);
+      parsedDoc = null;
       deps.showToast(result.deduped
         ? "এই বইটা আগেই আছে, তোমার shelf-এ যোগ হলো ☁️"
         : `“${title}” Shared-এ যোগ হয়েছে ☁️ বন্ধুদের share করতে পারবে।`);
@@ -758,7 +1114,7 @@ async function addMyBook(user, file) {
     const meta = {
       title, fileName: String(file.name).slice(0, 160),
       size: file.size, pages, chunkCount: chunks.length,
-      addedAt: Date.now(),
+      addedAt: Date.now(), ...(coverInfo || {}),
     };
     const saved = await uploadBook(user.uid, bookId, meta, chunks,
       (done, total) => {
@@ -771,11 +1127,19 @@ async function addMyBook(user, file) {
       }, undefined, () => state.cancelled);
     if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
     uploading = null;
+    seedBookCache(bookIdentityKey({
+      source: "firebase", uid: user.uid, id: bookId,
+    }), bytes, parsedDoc);
+    if (coverInfo) cacheCover(bookIdentityKey({
+      source: "firebase", uid: user.uid, id: bookId,
+    }), coverInfo);
+    parsedDoc = null;
     if (myBooks && myBooksOwner === user.uid) myBooks = [saved, ...myBooks];
     deps.showToast(`“${title}” তোমার বইয়ে যোগ হয়েছে 📖`);
     renderBooks();
   } catch (e) {
     uploading = null;
+    if (parsedDoc && parsedDoc.destroy) parsedDoc.destroy().catch(() => {});
     if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
     shelfError = (e && (e.message === "upload_cancelled" ||
         e.code === "upload_cancelled")) || state.cancelled
@@ -829,6 +1193,8 @@ function sharedBookShape(entry) {
     addedAt: entry.addedAt || 0,
     via: entry.via || "",
     fromName: entry.fromName || "",
+    cover: isValidCoverDataUrl(entry.cover) ? entry.cover : "",
+    coverRatioMilli: coverRatioMilliOf(entry),
   };
 }
 
@@ -855,41 +1221,6 @@ function ensureSharedStatus(user) {
     sharedStatusPromise = null;
     // Reload the shelf so Shared books merge in (or stay out).
     if (configured) invalidateMyBooks();
-    if (shelfTab === "mine" && deps.getUser() &&
-        deps.getUser().uid === uid) renderBooks();
-  })();
-}
-
-function myFriendCode() {
-  const p = deps && deps.getProgress();
-  return normalizeFriendCode(p && p.friendCode);
-}
-
-// Make sure I have a friend code (progress.friendCode) and that it
-// is published with my display name so friends can find me by it.
-// Runs once per account; the code itself is generated synchronously
-// so the card below can show it on first paint.
-function ensureFriendCode(user) {
-  if (!user || friendCodeOwner === user.uid) return;
-  friendCodeOwner = user.uid;
-  const uid = user.uid;
-  (async () => {
-    const p = deps.getProgress();
-    if (!p) { friendCodeOwner = ""; return; }
-    let code = normalizeFriendCode(p.friendCode);
-    if (!code) {
-      code = generateFriendCode();
-      p.friendCode = code;
-      deps.persist();
-    } else if (p.friendCode !== code) {
-      p.friendCode = code;
-      deps.persist();
-    }
-    try {
-      await publishFriendCode(code, uid, displayName());
-    } catch (e) {
-      // The code still shows; publishing is retried next visit.
-    }
     if (shelfTab === "mine" && deps.getUser() &&
         deps.getUser().uid === uid) renderBooks();
   })();
@@ -1020,7 +1351,6 @@ function chatHtml(user) {
 }
 
 function friendsCardHtml(user) {
-  const code = myFriendCode();
   const username = myUsername();
   const state = friendsState && friendsState.owner === user.uid
     ? friendsState : null;
@@ -1073,9 +1403,9 @@ function friendsCardHtml(user) {
   <section class="books-friends-card" aria-label="বন্ধুরা">
     <h3>👥 বন্ধুরা</h3>
     <p class="muted">@username দিয়ে বন্ধু যোগ করো, chat করো, আর তোমার ☁️ Shared বই বন্ধুদের share করো। বন্ধুরা শুধু তুমি যেই বই share করবে, সেটাই পাবে।</p>
-    ${username ? `<div class="friend-my-code">
-      <span class="friend-my-code-label">তোমার username:</span>
-      <code class="friend-code-chip">@${esc(username)}</code>
+    ${username ? `<div class="friend-my-username">
+      <span class="friend-my-username-label">তোমার username:</span>
+      <code class="friend-username-chip">@${esc(username)}</code>
       <button class="btn btn-ghost btn-small" type="button" data-username-copy>📋 Copy করো</button>
     </div>` : `<p class="friend-username-missing">বন্ধু যোগ আর বই share করতে আগে একটা <strong>@username</strong> নাও — Settings → Profile থেকে নিতে পারবে।</p>`}
     <div class="friend-add">
@@ -1086,23 +1416,6 @@ function friendsCardHtml(user) {
       <button class="btn btn-primary btn-small" type="button" data-friend-add-username
         ${friendBusy ? "disabled" : ""}>বন্ধু যোগ করো</button>
     </div>
-    <details class="friend-code-details">
-      <summary>Code দিয়েও যোগ করা যায়</summary>
-      <div class="friend-my-code">
-        <span class="friend-my-code-label">তোমার code:</span>
-        <code class="friend-code-chip">${esc(code || "তৈরি হচ্ছে…")}</code>
-        <button class="btn btn-ghost btn-small" type="button" data-friend-copy
-          ${code ? "" : "disabled"}>📋 Copy করো</button>
-      </div>
-      <div class="friend-add">
-        <input class="friend-code-input" id="friend-code-input" type="text"
-          maxlength="12" autocomplete="off" autocapitalize="characters"
-          placeholder="বন্ধুর code লেখো (যেমন ABCD-EFGH)"
-          value="${esc(friendCodeDraft)}" aria-label="বন্ধুর code">
-        <button class="btn btn-ghost btn-small" type="button" data-friend-add
-          ${friendBusy ? "disabled" : ""}>Code দিয়ে যোগ করো</button>
-      </div>
-    </details>
     ${friendError ? `<p class="msg error books-error">${esc(friendError)}</p>` : ""}
     ${requestsHtml}
     ${sharesHtml}
@@ -1134,66 +1447,6 @@ function stillMe(user) {
     friendsState && friendsState.owner === user.uid);
 }
 
-async function addFriendByCode(user) {
-  const code = normalizeFriendCode(friendCodeDraft);
-  if (!code) {
-    friendError =
-      "Code টা ঠিকমতো লেখো — ৮টা অক্ষর/সংখ্যা, যেমন ABCD-EFGH।";
-    return;
-  }
-  if (code === myFriendCode()) {
-    friendError = "এটা তো তোমার নিজের code! বন্ধুর code টা লেখো।";
-    return;
-  }
-  const found = await lookupFriendCode(code);
-  if (!stillMe(user)) return;
-  if (!found) {
-    friendError =
-      "এই code-এ কাউকে পাওয়া গেল না। Code টা আবার দেখে লেখো।";
-    return;
-  }
-  if (found.uid === user.uid) {
-    friendError = "এটা তো তোমার নিজের code! বন্ধুর code টা লেখো।";
-    return;
-  }
-  const name = found.name || "বন্ধু";
-  if (friendsState.friends.some((f) => f.uid === found.uid)) {
-    friendError = `${name} আগেই তোমার বন্ধু।`;
-    return;
-  }
-  if (friendsState.requests.some((r) => r.fromUid === found.uid)) {
-    friendError =
-      `${name} আগেই তোমাকে বন্ধু হতে চেয়েছে — নিচে Accept করো।`;
-    return;
-  }
-  await createFriendRequest(`${user.uid}_${found.uid}`, {
-    fromUid: user.uid, toUid: found.uid,
-    fromName: displayName().slice(0, 40), fromCode: myFriendCode(),
-    fromUsername: myUsername(),
-    status: "pending", createdAt: Date.now(),
-  });
-  friendCodeDraft = "";
-  deps.showToast(
-    `${name}-কে বন্ধু হওয়ার অনুরোধ পাঠানো হয়েছে 👥 সে accept করলেই তোমরা বন্ধু।`);
-}
-
-async function copyFriendCode() {
-  const code = myFriendCode();
-  if (!code) return;
-  try {
-    await navigator.clipboard.writeText(code);
-  } catch (e) {
-    const ta = document.createElement("textarea");
-    ta.value = code;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand("copy"); } catch (err) { /* shown anyway */ }
-    ta.remove();
-  }
-  deps.showToast(
-    "Code copy হয়েছে 📋 বন্ধুকে পাঠিয়ে দাও, সে এই code দিয়ে তোমাকে যোগ করতে পারবে।");
-}
-
 async function shareBookToRecipient(user, book, recipient) {
   // recipient: { uid, name, username }
   const shareId = `${user.uid}_${recipient.uid}_${book.hash}`;
@@ -1204,6 +1457,9 @@ async function shareBookToRecipient(user, book, recipient) {
     toUsername: recipient.username || "",
     hash: book.hash, title: book.title,
     size: book.size || 0, pages: book.pages || 0,
+    ...(isValidCoverDataUrl(book.cover)
+      ? { cover: book.cover, coverRatioMilli: coverRatioMilliOf(book) }
+      : {}),
     status: "pending", createdAt: Date.now(),
   });
   // The same share lands in our 1:1 chat as a book card, so the
@@ -1324,7 +1580,7 @@ async function addFriendByUsername(user) {
   }
   await createFriendRequest(`${user.uid}_${found.uid}`, {
     fromUid: user.uid, toUid: found.uid,
-    fromName: displayName().slice(0, 40), fromCode: myFriendCode(),
+    fromName: displayName().slice(0, 40),
     fromUsername: myUsername(), toUsername: username,
     status: "pending", createdAt: Date.now(),
   });
@@ -1437,26 +1693,6 @@ function wireSharing(user, shelf) {
   shelf.querySelectorAll("[data-share-to]").forEach((btn) =>
     btn.addEventListener("click", () =>
       shareBookToFriend(user, btn.dataset.shareBook, btn.dataset.shareTo)));
-  const copyBtn = shelf.querySelector("[data-friend-copy]");
-  if (copyBtn) copyBtn.addEventListener("click", copyFriendCode);
-  const codeInput = $("friend-code-input");
-  if (codeInput) {
-    codeInput.addEventListener("input", () => {
-      friendCodeDraft = codeInput.value;
-    });
-    codeInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        friendCodeDraft = codeInput.value;
-        friendAction(user, () => addFriendByCode(user));
-      }
-    });
-  }
-  const addBtn = shelf.querySelector("[data-friend-add]");
-  if (addBtn) addBtn.addEventListener("click", () => {
-    if (codeInput) friendCodeDraft = codeInput.value;
-    friendAction(user, () => addFriendByCode(user));
-  });
   shelf.querySelectorAll("[data-request-accept]").forEach((btn) =>
     btn.addEventListener("click", () => friendAction(user, async () => {
       const req = friendsState.requests
@@ -1465,10 +1701,10 @@ function wireSharing(user, shelf) {
       const now = Date.now();
       // Both sides, so the book picker works for each of us.
       await putFriend(user.uid, req.fromUid,
-        { name: req.fromName || "বন্ধু", code: req.fromCode || "",
+        { name: req.fromName || "বন্ধু",
           username: req.fromUsername || "", addedAt: now });
       await putFriend(req.fromUid, user.uid,
-        { name: displayName().slice(0, 40), code: myFriendCode(),
+        { name: displayName().slice(0, 40),
           username: myUsername(), addedAt: now });
       await updateFriendRequest(req.id,
         { status: "accepted" });
@@ -1520,6 +1756,13 @@ function wireSharing(user, shelf) {
         size: share.size || (meta && meta.size) || 0,
         pages: share.pages || (meta && meta.pages) || 0,
         via: "share", addedAt: Date.now(),
+        ...(isValidCoverDataUrl(share.cover)
+          ? { cover: share.cover,
+              coverRatioMilli: coverRatioMilliOf(share) }
+          : isValidCoverDataUrl(meta && meta.cover)
+            ? { cover: meta.cover,
+                coverRatioMilli: coverRatioMilliOf(meta) }
+            : {}),
       };
       await putShelfBook(user.uid, share.hash, entry);
       await updateBookShare(share.id,
@@ -1619,7 +1862,8 @@ function wireSharing(user, shelf) {
 
 // ---------- Reader ----------
 const reader = {
-  open: false, key: "", title: "", doc: null, total: 0, page: 1,
+  open: false, key: "", cacheKey: "", title: "", doc: null,
+  total: 0, page: 1, session: 0,
   flipping: false, renderSeq: 0, pageCache: new Map(),
   savedScrollY: 0, ownerUid: "",
   zoom: { scale: 1, x: 0, y: 0 }, geo: null,
@@ -1645,47 +1889,62 @@ function setReaderStatus(text, pct) {
   }
 }
 
+async function fetchBookBytes(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("book_fetch_failed");
+  const total = Number(res.headers.get("content-length")) || 0;
+  if (!res.body || !res.body.getReader) {
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (onProgress) onProgress(100);
+    return buf;
+  }
+  const chunks = [];
+  let got = 0;
+  const stream = res.body.getReader();
+  for (;;) {
+    const { done, value } = await stream.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.length;
+    if (onProgress) onProgress(total ? Math.round((got / total) * 100) : 50);
+  }
+  const out = new Uint8Array(got);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
+  return out;
+}
+
 async function openPublicBook(book) {
-  const key = `public:${book.id}`;
+  const identity = bookIdentityKey({ source: "public", id: book.id });
+  // Same-origin proxy for allowlisted free-book hosts (no CORS
+  // header on goethe.de, so PDF.js cannot fetch it directly). The
+  // proxy forwards Range requests, so PDF.js streams the book.
+  const proxyUrl = `/api/book-proxy?url=${encodeURIComponent(book.url)}`;
   await openReader({
-    key, title: book.title,
-    loadBytes: async (onProgress) => {
-      setReaderStatus("বইটা আনা হচ্ছে…", 5);
-      // Same-origin proxy for allowlisted free-book hosts (no CORS
-      // header on goethe.de, so PDF.js cannot fetch it directly).
-      const res = await fetch(
-        `/api/book-proxy?url=${encodeURIComponent(book.url)}`);
-      if (!res.ok) throw new Error("public_book_fetch_failed");
-      const total = Number(res.headers.get("content-length")) || 0;
-      if (!res.body || !res.body.getReader) {
-        const buf = new Uint8Array(await res.arrayBuffer());
-        onProgress(100);
-        return buf;
-      }
-      const chunks = [];
-      let got = 0;
-      const stream = res.body.getReader();
-      for (;;) {
-        const { done, value } = await stream.read();
-        if (done) break;
-        chunks.push(value);
-        got += value.length;
-        onProgress(total ? Math.round((got / total) * 100) : 50);
-      }
-      const out = new Uint8Array(got);
-      let at = 0;
-      for (const c of chunks) { out.set(c, at); at += c.length; }
-      return out;
-    },
+    key: identity, title: book.title,
+    loadUrl: async () => proxyUrl,
+    loadBytes: async (onProgress) => fetchBookBytes(proxyUrl, onProgress),
   });
 }
 
 async function openMyBook(user, book) {
+  lastBooksUid = user.uid;
+  const identity = bookIdentityKey({
+    source: book.source === "shared" ? "shared" : "firebase",
+    uid: user.uid, id: book.id, hash: book.hash,
+  });
   await openReader({
-    key: book.id, title: book.title, ownerUid: user.uid,
-    cacheKey: `mine:${user.uid}:${book.id}`,
+    key: identity, legacyKey: book.id, title: book.title,
+    ownerUid: user.uid,
+    // Shared books stream by byte range from the presigned URL;
+    // Firebase-chunk books assemble from Firestore as before.
+    loadUrl: book.source === "shared" ? async () => {
+      const presigned = await sharedBooksClient().presignDownload(book.hash);
+      if (!presigned || !presigned.url)
+        throw new Error("download_failed");
+      return presigned.url;
+    } : null,
     loadBytes: async (onProgress) => {
-      setReaderStatus("তোমার বইটা আনা হচ্ছে…", 2);
       if (book.source === "shared") {
         return sharedBooksClient().downloadSharedBook(book.hash,
           (done, total) =>
@@ -1697,73 +1956,197 @@ async function openMyBook(user, book) {
       return assembleChunks(chunks);
     },
     onOpened: async (doc) => {
+      const patch = {};
       if (book.pages !== doc.numPages) {
         book.pages = doc.numPages;
-        if (book.source === "shared") {
-          updateShelfBook(user.uid, book.hash, { pages: doc.numPages })
-            .catch(() => {});
-        } else {
-          updateBookMeta(user.uid, book.id, { pages: doc.numPages })
-            .catch(() => {});
+        patch.pages = doc.numPages;
+      }
+      if (!isValidCoverDataUrl(book.cover)) {
+        // Existing book without a cover: make one now that the
+        // document is open, store it with the meta/shelf entry.
+        const info = await generateCoverFromDoc(doc);
+        if (info) {
+          book.cover = info.cover;
+          book.coverRatioMilli = info.coverRatioMilli;
+          Object.assign(patch, info);
+          cacheCover(identity, info);
         }
+      } else {
+        cacheCover(identity, {
+          cover: book.cover, coverRatioMilli: coverRatioMilliOf(book),
+        });
+      }
+      if (Object.keys(patch).length) {
+        if (book.source === "shared") {
+          updateShelfBook(user.uid, book.hash, patch).catch(() => {});
+        } else {
+          updateBookMeta(user.uid, book.id, patch).catch(() => {});
+        }
+        if (shelfTab === "mine") renderBooks();
       }
     },
   });
 }
 
-async function openReader({ key, title, loadBytes, onOpened, ownerUid = "", cacheKey }) {
+// Smooth skeleton in place of the previous book's pages, so opening
+// a book never flashes the last book (the reported wrong-book bug)
+// and never looks like a blank reload.
+function showReaderSkeleton() {
+  const { book, stage } = readerEls();
+  if (!book) return;
+  const spread = isSpread();
+  const availW = Math.max(240, (stage ? stage.clientWidth : 640) - 24);
+  const availH = Math.max(240, (stage ? stage.clientHeight : 800) - 24);
+  let pageW = spread ? availW / 2 : availW;
+  let pageH = pageW * 1.414;
+  if (pageH > availH) { pageH = availH; pageW = pageH / 1.414; }
+  book.className = `book-spread${spread ? " is-spread" : " is-single"}`;
+  book.style.transform = "";
+  book.setAttribute("aria-busy", "true");
+  const slot = (side) => {
+    const el = document.createElement("div");
+    el.className = `book-page-slot book-page-${side} book-page-skeleton`;
+    el.style.width = `${Math.floor(pageW)}px`;
+    el.style.height = `${Math.floor(pageH)}px`;
+    return el;
+  };
+  book.replaceChildren(...(spread
+    ? [slot("left"), slot("right")] : [slot("single")]));
+}
+
+function readerStillCurrent(session, identity) {
+  return reader.open && reader.session === session &&
+    reader.cacheKey === identity;
+}
+function staleReaderError() {
+  const e = new Error("stale_reader");
+  e.code = "stale_reader";
+  return e;
+}
+
+// After a streamed open, cache the complete bytes in the
+// background (PDF.js auto-fetch already pulled them in; getData
+// reuses those ranges, no second download) so the next open is
+// served from IndexedDB with no network at all.
+function scheduleCacheStreamedBook(identity, doc) {
+  const run = async () => {
+    try {
+      if (!doc || typeof doc.getData !== "function") return;
+      const data = await doc.getData();
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      const entry = pdfCache.get(identity);
+      if (entry && entry.identity === identity && !entry.bytes)
+        entry.bytes = bytes;
+      await storeBookBytes(identity, bytes);
+    } catch (e) { /* cache is best-effort */ }
+  };
+  if (typeof requestIdleCallback === "function")
+    requestIdleCallback(run, { timeout: 4000 });
+  else setTimeout(run, 800);
+}
+
+async function openReader({ key, legacyKey = "", title, loadBytes,
+    loadUrl = null, onOpened, ownerUid = "" }) {
   const { overlay, title: titleEl } = readerEls();
   if (!overlay) return;
+  const identity = key; // full identity, see bookIdentityKey
+  const session = ++reader.session;
+  reader.renderSeq += 1;
   reader.savedScrollY = window.scrollY;
   reader.open = true;
-  reader.key = key;
+  reader.key = identity;
+  reader.cacheKey = identity;
   reader.title = title;
   reader.ownerUid = ownerUid;
   reader.doc = null;
   reader.total = 0;
-  reader.page = lastPageOf(key);
+  reader.page = lastPageOf(identity) || lastPageOf(legacyKey) || 1;
   reader.flipping = false;
   reader.zoom = { scale: 1, x: 0, y: 0 };
   reader.geo = null;
   reader.pageCache.clear();
+  clearTimeout(prefetchTimer);
   titleEl.textContent = title;
+  // Clear the previous book BEFORE showing the overlay.
+  showReaderSkeleton();
   overlay.classList.remove("hidden");
   document.body.classList.add("book-reader-open");
   setReaderStatus("বইটা খোলা হচ্ছে…", 2);
   updateReaderControls();
-  const ck = cacheKey || key;
+  const progress = (pct) => {
+    if (readerStillCurrent(session, identity))
+      setReaderStatus("বইটা আনা হচ্ছে…", Math.max(2, Math.min(99, pct)));
+  };
   try {
-    let entry = pdfCache.get(ck);
-    if (!entry || !entry.doc) {
-      const bytes = entry && entry.bytes
-        ? entry.bytes
-        : await loadBytes((pct) => {
-            if (reader.open && reader.key === key)
-              setReaderStatus("বইটা আনা হচ্ছে…", pct);
-          });
-      if (!reader.open || reader.key !== key) return; // closed/switched
-      const doc = await openPdfDocument(bytes);
-      entry = { bytes, doc };
-      // Memory cache only, keep at most the last two books.
-      pdfCache.set(ck, entry);
-      while (pdfCache.size > 2) {
-        const oldest = pdfCache.keys().next().value;
-        if (oldest === ck) break;
-        const old = pdfCache.get(oldest);
-        pdfCache.delete(oldest);
-        if (old && old.doc && old.doc.destroy) old.doc.destroy().catch(() => {});
+    let entry = pdfCache.get(identity);
+    if (entry && entry.identity !== identity) entry = null;
+    if (entry && entry.doc) {
+      rememberPdfInMemory(identity, entry.bytes, entry.doc); // LRU touch
+    } else {
+      let bytes = entry && entry.bytes ? entry.bytes : null;
+      let doc = null;
+      let streamed = false;
+      if (!bytes) {
+        // IndexedDB first: a reopened book needs no network.
+        bytes = await cachedBookBytes(identity);
+        if (!readerStillCurrent(session, identity)) return;
+        if (bytes) setReaderStatus("বইটা খোলা হচ্ছে…", 60);
       }
+      if (bytes) {
+        try {
+          doc = await openPdfDocument(bytes);
+        } catch (e) {
+          // Corrupt cache entry: drop it and fetch fresh below.
+          bytes = null;
+          evictCachedBook(identity);
+        }
+        if (!readerStillCurrent(session, identity)) {
+          if (doc && doc.destroy) doc.destroy().catch(() => {});
+          return;
+        }
+      }
+      if (!doc && loadUrl) {
+        try {
+          const url = await loadUrl();
+          if (!readerStillCurrent(session, identity)) return;
+          doc = await openPdfDocumentUrl(url, progress);
+          streamed = true;
+        } catch (e) {
+          if (!readerStillCurrent(session, identity)) return;
+          if (e && e.code === "not_allowed") throw e;
+          doc = null; // range/CORS hiccup: fall back to full bytes
+        }
+        if (!readerStillCurrent(session, identity)) {
+          if (doc && doc.destroy) doc.destroy().catch(() => {});
+          return;
+        }
+      }
+      if (!doc) {
+        bytes = await loadBytes(progress);
+        if (!readerStillCurrent(session, identity)) return;
+        doc = await openPdfDocument(bytes);
+        if (!readerStillCurrent(session, identity)) {
+          if (doc && doc.destroy) doc.destroy().catch(() => {});
+          return;
+        }
+        storeBookBytes(identity, bytes); // background, next open instant
+      }
+      entry = { identity, bytes, doc };
+      rememberPdfInMemory(identity, bytes, doc);
+      if (streamed) scheduleCacheStreamedBook(identity, doc);
     }
-    if (!reader.open || reader.key !== key) return;
+    if (!readerStillCurrent(session, identity)) return;
     reader.doc = entry.doc;
     reader.total = entry.doc.numPages;
     reader.page = Math.max(1, Math.min(reader.total, reader.page));
     setReaderStatus("", null);
     if (onOpened) onOpened(entry.doc);
     await renderSpread(reader.page);
+    if (!readerStillCurrent(session, identity)) return;
     updateReaderControls();
   } catch (e) {
-    if (!reader.open || reader.key !== key) return;
+    if (!readerStillCurrent(session, identity)) return;
+    if (e && e.code === "stale_reader") return;
     setReaderStatus(
       e && e.code === "not_allowed"
           ? "এই বইটা পড়ার অনুমতি নেই। বন্ধু আবার share করলে পড়তে পারবে।"
@@ -1772,16 +2155,27 @@ async function openReader({ key, title, loadBytes, onOpened, ownerUid = "", cach
 }
 
 function closeReader({ instant = false } = {}) {
-  const { overlay } = readerEls();
+  const { overlay, book } = readerEls();
   if (!reader.open && (!overlay || overlay.classList.contains("hidden")))
     return;
   if (reader.key && reader.total) rememberPage(reader.key, reader.page);
+  reader.session += 1; // in-flight loads/renders become stale
   reader.open = false;
+  reader.key = "";
+  reader.cacheKey = "";
+  reader.title = "";
+  reader.ownerUid = "";
   reader.doc = null;
+  reader.total = 0;
+  reader.page = 1;
   reader.flipping = false;
   reader.zoom = { scale: 1, x: 0, y: 0 };
+  reader.geo = null;
   reader.renderSeq += 1;
   reader.pageCache.clear();
+  clearTimeout(prefetchTimer);
+  if (book) { book.replaceChildren(); book.removeAttribute("aria-busy"); }
+  setReaderStatus("", null);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (overlay) overlay.classList.add("hidden");
   document.body.classList.remove("book-reader-open");
@@ -1791,16 +2185,23 @@ function closeReader({ instant = false } = {}) {
 }
 
 // Render one PDF page to a canvas sized for the current stage.
-// Canvases are cached (small LRU) so flips can clone them instantly.
-async function renderPageCanvas(pageNum, pageW, pageH) {
-  const cacheKey = `${pageNum}@${Math.round(pageW)}x${Math.round(pageH)}`;
+// Canvases are cached (small LRU, keyed by book identity) so flips
+// can clone them instantly — and a late render from a previous
+// book can never land in this book's cache or on its screen.
+async function renderPageCanvas(pageNum, pageW, pageH,
+    session = reader.session, doc = reader.doc,
+    identity = reader.cacheKey) {
+  if (!doc || !readerStillCurrent(session, identity))
+    throw staleReaderError();
+  const cacheKey = `${identity}|${pageNum}@${Math.round(pageW)}x${Math.round(pageH)}`;
   const hit = reader.pageCache.get(cacheKey);
   if (hit) {
     reader.pageCache.delete(cacheKey);
     reader.pageCache.set(cacheKey, hit);
     return hit;
   }
-  const page = await reader.doc.getPage(pageNum);
+  const page = await doc.getPage(pageNum);
+  if (!readerStillCurrent(session, identity)) throw staleReaderError();
   const base = page.getViewport({ scale: 1 });
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const scale = (pageW / base.width) * dpr;
@@ -1813,6 +2214,7 @@ async function renderPageCanvas(pageNum, pageW, pageH) {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvasContext: ctx, viewport }).promise;
+  if (!readerStillCurrent(session, identity)) throw staleReaderError();
   reader.pageCache.set(cacheKey, canvas);
   while (reader.pageCache.size > 10)
     reader.pageCache.delete(reader.pageCache.keys().next().value);
@@ -1828,11 +2230,17 @@ function cloneCanvas(src) {
 }
 
 // Page box geometry for the stage: spread = two pages + spine,
-// single = one page. Keeps the book's own aspect ratio.
-async function pageGeometry() {
+// single = one page. Keeps the book's own aspect ratio, taken from
+// the page being opened (not always page 1, which a streamed book
+// may not have fetched yet when resuming mid-book).
+async function pageGeometry(pageNum = reader.page,
+    session = reader.session, doc = reader.doc,
+    identity = reader.cacheKey) {
   const { stage } = readerEls();
-  const first = await reader.doc.getPage(1);
-  const vp = first.getViewport({ scale: 1 });
+  const page = await doc.getPage(
+    Math.max(1, Math.min(doc.numPages, pageNum || 1)));
+  if (!readerStillCurrent(session, identity)) throw staleReaderError();
+  const vp = page.getViewport({ scale: 1 });
   const ratio = vp.height / vp.width;
   const availW = Math.max(240, stage.clientWidth - 24);
   const availH = Math.max(240, stage.clientHeight - 24);
@@ -1853,10 +2261,7 @@ function pageSlot(side, canvas, pageW, pageH) {
   return slot;
 }
 
-async function buildSpread(page, geo) {
-  const pages = spreadPages(page, reader.total, geo.spread);
-  const canvases = await Promise.all(
-    pages.map((p) => renderPageCanvas(p, geo.pageW, geo.pageH)));
+function spreadFragment(pages, canvases, geo) {
   const frag = document.createDocumentFragment();
   if (!geo.spread) {
     frag.appendChild(pageSlot("single", canvases[0], geo.pageW, geo.pageH));
@@ -1866,26 +2271,62 @@ async function buildSpread(page, geo) {
     frag.appendChild(pageSlot("right", canvases[0], geo.pageW, geo.pageH));
   } else {
     frag.appendChild(pageSlot("left", canvases[0], geo.pageW, geo.pageH));
-    frag.appendChild(pageSlot("right", canvases[1], geo.pageW, geo.pageH));
+    frag.appendChild(pageSlot("right", canvases[1] || null,
+      geo.pageW, geo.pageH));
   }
-  return { frag, pages, canvases };
+  return frag;
+}
+
+async function buildSpread(page, geo, session, doc, identity) {
+  const pages = spreadPages(page, doc.numPages, geo.spread);
+  const canvases = await Promise.all(pages.map((p) =>
+    renderPageCanvas(p, geo.pageW, geo.pageH, session, doc, identity)));
+  if (!readerStillCurrent(session, identity)) throw staleReaderError();
+  return { frag: spreadFragment(pages, canvases, geo), pages, canvases };
 }
 
 async function renderSpread(page) {
   if (!reader.doc) return;
+  const session = reader.session;
+  const doc = reader.doc;
+  const identity = reader.cacheKey;
   const seq = ++reader.renderSeq;
-  const geo = await pageGeometry();
-  const { frag } = await buildSpread(page, geo);
-  if (seq !== reader.renderSeq || !reader.open) return;
-  const { book } = readerEls();
-  book.className = `book-spread${geo.spread ? " is-spread" : " is-single"}`;
-  book.replaceChildren(frag);
-  reader.geo = geo;
-  reader.page = spreadStart(page, reader.total, geo.spread);
-  applyZoom();
-  rememberPage(reader.key, reader.page);
-  updateReaderControls();
-  prefetchNeighbors(geo);
+  const current = () => seq === reader.renderSeq &&
+    readerStillCurrent(session, identity);
+  try {
+    const geo = await pageGeometry(page, session, doc, identity);
+    if (!current()) return;
+    const pages = spreadPages(page, doc.numPages, geo.spread);
+    const { book } = readerEls();
+    book.className = `book-spread${geo.spread ? " is-spread" : " is-single"}`;
+    reader.geo = geo;
+    reader.page = spreadStart(page, doc.numPages, geo.spread);
+    // Progressive: first page on screen as soon as it renders,
+    // the facing page fills in right after (skeleton until then).
+    const first = await renderPageCanvas(
+      pages[0], geo.pageW, geo.pageH, session, doc, identity);
+    if (!current()) return;
+    if (pages.length === 2) {
+      const frag = spreadFragment(pages, [first, null], geo);
+      frag.children[1].classList.add("book-page-skeleton");
+      frag.children[1].classList.remove("book-page-blank");
+      book.replaceChildren(frag);
+      book.removeAttribute("aria-busy");
+      applyZoom();
+      updateReaderControls();
+    }
+    const { frag } = await buildSpread(page, geo, session, doc, identity);
+    if (!current()) return;
+    book.replaceChildren(frag);
+    book.removeAttribute("aria-busy");
+    applyZoom();
+    rememberPage(reader.key, reader.page);
+    updateReaderControls();
+    prefetchNeighbors(geo);
+  } catch (e) {
+    if (e && e.code === "stale_reader") return;
+    throw e;
+  }
 }
 
 // Neighbour pages render in idle time so a drag/flip never waits on
@@ -1893,18 +2334,25 @@ async function renderSpread(page) {
 let prefetchTimer = null;
 function prefetchNeighbors(geo) {
   clearTimeout(prefetchTimer);
+  const session = reader.session;
+  const doc = reader.doc;
+  const identity = reader.cacheKey;
+  const atPage = reader.page;
   prefetchTimer = setTimeout(() => {
-    if (!reader.open || !reader.doc || reader.flipping) return;
-    const next = nextSpreadPage(reader.page, reader.total, geo.spread);
-    const prev = prevSpreadPage(reader.page, reader.total, geo.spread);
+    if (!readerStillCurrent(session, identity) || reader.flipping ||
+        reader.page !== atPage) return;
+    const next = nextSpreadPage(atPage, reader.total, geo.spread);
+    const prev = prevSpreadPage(atPage, reader.total, geo.spread);
     const pages = [...new Set([
       ...spreadPages(next, reader.total, geo.spread),
       ...spreadPages(prev, reader.total, geo.spread),
     ])];
     for (const p of pages)
-      renderPageCanvas(p, geo.pageW, geo.pageH).catch(() => {});
+      renderPageCanvas(p, geo.pageW, geo.pageH, session, doc, identity)
+        .catch(() => {});
   }, 60);
 }
+
 
 // ---------- Zoom / pan ----------
 function applyZoom() {
@@ -1966,16 +2414,31 @@ function updateReaderControls() {
 // spread is built from already-rendered canvases — no PDF render or
 // layout work happens mid-flip, which is what used to stick halfway.
 async function buildFlipScene(target, direction) {
-  const geo = await pageGeometry();
+  const session = reader.session;
+  const doc = reader.doc;
+  const identity = reader.cacheKey;
+  let geo;
+  try {
+    geo = await pageGeometry(reader.page, session, doc, identity);
+  } catch (e) {
+    if (e && e.code === "stale_reader") return null;
+    throw e;
+  }
   const from = reader.page;
   const fromPages = spreadPages(from, reader.total, geo.spread);
   const toPages = spreadPages(target, reader.total, geo.spread);
   const needed = [...new Set([...fromPages, ...toPages])];
   const rendered = {};
-  await Promise.all(needed.map(async (p) => {
-    rendered[p] = await renderPageCanvas(p, geo.pageW, geo.pageH);
-  }));
-  if (!reader.open) return null;
+  try {
+    await Promise.all(needed.map(async (p) => {
+      rendered[p] = await renderPageCanvas(
+        p, geo.pageW, geo.pageH, session, doc, identity);
+    }));
+  } catch (e) {
+    if (e && e.code === "stale_reader") return null;
+    throw e;
+  }
+  if (!readerStillCurrent(session, identity)) return null;
   const { book } = readerEls();
   const under = document.createDocumentFragment();
   let leafFront, leafBack, leafSide;
@@ -2028,7 +2491,7 @@ async function buildFlipScene(target, direction) {
   shade.className = "book-leaf-shade";
   leaf.append(front, back, shade);
   book.appendChild(leaf);
-  return { leaf, shade, geo, rendered, from, target, direction };
+  return { leaf, shade, geo, rendered, from, target, direction, session, identity };
 }
 
 function setLeafProgress(scene, progress) {
@@ -2055,7 +2518,8 @@ function animateLeaf(scene, toProgress, duration) {
       const t = Math.min(1, (now - start) / duration);
       setLeafProgress(scene,
         fromProgress + (toProgress - fromProgress) * ease(t));
-      if (t < 1 && reader.open) requestAnimationFrame(frame);
+      if (t < 1 && reader.open && reader.session === scene.session)
+        requestAnimationFrame(frame);
       else resolve();
     };
     requestAnimationFrame(frame);
@@ -2063,6 +2527,7 @@ function animateLeaf(scene, toProgress, duration) {
 }
 
 async function finishFlip(scene, completed) {
+  if (!readerStillCurrent(scene.session, scene.identity)) return;
   reader.page = completed ? scene.target : scene.from;
   await renderSpread(reader.page);
 }
@@ -2079,6 +2544,8 @@ async function flipTo(target, direction) {
     await animateLeaf(scene, 1, 560);
     if (!reader.open) return;
     await finishFlip(scene, true);
+  } catch (e) {
+    if (!e || e.code !== "stale_reader") throw e;
   } finally {
     reader.flipping = false;
     updateReaderControls();
@@ -2339,3 +2806,15 @@ function wireReader() {
     resizeTimer = setTimeout(() => renderSpread(reader.page), 220);
   });
 }
+
+// Small test surface (reader/cache regression tests); not used by UI.
+export const __booksTest = {
+  openReader, closeReader, seedBookCache, storeBookBytes,
+  cachedBookBytes, clearPrivateBookCache, generateCoverFromDoc,
+  readerState: () => ({
+    open: reader.open, key: reader.key, cacheKey: reader.cacheKey,
+    session: reader.session, total: reader.total, page: reader.page,
+    pageCacheSize: reader.pageCache.size,
+  }),
+  setLastBooksUid: (uid) => { lastBooksUid = uid || ""; },
+};
