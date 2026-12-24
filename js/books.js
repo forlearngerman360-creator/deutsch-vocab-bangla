@@ -2398,8 +2398,10 @@ async function openMediaPlayer(item, opts = {}) {
   const body = box.querySelector(".book-media-player-body");
   if (!url) {
     body.innerHTML = `<p class="book-media-empty">এটা এখন চালানো গেল না।
-      <a href="${esc(allangoBookForTitle(reader.title)?.productUrl || "#")}"
-        target="_blank" rel="noopener noreferrer">Allango-তে খোলো ↗</a></p>`;
+      <button type="button" class="book-media-retry">আবার চেষ্টা করো</button>
+      · ✕ চাপলেই বইয়ে ফিরবে।</p>`;
+    body.querySelector(".book-media-retry")
+      .addEventListener("click", () => openMediaPlayer(item, opts));
     return;
   }
   if (!isAv) {
@@ -2427,9 +2429,14 @@ async function openMediaPlayer(item, opts = {}) {
     return;
   }
   const tag = item.type;
+  // NOTE: no crossorigin on <video>: Allango's signed mp4 sends no
+  // Access-Control-Allow-Origin (A1/A2, checked 2026-12-24), so
+  // crossorigin="anonymous" made the browser block playback and
+  // the error fallback sent students to Allango. Plain media
+  // element streams fine cross-origin without CORS.
   body.innerHTML = `
     <${tag} class="book-media-av" src="${esc(url)}" preload="auto"
-      ${tag === "video" ? "playsinline crossorigin=\"anonymous\"" : ""}>${subtitleUrl
+      ${tag === "video" ? "playsinline webkit-playsinline" : ""}>${subtitleUrl
         ? `<track kind="subtitles" srclang="de" label="Deutsch" src="${esc(subtitleUrl)}">`
         : ""}</${tag}>
     <div class="book-media-controls">
@@ -2452,10 +2459,18 @@ async function openMediaPlayer(item, opts = {}) {
   const time = body.querySelector(".book-media-time");
   media.addEventListener("error", () => {
     if (seq !== mediaPlayerSeq) return;
+    // Signed URLs expire; one silent retry fetches a fresh one.
+    if (!opts._retried) {
+      openMediaPlayer(item, { ...opts, _retried: true,
+        startAt: media.currentTime || opts.startAt || 0,
+        rate: media.playbackRate });
+      return;
+    }
     body.innerHTML = `<p class="book-media-empty">এটা এখন চালানো গেল না।
-      <a href="${esc(allangoBookForTitle(reader.title)?.productUrl || "#")}"
-        target="_blank" rel="noopener noreferrer">Allango-তে খোলো ↗</a>
+      <button type="button" class="book-media-retry">আবার চেষ্টা করো</button>
       · ✕ চাপলেই বইয়ে ফিরবে।</p>`;
+    body.querySelector(".book-media-retry")
+      .addEventListener("click", () => openMediaPlayer(item, opts));
   }, { once: true });
   const fmt = (sec) => {
     sec = Math.max(0, Math.floor(sec || 0));
