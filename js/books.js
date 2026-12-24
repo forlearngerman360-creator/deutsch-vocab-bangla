@@ -41,6 +41,7 @@ import {
 } from "./auth.js";
 import { normalizeUsername, usernameProblem } from "./social.js";
 import { createSharedBooksClient } from "./shared-books.js";
+import { ALLANGO_NETZWERK_A1 } from "./allango-netzwerk-a1.js";
 
 // ---------- Public shelf config (free/open books only) ----------
 // Goethe-Institut Wortlisten: free official exam word lists published
@@ -1833,6 +1834,90 @@ function wireSharing(user, shelf) {
     }));
 }
 
+
+// ---------- Allango media (Netzwerk neu A1 Kursbuch) ----------
+// Free publisher media index only: items deep-link to Allango in a
+// new tab; nothing is downloaded, copied or rehosted by this site.
+export function isNetzwerkA1Kursbuch(title) {
+  const t = String(title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ");
+  return t.includes("netzwerk") && t.includes("a1") &&
+    !t.includes("ubungsbuch") && !t.includes("übungsbuch") &&
+    !t.includes("glossar");
+}
+export function allangoBookPages(pdfPages) {
+  return (pdfPages || []).map((n) => n - ALLANGO_NETZWERK_A1.pdfPageOffset)
+    .filter((n) => n >= 1 && n <= 144);
+}
+export function allangoItemsForPages(bookPages) {
+  const wanted = new Set(bookPages || []);
+  return ALLANGO_NETZWERK_A1.items
+    .filter((it) => wanted.has(it[0]))
+    .map(([page, type, title, desc, assetId, url]) =>
+      ({ page, type, title, desc, assetId, url }));
+}
+export function allangoItemUrl(item) {
+  if (item.type === "link" && item.url) return item.url;
+  return `${ALLANGO_NETZWERK_A1.productUrl}?page=${item.page}`;
+}
+let mediaPanelPage = null; // null = follow current spread
+function renderMediaPanel() {
+  const panel = $("book-media-panel");
+  const btn = $("book-media-btn");
+  const match = reader.open && isNetzwerkA1Kursbuch(reader.title);
+  if (btn) btn.classList.toggle("hidden", !match);
+  if (!panel) return;
+  if (!match) { panel.classList.add("hidden"); return; }
+  if (panel.classList.contains("hidden")) return;
+  const spread = reader.total
+    ? spreadPages(reader.page, reader.total, isSpread()) : [reader.page];
+  const current = allangoBookPages(spread);
+  const pages = mediaPanelPage != null ? [mediaPanelPage] : current;
+  const items = allangoItemsForPages(pages);
+  const icon = { audio: "🎧", video: "🎬", link: "🔗", html: "✏️", pdf: "📄" };
+  panel.innerHTML = `
+    <div class="book-media-head">
+      <strong>🎧 Media — বইয়ের পৃষ্ঠা ${pages.map((n) => bn(n)).join("–") || "—"}</strong>
+      <button class="book-media-close" type="button" aria-label="Media বন্ধ করো">✕</button>
+    </div>
+    <label class="book-media-pick">অন্য পৃষ্ঠা
+      <input type="number" min="1" max="144" inputmode="numeric"
+        value="${mediaPanelPage != null ? mediaPanelPage : (current[0] || "")}"
+        aria-label="বইয়ের কোন পৃষ্ঠার media দেখবে">
+      <button type="button" class="book-media-go">দেখো</button>
+      ${mediaPanelPage != null ? '<button type="button" class="book-media-now">এই পৃষ্ঠা</button>' : ""}
+    </label>
+    <div class="book-media-list">
+      ${items.length ? items.map((it) => `
+        <a class="book-media-item" href="${esc(allangoItemUrl(it))}"
+           target="_blank" rel="noopener noreferrer">
+          <span aria-hidden="true">${icon[it.type] || "•"}</span>
+          <span><strong>${esc(it.title)}</strong>
+          ${it.desc ? `<small>${esc(it.desc)}</small>` : ""}</span>
+          <span aria-hidden="true">↗</span>
+        </a>`).join("")
+      : '<p class="book-media-empty">এই পৃষ্ঠায় কোনো media নেই।</p>'}
+    </div>
+    <p class="book-media-note">Audio/video Allango-তে খুলবে (publisher-এর free media)।</p>`;
+  panel.querySelector(".book-media-close").addEventListener("click", () => {
+    panel.classList.add("hidden"); mediaPanelPage = null;
+  });
+  const go = () => {
+    const n = Math.floor(Number(panel.querySelector("input").value));
+    if (Number.isFinite(n)) {
+      mediaPanelPage = Math.max(1, Math.min(144, n));
+      renderMediaPanel();
+    }
+  };
+  panel.querySelector(".book-media-go").addEventListener("click", go);
+  panel.querySelector("input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); go(); }
+  });
+  const now = panel.querySelector(".book-media-now");
+  if (now) now.addEventListener("click", () => {
+    mediaPanelPage = null; renderMediaPanel();
+  });
+}
+
 // ---------- Reader ----------
 const reader = {
   open: false, key: "", cacheKey: "", title: "", doc: null,
@@ -2171,6 +2256,9 @@ function closeReader({ instant = false } = {}) {
   reader.zoom = { scale: 1, x: 0, y: 0 };
   reader.geo = null;
   reader.renderedQuality = 0;
+  mediaPanelPage = null;
+  const mediaPanel = $("book-media-panel");
+  if (mediaPanel) mediaPanel.classList.add("hidden");
   clearTimeout(sharpTimer);
   reader.renderSeq += 1;
   reader.pageCache.clear();
@@ -2468,6 +2556,7 @@ async function refreshVisibleSharp() {
 
 function updateReaderControls() {
   const { indicator, prev, next, jump } = readerEls();
+  renderMediaPanel();
   if (!indicator) return;
   if (!reader.total) {
     indicator.textContent = "";
@@ -2789,6 +2878,27 @@ function wireReader() {
   if (!els.overlay || els.overlay.dataset.wired) return;
   els.overlay.dataset.wired = "1";
   $("book-reader-close").addEventListener("click", () => closeReader());
+  if (!$("book-media-btn")) {
+    const btn = document.createElement("button");
+    btn.id = "book-media-btn";
+    btn.type = "button";
+    btn.className = "btn btn-ghost book-nav-btn hidden";
+    btn.textContent = "🎧 Media";
+    btn.setAttribute("aria-label", "এই পৃষ্ঠার audio/video");
+    const controls = els.overlay.querySelector(".book-reader-controls");
+    if (controls) controls.insertBefore(btn, $("book-fullscreen"));
+    const panel = document.createElement("div");
+    panel.id = "book-media-panel";
+    panel.className = "book-media-panel hidden";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "পৃষ্ঠার media");
+    els.overlay.appendChild(panel);
+    btn.addEventListener("click", () => {
+      panel.classList.toggle("hidden");
+      mediaPanelPage = null;
+      renderMediaPanel();
+    });
+  }
   els.prev.addEventListener("click", goPrev);
   els.next.addEventListener("click", goNext);
   $("book-tap-prev").addEventListener("click", goPrev);
@@ -2814,7 +2924,7 @@ function wireReader() {
   });
   document.addEventListener("keydown", (e) => {
     if (!reader.open) return;
-    if (e.target === els.jump) return;
+    if (e.target === els.jump || (e.target && e.target.closest && e.target.closest("#book-media-panel"))) return;
     if (e.key === "Escape") closeReader();
     else if (e.key === "ArrowRight") { e.preventDefault(); goNext(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); goPrev(); }

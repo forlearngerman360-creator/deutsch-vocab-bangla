@@ -3490,3 +3490,17 @@ body.book-reader-open { overflow: hidden; }
     rgba(30,24,8,.42), rgba(60,50,20,.20) 38%,
     rgba(60,50,20,.07) 70%, transparent);
 }
+
+/* Allango media panel (Netzwerk neu A1) */
+.book-media-panel{position:absolute;right:12px;bottom:92px;z-index:30;width:min(360px,calc(100vw - 24px));max-height:min(62vh,560px);overflow:auto;padding:14px;border-radius:18px;background:rgba(10,26,17,.94);color:#eafff1;border:1px solid rgba(255,255,255,.18);box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.book-media-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.book-media-close{background:none;border:0;color:#fff;font-size:1rem;cursor:pointer}
+.book-media-pick{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:.9rem}
+.book-media-pick input{width:72px;padding:7px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff}
+.book-media-pick button{padding:7px 12px;border-radius:999px;border:0;background:#22c55e;color:#062b16;font-weight:700;cursor:pointer}
+.book-media-list{display:grid;gap:8px}
+.book-media-item{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.08);color:#eafff1;text-decoration:none}
+.book-media-item:hover{background:rgba(255,255,255,.16)}
+.book-media-item span:nth-child(2){flex:1;display:grid}
+.book-media-item small{opacity:.75}
+.book-media-empty,.book-media-note{opacity:.8;font-size:.88rem}
