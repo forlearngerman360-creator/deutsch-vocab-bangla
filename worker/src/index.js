@@ -1029,8 +1029,10 @@ const EMPTY_SHA256 =
 
 function getConfig(env) {
   const e = env || ENV;
-  const endpoint = String(e.BOOKS_S3_ENDPOINT || "").trim()
+  let endpoint = String(e.BOOKS_S3_ENDPOINT || "").trim()
     .replace(/\/+$/, "");
+  if (endpoint && !/^https?:\/\//i.test(endpoint))
+    endpoint = "https://" + endpoint;
   return {
     endpoint,
     region: String(e.BOOKS_S3_REGION || "").trim() || "auto",
