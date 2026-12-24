@@ -1901,6 +1901,43 @@ export function allangoAccessUrl(item) {
   return "https://www.allango.net/api/asset/access/public/" +
     `${encodeURIComponent(item.type)}/${item.assetId}`;
 }
+// Every item type opens in an in-site window. Bengali type labels
+// so students know what each row is before tapping.
+export const ALLANGO_TYPE_META = {
+  audio: { icon: "🎧", label: "অডিও" },
+  video: { icon: "🎬", label: "ভিডিও" },
+  html: { icon: "✏️", label: "অনুশীলন" },
+  link: { icon: "🌐", label: "অনলাইন অনুশীলন" },
+  pdf: { icon: "📄", label: "PDF" },
+};
+export function allangoTypeMeta(type) {
+  return ALLANGO_TYPE_META[type] || { icon: "•", label: "Media" };
+}
+// YouTube/Spotify watch pages refuse framing (X-Frame-Options);
+// their official embed URLs play inside the reader instead.
+export function allangoEmbedUrl(item, url) {
+  const u = String(url || "");
+  let m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?[^#]*v=|shorts\/))([\w-]{6,})/);
+  if (m) return `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0`;
+  m = u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/);
+  if (m) return `https://open.spotify.com/embed/${m[1]}/${m[2]}`;
+  return u;
+}
+// Audited 2026-12-24: these hosts send X-Frame-Options SAMEORIGIN,
+// so an iframe would show blank. They get an in-site window with a
+// clear open button instead of a dead frame. Onlineübung links
+// (einstufungstests.klett-sprachen.de) send no such header and
+// embed fine, as do signed audio/video/html/pdf asset URLs.
+export function allangoEmbedBlocked(url) {
+  try {
+    const u = new URL(url);
+    if (u.hostname === "www.klett-sprachen.de" ||
+        u.hostname === "klett-sprachen.de") return true;
+    if (u.hostname.endsWith("allango.net") &&
+        u.pathname.startsWith("/lists/")) return true;
+  } catch {}
+  return false;
+}
 let mediaPanelPage = null; // null = follow current spread
 let mediaPanelSig = ""; // skip re-render when nothing changed (zoom/pan/flip churn)
 let mediaPlayerSeq = 0;
@@ -1931,7 +1968,8 @@ async function openMediaPlayer(item) {
   box.classList.remove("hidden");
   box.innerHTML = `
     <div class="book-media-player-head">
-      <strong>${esc(item.title)}${item.desc ? ` <small>${esc(item.desc)}</small>` : ""}</strong>
+      <strong>${allangoTypeMeta(item.type).icon} ${esc(item.title)}
+        <small>${allangoTypeMeta(item.type).label}${item.desc ? ` · ${esc(item.desc)}` : ""}</small></strong>
       <button class="book-media-close" type="button" aria-label="Player বন্ধ করো">✕</button>
     </div>
     <div class="book-media-player-body"><p class="book-media-empty">লোড হচ্ছে…</p></div>`;
@@ -1954,9 +1992,20 @@ async function openMediaPlayer(item) {
     return;
   }
   if (!isAv) {
-    body.innerHTML = `<iframe class="book-media-frame" src="${esc(url)}"
+    const embed = allangoEmbedUrl(item, url);
+    if (allangoEmbedBlocked(embed)) {
+      // Publisher blocks framing here: no blank frame, an honest
+      // in-site window with one clear button (never a dead end).
+      body.innerHTML = `<p class="book-media-empty">এই ${allangoTypeMeta(item.type).label}টা
+        publisher ভেতরে খুলতে দেয় না। নিচের button-এ চাপলেই খুলবে,
+        শেষ হলে এই tab-এ ফিরে ✕ চাপলেই বইয়ে ফিরবে।</p>
+        <p><a class="book-media-open" href="${esc(url)}" target="_blank"
+          rel="noopener noreferrer">${allangoTypeMeta(item.type).icon} খোলো ↗</a></p>`;
+      return;
+    }
+    body.innerHTML = `<iframe class="book-media-frame" src="${esc(embed)}"
       title="${esc(item.title)}" loading="eager"
-      allow="autoplay; fullscreen" allowfullscreen
+      allow="autoplay; fullscreen; encrypted-media" allowfullscreen
       referrerpolicy="no-referrer-when-downgrade"></iframe>
       <p class="book-media-note">ভেতরে না খুললে
       <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">নতুন tab-এ খোলো ↗</a>
@@ -1980,6 +2029,13 @@ async function openMediaPlayer(item) {
   const playBtn = body.querySelector(".book-media-play");
   const seek = body.querySelector(".book-media-seek");
   const time = body.querySelector(".book-media-time");
+  media.addEventListener("error", () => {
+    if (seq !== mediaPlayerSeq) return;
+    body.innerHTML = `<p class="book-media-empty">এটা এখন চালানো গেল না।
+      <a href="${esc(allangoBookForTitle(reader.title)?.productUrl || "#")}"
+        target="_blank" rel="noopener noreferrer">Allango-তে খোলো ↗</a>
+      · ✕ চাপলেই বইয়ে ফিরবে।</p>`;
+  }, { once: true });
   const fmt = (sec) => {
     sec = Math.max(0, Math.floor(sec || 0));
     return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
@@ -2015,13 +2071,13 @@ function openMediaChooser(items, label) {
   if (!box) { box=document.createElement("div"); box.id="book-media-player";
     box.className="book-media-player hidden"; overlay.appendChild(box); }
   mediaPlayerSeq++; box.classList.remove("hidden");
-  const icon={audio:"🎧",video:"🎬",link:"🔗",html:"✏️",pdf:"📄"};
+
   box.innerHTML=`<div class="book-media-player-head"><strong>${esc(label)}</strong>
     <button class="book-media-close" type="button" aria-label="বন্ধ করো">✕</button></div>
     <div class="book-media-list">${items.map((it,i)=>`
       <button type="button" class="book-media-item" data-choose="${i}">
-      <span>${icon[it.type]||"•"}</span><span><strong>${esc(it.title)}</strong>
-      ${it.desc?`<small>${esc(it.desc)}</small>`:""}</span><span>▶</span></button>`).join("")}</div>`;
+      <span>${allangoTypeMeta(it.type).icon}</span><span><strong>${esc(it.title)}</strong>
+      <small>${allangoTypeMeta(it.type).label}${it.desc?` · ${esc(it.desc)}`:""}</small></span><span>▶</span></button>`).join("")}</div>`;
   box.querySelector(".book-media-close").addEventListener("click",stopMediaPlayer);
   box.querySelectorAll("[data-choose]").forEach(el=>el.addEventListener("click",()=>{
     const it=items[Number(el.dataset.choose)];
@@ -2138,7 +2194,6 @@ function renderMediaPanel() {
     panel.classList.contains("hidden")].join("|");
   if (sig === mediaPanelSig && panel.innerHTML) return;
   mediaPanelSig = sig;
-  const icon = { audio: "🎧", video: "🎬", link: "🔗", html: "✏️", pdf: "📄" };
   panel.innerHTML = `
     <div class="book-media-head">
       <strong>🎧 Media — বইয়ের পৃষ্ঠা ${pages.map((n) => bn(n)).join("–") || "—"}</strong>
@@ -2154,10 +2209,10 @@ function renderMediaPanel() {
     <div class="book-media-list">
       ${items.length ? items.map((it, i) => `
         <button type="button" class="book-media-item" data-media-idx="${i}">
-          <span aria-hidden="true">${icon[it.type] || "•"}</span>
+          <span aria-hidden="true">${allangoTypeMeta(it.type).icon}</span>
           <span><strong>${esc(it.title)}</strong>
-          ${it.desc ? `<small>${esc(it.desc)}</small>` : ""}</span>
-          <span aria-hidden="true">${it.type === "link" && it.url ? "↗" : "▶"}</span>
+          <small>${allangoTypeMeta(it.type).label}${it.desc ? ` · ${esc(it.desc)}` : ""}</small></span>
+          <span aria-hidden="true">▶</span>
         </button>`).join("")
       : '<p class="book-media-empty">এই পৃষ্ঠায় কোনো media নেই।</p>'}
     </div>

@@ -3527,6 +3527,7 @@ audio.book-media-av{height:0;min-height:0;background:transparent}
 .book-media-speeds{display:flex;gap:4px}
 .book-media-speeds button{padding:6px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#eafff1;cursor:pointer;font-size:.82rem}
 .book-media-speeds button.on{background:#22c55e;color:#062b16;font-weight:700;border-color:#22c55e}
+.book-media-open{display:inline-block;padding:12px 22px;border-radius:999px;background:#22c55e;color:#062b16;font-weight:800;text-decoration:none}
 .book-media-frame{width:100%;height:min(62vh,560px);border:0;border-radius:12px;background:#fff}
 
 .book-hotspot{position:absolute;z-index:8;border:2px solid rgba(34,197,94,.85);border-radius:999px;background:rgba(34,197,94,.14);cursor:pointer;padding:0;animation:book-hotspot-pulse 2.2s ease-in-out infinite}
