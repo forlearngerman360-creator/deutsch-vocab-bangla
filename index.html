@@ -505,9 +505,15 @@
     <div id="tab-library" class="tab-page hidden">
       <div class="section-head">
         <h2>📚 Library</h2>
-        <p class="muted">German শব্দ বা বাংলা অর্থ লিখে খুঁজো, অথবা level-এ click করে পুরো word list দেখো।</p>
+        <p class="muted" id="library-head-note">German শব্দ বা বাংলা অর্থ লিখে খুঁজো, অথবা level-এ click করে পুরো word list দেখো।</p>
       </div>
-      <div class="vocab-search" role="search">
+      <div class="library-mode" role="tablist" aria-label="Library">
+        <button class="library-mode-btn active" id="library-mode-words" type="button"
+          role="tab" aria-selected="true">🔤 শব্দ</button>
+        <button class="library-mode-btn" id="library-mode-books" type="button"
+          role="tab" aria-selected="false">📖 বই</button>
+      </div>
+      <div class="vocab-search" id="vocab-search-wrap" role="search">
         <span class="vocab-search-icon" aria-hidden="true">🔍</span>
         <input id="vocab-search-input" type="search" autocomplete="off" spellcheck="false"
           placeholder="শব্দ খুঁজো — যেমন Universität, universitat বা বিশ্ববিদ্যালয়"
@@ -515,6 +521,7 @@
         <button id="vocab-search-clear" class="vocab-search-clear hidden" type="button" aria-label="Search মুছে ফেলো">✕</button>
       </div>
       <div id="library-content"></div>
+      <div id="books-content" class="hidden"></div>
     </div>
 
     <div id="tab-grammar" class="tab-page hidden">
@@ -639,6 +646,38 @@
     App install করো
   </button>
 </footer>
+
+<!-- ===== Book reader (page-flip) ===== -->
+<div id="book-reader" class="book-reader hidden" role="dialog" aria-modal="true" aria-label="বই পড়ো">
+  <div class="book-reader-head">
+    <button class="book-reader-btn" id="book-reader-close" type="button"
+      aria-label="বই বন্ধ করো" title="বন্ধ করো">✕</button>
+    <h3 class="book-reader-title" id="book-reader-title"></h3>
+    <button class="book-reader-btn" id="book-fullscreen" type="button"
+      aria-label="পুরো screen-এ পড়ো" title="পুরো screen">⛶</button>
+  </div>
+  <div class="book-reader-progress">
+    <p class="book-reader-status" id="book-reader-status" role="status"></p>
+    <div class="books-progress-bar hidden"><span id="book-reader-bar"></span></div>
+  </div>
+  <div class="book-stage" id="book-stage">
+    <button class="book-tap book-tap-prev" id="book-tap-prev" type="button"
+      aria-label="আগের পৃষ্ঠা"></button>
+    <div class="book-spread is-single" id="book-spread"></div>
+    <button class="book-tap book-tap-next" id="book-tap-next" type="button"
+      aria-label="পরের পৃষ্ঠা"></button>
+  </div>
+  <div class="book-reader-controls">
+    <button class="btn btn-ghost book-nav-btn" id="book-prev" type="button">← আগের</button>
+    <span class="book-page-indicator" id="book-page-indicator"></span>
+    <span class="book-jump">
+      <input id="book-jump-input" type="number" min="1" inputmode="numeric"
+        placeholder="পৃষ্ঠা" aria-label="কোন পৃষ্ঠায় যাবে">
+      <button class="btn btn-ghost btn-small" id="book-jump-btn" type="button">যাও</button>
+    </span>
+    <button class="btn btn-primary book-nav-btn" id="book-next" type="button">পরের →</button>
+  </div>
+</div>
 
 <div id="crop-modal" class="crop-modal hidden" role="dialog" aria-modal="true" aria-label="Profile picture ঠিক করো">
   <div class="crop-backdrop" data-crop-cancel></div>

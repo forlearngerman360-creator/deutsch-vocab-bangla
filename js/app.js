@@ -8,6 +8,7 @@ import {
   resetPassword, signOutUser, loadProgress, saveProgress,
   publishLeaderboard, fetchLeaderboard,
 } from "./auth.js";
+import { initBooks, renderBooks, resetBooks } from "./books.js";
 
 const $ = (id) => document.getElementById(id);
 const bn = (n) => String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
@@ -2018,6 +2019,7 @@ function defaultProgress() {
     grammar: { done: [] }, stars: {}, dailyStars: {},
     weeklyXp: { weekKey: "", xp: 0, lastTotal: 0 },
     tiaChats: { activeId: "", chats: [] }, tiaTrash: [],
+    bookPages: {}, // bookId (or public:<id>) -> last page read
   };
 }
 
@@ -2141,6 +2143,13 @@ function sanitizeProgress(raw) {
   p.streak = Number.isFinite(p.streak) ? p.streak : 0;
   p.name = typeof p.name === "string" ? p.name.trim().slice(0, 40) : "";
   p.profilePic = cleanProfilePic(p.profilePic);
+  p.bookPages = p.bookPages && typeof p.bookPages === "object" &&
+    !Array.isArray(p.bookPages)
+    ? Object.fromEntries(Object.entries(p.bookPages)
+        .filter(([k, v]) => /^[a-z0-9:_-]{1,80}$/i.test(k) &&
+          Number.isFinite(Number(v)) && Number(v) > 0)
+        .map(([k, v]) => [k, Math.floor(Number(v))])
+        .slice(0, 200)) : {};
   return p;
 }
 
@@ -4296,6 +4305,7 @@ function renderGrammarDetail(box, topic) {
 }
 
 // ---------- Library ----------
+let libraryMode = "words"; // "words" | "books" (Library segmented control)
 let libraryLevel = null; // null = level list, otherwise a level id like "A1"
 let libraryQuery = "";
 let libraryType = "all"; // word-type filter inside a level / search results
@@ -5245,9 +5255,33 @@ function wireWordDetail() {
   });
 }
 
+function setLibraryMode(mode) {
+  libraryMode = mode === "books" ? "books" : "words";
+  const wordsBtn = $("library-mode-words");
+  const booksBtn = $("library-mode-books");
+  if (wordsBtn) {
+    wordsBtn.classList.toggle("active", libraryMode === "words");
+    wordsBtn.setAttribute("aria-selected", String(libraryMode === "words"));
+  }
+  if (booksBtn) {
+    booksBtn.classList.toggle("active", libraryMode === "books");
+    booksBtn.setAttribute("aria-selected", String(libraryMode === "books"));
+  }
+  const searchWrap = $("vocab-search-wrap");
+  if (searchWrap) searchWrap.classList.toggle("hidden", libraryMode === "books");
+  const note = $("library-head-note");
+  if (note) note.textContent = libraryMode === "books"
+    ? "সবার জন্য ফ্রি বই পড়ো, অথবা তোমার নিজের PDF বই যোগ করে যেকোনো জায়গা থেকে পড়ো।"
+    : "German শব্দ বা বাংলা অর্থ লিখে খুঁজো, অথবা level-এ click করে পুরো word list দেখো।";
+  $("library-content")?.classList.toggle("hidden", libraryMode === "books");
+  $("books-content")?.classList.toggle("hidden", libraryMode !== "books");
+  if (libraryMode === "books") renderBooks();
+  else renderLibrary();
+}
+
 function renderLibrary() {
   const box = $("library-content");
-  if (!box) return;
+  if (!box || libraryMode === "books") return;
   if (libraryQuery.trim()) {
     const allResults = searchWords(libraryQuery);
     const results = filterByLibraryType(allResults);
@@ -5325,7 +5359,8 @@ function openLibrary() {
   setContext(null, "library", true);
   show("app-view");
   switchTab("library");
-  renderLibrary();
+  if (libraryMode === "books") renderBooks();
+  else renderLibrary();
 }
 
 
@@ -7060,6 +7095,10 @@ function wireApp() {
     if (msg) { msg.className = "msg ok"; msg.textContent = "Profile picture মুছে ফেলা হয়েছে।"; }
   });
   $("library-btn").addEventListener("click", openLibrary);
+  $("library-mode-words")?.addEventListener("click",
+    () => setLibraryMode("words"));
+  $("library-mode-books")?.addEventListener("click",
+    () => setLibraryMode("books"));
   const searchInput = $("vocab-search-input");
   const searchClear = $("vocab-search-clear");
   if (searchInput) {
@@ -7128,6 +7167,11 @@ wireSound();
 wireAuth();
 wireSetup();
 wireApp();
+initBooks({
+  getUser: () => user,
+  getProgress: () => progress,
+  persist, esc, bn, showToast,
+});
 wireAskTia();
 wireWordDetail();
 ensureIndicators();
@@ -7142,6 +7186,7 @@ initAuth(async (u) => {
   progress = null;
   progressOwner = "";
   resetLeagueState();
+  resetBooks(); // previous account's private books leave the screen
   document.querySelectorAll(".name-overlay, .pw-overlay")
     .forEach((el) => el.remove());
   resetAskChats();

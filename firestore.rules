@@ -3,6 +3,9 @@ rules_version = '2';
 // Paste this into Firebase Console > Firestore Database > Rules > Publish.
 //
 // users/{uid}       — private progress: ONLY the owner can read/write.
+// users/{uid}/books/{bookId} (+ /chunks/{chunkId}) — the owner's own
+//                     uploaded PDF books: ONLY the owner can read/write,
+//                     never public, fields/size validated.
 // leaderboard/{uid} — public weekly ranking entry (display name, XP,
 //                     level, optional profile picture; never email):
 //                     any signed-in user can read the board, each user
@@ -12,6 +15,49 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      // Private books: metadata + base64 PDF chunks. Owner only.
+      match /books/{bookId} {
+        allow read, delete: if request.auth != null
+          && request.auth.uid == uid;
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(
+               ['title', 'fileName', 'size', 'pages', 'chunkCount', 'addedAt'])
+          && request.resource.data.keys().hasAll(
+               ['title', 'fileName', 'size', 'pages', 'chunkCount', 'addedAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.fileName is string
+          && request.resource.data.fileName.size() <= 160
+          && request.resource.data.size is int
+          && request.resource.data.size > 0
+          && request.resource.data.size <= 26214400
+          && request.resource.data.pages is int
+          && request.resource.data.pages >= 0
+          && request.resource.data.pages <= 10000
+          && request.resource.data.chunkCount is int
+          && request.resource.data.chunkCount >= 1
+          && request.resource.data.chunkCount <= 60
+          && request.resource.data.addedAt is int
+          && request.resource.data.addedAt > 0;
+
+        match /chunks/{chunkId} {
+          allow read, delete: if request.auth != null
+            && request.auth.uid == uid;
+          allow create, update: if request.auth != null
+            && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['index', 'data'])
+            && request.resource.data.keys().hasAll(['index', 'data'])
+            && request.resource.data.index is int
+            && request.resource.data.index >= 0
+            && request.resource.data.index <= 59
+            && request.resource.data.data is string
+            && request.resource.data.data.size() <= 720000
+            && request.resource.data.data.matches('^[A-Za-z0-9+/=]*$');
+        }
+      }
     }
 
     match /leaderboard/{uid} {

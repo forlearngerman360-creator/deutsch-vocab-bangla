@@ -9,7 +9,7 @@
 //    Demo mode is only for trying the site on one device; real users
 //    need Firebase mode (see README).
 
-const config = window.FIREBASE_CONFIG;
+const config = typeof window !== "undefined" ? window.FIREBASE_CONFIG : null;
 export const FIREBASE_MODE = Boolean(config && config.apiKey && !config.apiKey.includes("YOUR_"));
 
 let fb = null; // firebase handles, loaded lazily
@@ -222,4 +222,94 @@ export async function fetchLeaderboard(weekKey, max = 50) {
     fsMod.where("weekKey", "==", weekKey), fsMod.limit(500));
   return rowsOf(await fsMod.getDocs(q))
     .sort((a, b) => (b.weeklyXp || 0) - (a.weeklyXp || 0)).slice(0, max);
+}
+
+// ---------- Private books (users/{uid}/books/{bookId} + chunks) ----------
+// A user's own PDF books, NEVER public: metadata in
+// users/{uid}/books/{bookId}, the PDF itself as base64 chunk documents
+// in its chunks subcollection (each chunk string ~700KB, safely under
+// Firestore's 1MiB document limit). Firestore rules allow ONLY the
+// owner to read/write these paths. `deps` ({db, fsMod}) is injectable
+// for tests with a mock Firestore; production loads the real one.
+async function bookDb(deps) {
+  if (deps && deps.db && deps.fsMod) return deps;
+  if (!FIREBASE_MODE) throw new Error("books_unavailable");
+  return loadFirebase();
+}
+const bookDoc = (fsMod, db, uid, bookId) =>
+  fsMod.doc(db, "users", uid, "books", bookId);
+const chunkDoc = (fsMod, db, uid, bookId, index) =>
+  fsMod.doc(db, "users", uid, "books", bookId, "chunks",
+    String(index).padStart(5, "0"));
+
+export async function listBooks(uid, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDocs(
+    fsMod.collection(db, "users", uid, "books"));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+}
+
+// Chunks first, metadata last: a half-finished upload never shows on
+// the shelf. On failure the written chunks are cleaned up best-effort.
+export async function uploadBook(uid, bookId, meta, chunks, onProgress, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  let written = 0;
+  try {
+    for (let i = 0; i < chunks.length; i += 1) {
+      await fsMod.setDoc(chunkDoc(fsMod, db, uid, bookId, i),
+        { index: i, data: chunks[i] });
+      written = i + 1;
+      if (onProgress) onProgress(written, chunks.length);
+    }
+    await fsMod.setDoc(bookDoc(fsMod, db, uid, bookId), meta);
+  } catch (err) {
+    for (let i = 0; i < written; i += 1) {
+      try { await fsMod.deleteDoc(chunkDoc(fsMod, db, uid, bookId, i)); }
+      catch (e) { /* best-effort cleanup */ }
+    }
+    throw err;
+  }
+  return { id: bookId, ...meta };
+}
+
+// Fetch chunk documents a few at a time so the reader can show real
+// loading progress while the PDF is assembled in memory.
+export async function downloadBookChunks(uid, bookId, chunkCount, onProgress, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const chunks = new Array(chunkCount);
+  let done = 0;
+  let next = 0;
+  const worker = async () => {
+    while (next < chunkCount) {
+      const i = next;
+      next += 1;
+      const snap = await fsMod.getDoc(chunkDoc(fsMod, db, uid, bookId, i));
+      if (!snap.exists()) throw new Error("book_chunk_missing");
+      chunks[i] = snap.data().data;
+      done += 1;
+      if (onProgress) onProgress(done, chunkCount);
+    }
+  };
+  await Promise.all(Array.from(
+    { length: Math.min(4, Math.max(1, chunkCount)) }, worker));
+  return chunks;
+}
+
+export async function updateBookMeta(uid, bookId, patch, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.updateDoc(bookDoc(fsMod, db, uid, bookId), patch);
+}
+
+export async function deleteBook(uid, bookId, chunkCount, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  let count = chunkCount;
+  if (!Number.isFinite(count) || count < 0) {
+    const snap = await fsMod.getDocs(fsMod.collection(
+      db, "users", uid, "books", bookId, "chunks"));
+    count = snap.docs.length;
+  }
+  for (let i = 0; i < count; i += 1)
+    await fsMod.deleteDoc(chunkDoc(fsMod, db, uid, bookId, i));
+  await fsMod.deleteDoc(bookDoc(fsMod, db, uid, bookId));
 }
