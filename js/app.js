@@ -2024,6 +2024,7 @@ function defaultProgress() {
     bookPages: {}, // bookId (or public:<id>) -> last page read
     // Google Drive for private books: choice flags only, never a token.
     driveConnected: false, drivePromptDismissed: false,
+    friendCode: "", // my code for adding friends / sharing Shared books
   };
 }
 

@@ -373,3 +373,168 @@ export async function deleteBook(uid, bookId, chunkCount, deps) {
     await fsMod.deleteDoc(chunkDoc(fsMod, db, uid, bookId, i));
   await fsMod.deleteDoc(bookDoc(fsMod, db, uid, bookId));
 }
+
+// ---------- Shared books + friends (Firestore side) ----------
+// The shared book files themselves live behind /api/books (see
+// js/shared-books.js), one copy per book keyed by its SHA-256 hash.
+// Firestore holds only small records around them:
+//   sharedBooks/{hash}              title/size/pages/refCount of the
+//                                   one shared copy
+//   users/{uid}/shelf/{hash}        "this book is on my shelf"
+//                                   {title,size,pages,via,addedAt}
+//   friendCodes/{code}              {uid,name} — how a code finds a
+//                                   person; display name only, never
+//                                   email
+//   users/{uid}/friends/{friendUid} {name,code,addedAt}
+//   friendRequests/{id}             {fromUid,toUid,fromName,fromCode,
+//                                   status,createdAt}
+//   shares/{id}                     {fromUid,toUid,fromName,hash,
+//                                   title,status,createdAt}
+// Request/share ids are deterministic (from_to, from_to_hash) so
+// sending the same request twice updates one document instead of
+// piling up duplicates. Queries use a single where() only — no
+// composite index — and callers filter/sort client-side. `deps`
+// ({db, fsMod} or {auth}) is injectable for tests, like bookDb above.
+
+// Firebase ID token for the /api/books Authorization header.
+export async function getFirebaseIdToken(deps) {
+  let auth = deps && deps.auth;
+  if (!auth) {
+    if (!FIREBASE_MODE) {
+      const err = new Error("not_signed_in");
+      err.code = "not_signed_in";
+      throw err;
+    }
+    ({ auth } = await loadFirebase());
+  }
+  const user = auth.currentUser;
+  if (!user || typeof user.getIdToken !== "function") {
+    const err = new Error("not_signed_in");
+    err.code = "not_signed_in";
+    throw err;
+  }
+  return user.getIdToken();
+}
+
+const sharedBookDoc = (fsMod, db, hash) =>
+  fsMod.doc(db, "sharedBooks", hash);
+const shelfDoc = (fsMod, db, uid, hash) =>
+  fsMod.doc(db, "users", uid, "shelf", hash);
+const friendDoc = (fsMod, db, uid, friendUid) =>
+  fsMod.doc(db, "users", uid, "friends", friendUid);
+
+export async function getSharedBookMeta(hash, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDoc(sharedBookDoc(fsMod, db, hash));
+  return snap.exists() ? { hash, ...snap.data() } : null;
+}
+
+export async function putSharedBookMeta(hash, meta, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(sharedBookDoc(fsMod, db, hash), meta, { merge: true });
+}
+
+export async function listShelfBooks(uid, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDocs(
+    fsMod.collection(db, "users", uid, "shelf"));
+  return snap.docs.map((d) => ({ hash: d.id, ...d.data() }))
+    .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+}
+
+export async function putShelfBook(uid, hash, entry, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(shelfDoc(fsMod, db, uid, hash), entry, { merge: true });
+}
+
+export async function updateShelfBook(uid, hash, patch, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.updateDoc(shelfDoc(fsMod, db, uid, hash), patch);
+}
+
+export async function deleteShelfBook(uid, hash, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.deleteDoc(shelfDoc(fsMod, db, uid, hash));
+}
+
+// Publish (or refresh) my friend code so friends can find me by it.
+// Only uid + display name are stored — never email.
+export async function publishFriendCode(code, uid, name, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(fsMod.doc(db, "friendCodes", code),
+    { uid, name: name || "", updatedAt: Date.now() });
+}
+
+export async function lookupFriendCode(code, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDoc(fsMod.doc(db, "friendCodes", code));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return data && data.uid ? { uid: data.uid, name: data.name || "" } : null;
+}
+
+export async function listFriends(uid, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDocs(
+    fsMod.collection(db, "users", uid, "friends"));
+  return snap.docs.map((d) => ({ uid: d.id, ...d.data() }))
+    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+}
+
+export async function putFriend(uid, friendUid, entry, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(friendDoc(fsMod, db, uid, friendUid), entry,
+    { merge: true });
+}
+
+export async function deleteFriend(uid, friendUid, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.deleteDoc(friendDoc(fsMod, db, uid, friendUid));
+}
+
+async function listIncoming(collectionName, uid, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const q = fsMod.query(fsMod.collection(db, collectionName),
+    fsMod.where("toUid", "==", uid));
+  const snap = await fsMod.getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function createFriendRequest(id, data, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(fsMod.doc(db, "friendRequests", id), data);
+}
+
+export async function listIncomingFriendRequests(uid, deps) {
+  return listIncoming("friendRequests", uid, deps);
+}
+
+export async function updateFriendRequest(id, patch, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.updateDoc(fsMod.doc(db, "friendRequests", id), patch);
+}
+
+export async function deleteFriendRequest(id, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.deleteDoc(fsMod.doc(db, "friendRequests", id));
+}
+
+export async function createBookShare(id, data, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(fsMod.doc(db, "shares", id), data);
+}
+
+export async function listIncomingBookShares(uid, deps) {
+  return listIncoming("shares", uid, deps);
+}
+
+export async function updateBookShare(id, patch, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.updateDoc(fsMod.doc(db, "shares", id), patch);
+}
+
+export async function deleteBookShare(id, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.deleteDoc(fsMod.doc(db, "shares", id));
+}

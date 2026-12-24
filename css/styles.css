@@ -2971,6 +2971,73 @@ button.level-stat-card:hover { transform: translateY(-1px); border-color: var(--
   background: var(--banner-bg); color: var(--banner-ink);
   border: 1px solid var(--banner-line); font-weight: 800; font-size: .82rem;
 }
+.book-shared-badge {
+  display: inline-block; padding: 1px 9px; border-radius: 999px;
+  background: var(--banner-bg); color: var(--banner-ink);
+  border: 1px solid var(--banner-line); font-weight: 800; font-size: .82rem;
+}
+.books-shared-card {
+  display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap;
+  padding: 18px 20px; margin-bottom: 18px; border-radius: 22px;
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(120deg, rgba(255,255,255,.16), transparent 45%), var(--glass);
+  box-shadow: var(--glass-highlight), var(--shadow-sm);
+}
+.book-share-picker {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  flex: 1 1 100%; padding: 10px 12px; border-radius: 14px;
+  background: var(--surface-soft); border: 1px solid var(--glass-border);
+  font-weight: 750;
+}
+.book-share-picker-label { font-weight: 800; }
+.books-friends-card {
+  display: grid; gap: 12px;
+  padding: 18px 20px; margin-top: 18px; border-radius: 22px;
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(120deg, rgba(255,255,255,.16), transparent 45%), var(--glass);
+  box-shadow: var(--glass-highlight), var(--shadow-sm);
+}
+.books-friends-card h3 { font-size: 1.08rem; }
+.books-friends-card > p { font-weight: 650; }
+.friend-my-code {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+}
+.friend-my-code-label { font-weight: 800; }
+.friend-code-chip {
+  padding: 7px 14px; border-radius: 12px;
+  background: var(--surface-soft); border: 1.5px dashed var(--line-strong);
+  color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.05rem; font-weight: 800; letter-spacing: .14em;
+  overflow-wrap: anywhere;
+}
+.friend-add {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+}
+.friend-code-input {
+  flex: 1 1 220px; min-width: 0; padding: 9px 12px; border-radius: 12px;
+  border: 1.5px solid var(--line-strong); background: var(--surface);
+  color: var(--ink); font: inherit; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.friend-code-input::placeholder {
+  text-transform: none; letter-spacing: normal; font-weight: 650;
+}
+.friend-list { display: grid; gap: 8px; }
+.friend-row {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px; border-radius: 14px;
+  background: var(--surface-soft); border: 1px solid var(--glass-border);
+  font-weight: 700;
+}
+.friend-row-actions {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+}
+@media (max-width: 560px) {
+  .books-friends-card, .books-shared-card { padding: 16px; }
+  .friend-code-input { flex: 1 1 100%; }
+  .friend-row { align-items: flex-start; }
+}
 
 /* Reader overlay: a quiet dark room, the book lit in the middle. */
 body.book-reader-open { overflow: hidden; }
