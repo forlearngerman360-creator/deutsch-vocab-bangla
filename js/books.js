@@ -47,9 +47,12 @@ export const PUBLIC_BOOKS = [
   },
 ];
 
-export const MAX_BOOK_BYTES = 25 * 1024 * 1024; // 25MB
-// 525000 raw bytes -> exactly 700000 base64 chars per chunk document.
-export const CHUNK_BYTES = 525000;
+export const MAX_BOOK_BYTES = 500 * 1024 * 1024; // 500MB
+// 660000 raw bytes -> exactly 880000 base64 chars per chunk document,
+// still safely under Firestore's 1MiB document limit. A full 500MB
+// book is ceil(524288000 / 660000) = 795 chunks (rules cap: 800).
+export const CHUNK_BYTES = 660000;
+export const MAX_BOOK_CHUNKS = 800;
 
 // ---------- Pure helpers (unit-tested) ----------
 export function bytesToBase64(bytes) {
@@ -69,6 +72,18 @@ export function chunkBytes(bytes, chunkSize = CHUNK_BYTES) {
   const chunks = [];
   for (let i = 0; i < bytes.length; i += chunkSize)
     chunks.push(bytesToBase64(bytes.subarray(i, i + chunkSize)));
+  return chunks.length ? chunks : [""];
+}
+// Async variant for very large books: yields to the browser between
+// batches so the waiting text / cancel button stay responsive.
+export async function chunkBytesAsync(bytes, chunkSize = CHUNK_BYTES, shouldCancel) {
+  const chunks = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    if (shouldCancel && shouldCancel()) throw new Error("upload_cancelled");
+    chunks.push(bytesToBase64(bytes.subarray(i, i + chunkSize)));
+    if (chunks.length % 20 === 0)
+      await new Promise((r) => setTimeout(r, 0));
+  }
   return chunks.length ? chunks : [""];
 }
 export function assembleChunks(chunks) {
@@ -276,12 +291,15 @@ function renderMyShelf(user) {
         aria-label="PDF বই বেছে নাও">
       <button class="btn btn-primary" id="book-upload-btn" type="button"
         ${uploading ? "disabled" : ""}>➕ PDF বই যোগ করো</button>
-      <p class="muted books-upload-note">তোমার বই শুধু তুমিই দেখতে পাবে।</p>
+      <p class="muted books-upload-note">তোমার বই শুধু তুমিই দেখতে পাবে। ${bn(500)}MB পর্যন্ত PDF যোগ করতে পারবে।</p>
       ${uploading ? `<div class="books-progress" role="status">
           <div class="books-progress-bar"><span style="width:${uploading.total
             ? Math.round((uploading.done / uploading.total) * 100) : 0}%"></span></div>
-          <p class="muted">“${esc(uploading.title)}” যোগ হচ্ছে… ${bn(uploading.total
-            ? Math.round((uploading.done / uploading.total) * 100) : 0)}%</p>
+          <p class="muted">${uploading.total
+            ? `“${esc(uploading.title)}” যোগ হচ্ছে… ${bn(Math.round((uploading.done / uploading.total) * 100))}%`
+            : `“${esc(uploading.title)}” তৈরি হচ্ছে… বড় বই হলে একটু সময় লাগতে পারে, অপেক্ষা করো।`}</p>
+          <button class="btn btn-ghost btn-small" id="book-upload-cancel" type="button"
+            ${uploading.cancelled ? "disabled" : ""}>${uploading.cancelled ? "বাতিল হচ্ছে…" : "বাতিল করো"}</button>
         </div>` : ""}
       ${shelfError ? `<p class="msg error books-error">${esc(shelfError)}</p>` : ""}
     </div>`;
@@ -368,6 +386,13 @@ function wireMyShelf(user) {
       if (file) addMyBook(user, file);
     });
   }
+  const cancelBtn = $("book-upload-cancel");
+  if (cancelBtn) cancelBtn.addEventListener("click", () => {
+    if (!uploading) return;
+    uploading.cancelled = true;
+    cancelBtn.disabled = true;
+    cancelBtn.textContent = "বাতিল হচ্ছে…";
+  });
   const undo = $("book-delete-undo");
   if (undo) undo.addEventListener("click", () => {
     if (!pendingDelete) return;
@@ -444,7 +469,7 @@ async function addMyBook(user, file) {
   }
   if (file.size > MAX_BOOK_BYTES) {
     shelfError = `বইটা অনেক বড় (${formatBookSize(file.size, bn)})। ` +
-      `${bn(25)} MB-এর ছোট PDF যোগ করো।`;
+      `${bn(500)}MB পর্যন্ত PDF যোগ করো।`;
     renderBooks(); return;
   }
   if (!FIREBASE_MODE) {
@@ -452,10 +477,12 @@ async function addMyBook(user, file) {
     renderBooks(); return;
   }
   const title = bookTitleFromFileName(file.name);
-  uploading = { title, done: 0, total: 0 };
+  const state = { title, done: 0, total: 0, cancelled: false };
+  uploading = state;
   renderBooks();
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
+    if (state.cancelled) throw new Error("upload_cancelled");
     // Parse first: a corrupt/non-PDF file is refused before upload,
     // and we learn the page count for the shelf card.
     let pages = 0;
@@ -464,11 +491,14 @@ async function addMyBook(user, file) {
       pages = doc.numPages;
       if (doc.destroy) await doc.destroy();
     } catch (e) {
+      if (state.cancelled) throw new Error("upload_cancelled");
       shelfError = "এই PDF-টা পড়া গেল না। ফাইলটা ঠিক আছে কিনা দেখে আবার চেষ্টা করো।";
       uploading = null; renderBooks(); return;
     }
-    const chunks = chunkBytes(bytes);
-    uploading = { title, done: 0, total: chunks.length };
+    if (state.cancelled) throw new Error("upload_cancelled");
+    const chunks = await chunkBytesAsync(bytes, CHUNK_BYTES,
+      () => state.cancelled);
+    state.done = 0; state.total = chunks.length;
     renderBooks();
     const bookId = `book-${Date.now().toString(36)}-${
       Math.random().toString(36).slice(2, 10)}`;
@@ -479,13 +509,13 @@ async function addMyBook(user, file) {
     };
     const saved = await uploadBook(user.uid, bookId, meta, chunks,
       (done, total) => {
-        uploading = { title, done, total };
+        state.done = done; state.total = total;
         const bar = document.querySelector(".books-progress-bar span");
         const label = document.querySelector(".books-progress p");
         const pct = Math.round((done / total) * 100);
         if (bar) bar.style.width = `${pct}%`;
         if (label) label.textContent = `“${title}” যোগ হচ্ছে… ${bn(pct)}%`;
-      });
+      }, undefined, () => state.cancelled);
     if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
     uploading = null;
     if (myBooks && myBooksOwner === user.uid) myBooks = [saved, ...myBooks];
@@ -494,7 +524,9 @@ async function addMyBook(user, file) {
   } catch (e) {
     uploading = null;
     if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
-    shelfError = "বইটা যোগ করা গেল না। একটু পরে আবার চেষ্টা করো।";
+    shelfError = (e && e.message === "upload_cancelled") || state.cancelled
+      ? "বই যোগ করা বাতিল হয়েছে।"
+      : "বইটা যোগ করা গেল না। একটু পরে আবার চেষ্টা করো।";
     renderBooks();
   }
 }

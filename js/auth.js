@@ -227,7 +227,7 @@ export async function fetchLeaderboard(weekKey, max = 50) {
 // ---------- Private books (users/{uid}/books/{bookId} + chunks) ----------
 // A user's own PDF books, NEVER public: metadata in
 // users/{uid}/books/{bookId}, the PDF itself as base64 chunk documents
-// in its chunks subcollection (each chunk string ~700KB, safely under
+// in its chunks subcollection (each chunk string ~880KB, safely under
 // Firestore's 1MiB document limit). Firestore rules allow ONLY the
 // owner to read/write these paths. `deps` ({db, fsMod}) is injectable
 // for tests with a mock Firestore; production loads the real one.
@@ -252,16 +252,18 @@ export async function listBooks(uid, deps) {
 
 // Chunks first, metadata last: a half-finished upload never shows on
 // the shelf. On failure the written chunks are cleaned up best-effort.
-export async function uploadBook(uid, bookId, meta, chunks, onProgress, deps) {
+export async function uploadBook(uid, bookId, meta, chunks, onProgress, deps, shouldCancel) {
   const { db, fsMod } = await bookDb(deps);
   let written = 0;
   try {
     for (let i = 0; i < chunks.length; i += 1) {
+      if (shouldCancel && shouldCancel()) throw new Error("upload_cancelled");
       await fsMod.setDoc(chunkDoc(fsMod, db, uid, bookId, i),
         { index: i, data: chunks[i] });
       written = i + 1;
       if (onProgress) onProgress(written, chunks.length);
     }
+    if (shouldCancel && shouldCancel()) throw new Error("upload_cancelled");
     await fsMod.setDoc(bookDoc(fsMod, db, uid, bookId), meta);
   } catch (err) {
     for (let i = 0; i < written; i += 1) {

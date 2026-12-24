@@ -33,13 +33,13 @@ service cloud.firestore {
           && request.resource.data.fileName.size() <= 160
           && request.resource.data.size is int
           && request.resource.data.size > 0
-          && request.resource.data.size <= 26214400
+          && request.resource.data.size <= 524288000
           && request.resource.data.pages is int
           && request.resource.data.pages >= 0
           && request.resource.data.pages <= 10000
           && request.resource.data.chunkCount is int
           && request.resource.data.chunkCount >= 1
-          && request.resource.data.chunkCount <= 60
+          && request.resource.data.chunkCount <= 800
           && request.resource.data.addedAt is int
           && request.resource.data.addedAt > 0;
 
@@ -52,9 +52,9 @@ service cloud.firestore {
             && request.resource.data.keys().hasAll(['index', 'data'])
             && request.resource.data.index is int
             && request.resource.data.index >= 0
-            && request.resource.data.index <= 59
+            && request.resource.data.index <= 799
             && request.resource.data.data is string
-            && request.resource.data.data.size() <= 720000
+            && request.resource.data.data.size() <= 880000
             && request.resource.data.data.matches('^[A-Za-z0-9+/=]*$');
         }
       }
