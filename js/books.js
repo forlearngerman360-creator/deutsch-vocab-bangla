@@ -42,6 +42,7 @@ import {
 import { normalizeUsername, usernameProblem } from "./social.js";
 import { createSharedBooksClient } from "./shared-books.js";
 import { ALLANGO_BOOKS } from "./allango-media.js";
+import { ALLANGO_HOTSPOTS } from "./allango-hotspots.js";
 
 // ---------- Public shelf config (free/open books only) ----------
 // Goethe-Institut Wortlisten: free official exam word lists published
@@ -1978,6 +1979,60 @@ async function openMediaPlayer(item) {
     }));
   media.play().catch(() => sync());
 }
+function openMediaChooser(items, label) {
+  if (!items.length) return;
+  if (items.length === 1) { openMediaPlayer(items[0]); return; }
+  const overlay = $("book-reader"); if (!overlay) return;
+  let box = $("book-media-player");
+  if (!box) { box=document.createElement("div"); box.id="book-media-player";
+    box.className="book-media-player hidden"; overlay.appendChild(box); }
+  mediaPlayerSeq++; box.classList.remove("hidden");
+  const icon={audio:"🎧",video:"🎬",link:"🔗",html:"✏️",pdf:"📄"};
+  box.innerHTML=`<div class="book-media-player-head"><strong>${esc(label)}</strong>
+    <button class="book-media-close" type="button" aria-label="বন্ধ করো">✕</button></div>
+    <div class="book-media-list">${items.map((it,i)=>`
+      <button type="button" class="book-media-item" data-choose="${i}">
+      <span>${icon[it.type]||"•"}</span><span><strong>${esc(it.title)}</strong>
+      ${it.desc?`<small>${esc(it.desc)}</small>`:""}</span><span>▶</span></button>`).join("")}</div>`;
+  box.querySelector(".book-media-close").addEventListener("click",stopMediaPlayer);
+  box.querySelectorAll("[data-choose]").forEach(el=>el.addEventListener("click",()=>{
+    const it=items[Number(el.dataset.choose)];
+    if(it.type==="link"&&it.url)window.open(it.url,"_blank","noopener,noreferrer");
+    else openMediaPlayer(it);
+  }));
+}
+// Clickable speaker/video icons ON the page (Blink-style). Hotspot
+// coords are normalized, buttons live inside the page slot, so
+// spread/mobile/zoom transforms carry them with the page.
+export function hotspotItems(book, bookPage, kind, kindIndex, kindCount) {
+  const items=allangoItemsForPages(book,[bookPage]).filter(it=>it.type===kind);
+  const groups=[]; const seen=new Map();
+  for(const it of items){ if(!seen.has(it.desc)){seen.set(it.desc,[]);groups.push(seen.get(it.desc));} seen.get(it.desc).push(it); }
+  return groups.length===kindCount && groups[kindIndex] ? groups[kindIndex] : items;
+}
+function addHotspots(slot, pdfPage) {
+  const book=allangoBookForTitle(reader.title); if(!book||!pdfPage) return;
+  const bookPage=pdfPage-book.pdfPageOffset;
+  const spots=(ALLANGO_HOTSPOTS[book.key]||{})[bookPage]; if(!spots) return;
+  const counts={},seen={};
+  for(const sp of spots) counts[sp[0]]=(counts[sp[0]]||0)+1;
+  for(const [kind,x,y,w,h] of spots){
+    const idx=seen[kind]=(seen[kind]||0)+1;
+    const b=document.createElement("button"); b.type="button";
+    b.className=`book-hotspot book-hotspot-${kind}`;
+    // generous tap target around the small printed icon
+    b.style.left=`${Math.max(0,x-0.012)*100}%`; b.style.top=`${Math.max(0,y-0.008)*100}%`;
+    b.style.width=`${(w+0.024)*100}%`; b.style.height=`${(h+0.016)*100}%`;
+    b.setAttribute("aria-label",kind==="video"?"Video চালাও":"Audio শোনো");
+    b.title=kind==="video"?"▶ Video":"▶ Audio";
+    for(const ev of ["pointerdown","pointerup","touchstart"])
+      b.addEventListener(ev,e=>e.stopPropagation(),{passive:true});
+    b.addEventListener("click",e=>{e.stopPropagation();e.preventDefault();
+      openMediaChooser(hotspotItems(book,bookPage,kind,idx-1,counts[kind]),
+        `${kind==="video"?"🎬 Video":"🎧 Audio"} · পৃষ্ঠা ${bn(bookPage)}`);});
+    slot.appendChild(b);
+  }
+}
 function renderMediaPanel() {
   const panel = $("book-media-panel");
   const btn = $("book-media-btn");
@@ -2507,7 +2562,7 @@ function pageSlot(side, canvas, pageW, pageH, pageNum = 0, used = null) {
   slot.style.width = `${pageW}px`;
   slot.style.height = `${pageH}px`;
   if (pageNum) slot.dataset.page = String(pageNum);
-  if (canvas) slot.appendChild(canvasNode(canvas, used));
+  if (canvas) { slot.appendChild(canvasNode(canvas, used)); addHotspots(slot, pageNum); }
   else slot.classList.add("book-page-blank");
   return slot;
 }
@@ -2684,7 +2739,7 @@ async function refreshVisibleSharp() {
     const slot = book.querySelector(
       `.book-page-slot[data-page="${pg}"]`);
     if (!slot) return;
-    slot.replaceChildren(canvasNode(canvases[i], used));
+    slot.replaceChildren(canvasNode(canvases[i], used)); addHotspots(slot, pg);
     slot.classList.remove("book-page-skeleton", "book-page-blank");
   });
   reader.renderedQuality = quality;
