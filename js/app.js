@@ -8,7 +8,9 @@ import {
   resetPassword, signOutUser, loadProgress, saveProgress,
   publishLeaderboard, fetchLeaderboard,
 } from "./auth.js";
-import { initBooks, renderBooks, resetBooks } from "./books.js";
+import {
+  initBooks, renderBooks, resetBooks, connectDrive, driveIsConnected,
+} from "./books.js";
 
 const $ = (id) => document.getElementById(id);
 const bn = (n) => String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
@@ -2020,6 +2022,8 @@ function defaultProgress() {
     weeklyXp: { weekKey: "", xp: 0, lastTotal: 0 },
     tiaChats: { activeId: "", chats: [] }, tiaTrash: [],
     bookPages: {}, // bookId (or public:<id>) -> last page read
+    // Google Drive for private books: choice flags only, never a token.
+    driveConnected: false, drivePromptDismissed: false,
   };
 }
 
@@ -2150,6 +2154,8 @@ function sanitizeProgress(raw) {
           Number.isFinite(Number(v)) && Number(v) > 0)
         .map(([k, v]) => [k, Math.floor(Number(v))])
         .slice(0, 200)) : {};
+  p.driveConnected = p.driveConnected === true;
+  p.drivePromptDismissed = p.drivePromptDismissed === true;
   return p;
 }
 
@@ -6869,6 +6875,59 @@ function maybeAskName(u, onDone) {
   input.select();
 }
 
+// One-time offer right after account creation (after the name card,
+// before setup finishes): connect Google Drive now for private books,
+// or skip and connect later from Library -> বই. Never blocks signup —
+// skipping just remembers the choice for this account.
+function maybeOfferDrive(u, onDone) {
+  const done = () => { if (onDone) onDone(); };
+  if (!FIREBASE_MODE || !u || !progress || progress.setupDone ||
+      progress.driveConnected || progress.drivePromptDismissed ||
+      driveIsConnected(u) || document.querySelector(".drive-overlay")) {
+    done(); return;
+  }
+  const overlay = document.createElement("div");
+  overlay.className = "ask-overlay pw-overlay drive-overlay";
+  overlay.innerHTML = `
+    <div class="ask-sheet pw-sheet" role="dialog" aria-modal="true" aria-label="Google Drive connect করো">
+      <h2 class="pw-title">তোমার বই তোমার Drive-এ রাখবে? ☁️</h2>
+      <p class="pw-text">Google Drive connect করলে তোমার নিজের PDF বই তোমার নিজের Drive-এ থাকবে — জায়গা নিয়ে চিন্তা নেই, আর পড়া হবে এখানেই। শুধু এই app-এর যোগ করা বইগুলোই app দেখতে পাবে, তোমার বাকি Drive না।</p>
+      <p class="pw-text">এখন না চাইলে কোনো সমস্যা নেই — পরে Library-র বই section থেকে যেকোনো সময় connect করতে পারবে।</p>
+      <p class="msg pw-msg drive-msg" role="status"></p>
+      <button class="btn btn-primary btn-wide drive-connect" type="button">☁️ এখনই Google Drive connect করো</button>
+      <button class="btn btn-ghost btn-wide pw-skip drive-skip" type="button">আপাতত থাক, পরে connect করবো</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  const msg = overlay.querySelector(".drive-msg");
+  const connectBtn = overlay.querySelector(".drive-connect");
+  const stillMine = () =>
+    user && user.uid === u.uid && progressOwner === u.uid && progress;
+  overlay.querySelector(".drive-skip").addEventListener("click", async () => {
+    if (stillMine()) {
+      progress.drivePromptDismissed = true;
+      await persist();
+    }
+    overlay.remove();
+    done();
+  });
+  connectBtn.addEventListener("click", async () => {
+    connectBtn.disabled = true;
+    msg.className = "msg pw-msg drive-msg";
+    msg.textContent = "Google-এর window খুলছে…";
+    const ok = await connectDrive(u);
+    if (!stillMine()) { overlay.remove(); return; }
+    if (ok) {
+      overlay.remove();
+      done();
+    } else {
+      connectBtn.disabled = false;
+      msg.className = "msg pw-msg drive-msg error";
+      msg.textContent =
+        "Connect হয়নি। আবার চেষ্টা করো, অথবা “আপাতত থাক” চেপে পরে connect করো।";
+    }
+  });
+}
+
 // After Google sign-in, offer to set a password for the same email so
 // email + password login also works (fixed username/password).
 function maybeOfferPassword(u) {
@@ -7187,7 +7246,7 @@ initAuth(async (u) => {
   progressOwner = "";
   resetLeagueState();
   resetBooks(); // previous account's private books leave the screen
-  document.querySelectorAll(".name-overlay, .pw-overlay")
+  document.querySelectorAll(".name-overlay, .pw-overlay, .drive-overlay")
     .forEach((el) => el.remove());
   resetAskChats();
   renderHeaderName();
@@ -7209,7 +7268,7 @@ initAuth(async (u) => {
     show("app-view");
     renderAll();
   }
-  maybeAskName(u, () => maybeOfferPassword(u));
+  maybeAskName(u, () => maybeOfferDrive(u, () => maybeOfferPassword(u)));
 }, (err) => {
   // Redirect Google sign-in failed — show why, in Bengali.
   authMsg(friendlyError(err));

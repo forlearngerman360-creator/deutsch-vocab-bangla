@@ -20,6 +20,7 @@ const PRECACHE = [
   "/js/assets.js",
   "/js/auth.js",
   "/js/books.js",
+  "/js/drive.js",
   "/js/app.js",
   "/js/data.js",
   "/js/course.js",
