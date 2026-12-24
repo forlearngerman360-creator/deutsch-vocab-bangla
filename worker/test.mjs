@@ -1,0 +1,142 @@
+// Node mock tests for the Worker: node worker/test.mjs
+import worker, { _test } from "./src/index.js";
+
+let pass = 0, fail = 0;
+const ok = (name, cond) => { cond ? pass++ : fail++;
+  console.log((cond ? "✓ " : "✗ ") + name); };
+const ORIGIN = { Origin: "https://deutschtia.web.app" };
+const req = (path, opts = {}) =>
+  new Request("https://deutschtia-api.example.workers.dev" + path, opts);
+
+// ---- RSA keypair + JWT for books auth ----
+const pair = await crypto.subtle.generateKey(
+  { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+  true, ["sign", "verify"]);
+const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+jwk.kid = "test-kid"; jwk.alg = "RS256"; jwk.use = "sig";
+const b64u = (buf) => Buffer.from(buf).toString("base64url");
+const now = Math.floor(Date.now() / 1000);
+const header = b64u(JSON.stringify({ alg: "RS256", kid: "test-kid", typ: "JWT" }));
+const payload = b64u(JSON.stringify({
+  sub: "user1", aud: "deutsch-vocab-bangla",
+  iss: "https://securetoken.google.com/deutsch-vocab-bangla",
+  iat: now - 10, exp: now + 3600 }));
+const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey,
+  new TextEncoder().encode(header + "." + payload));
+const TOKEN = header + "." + payload + "." + b64u(sig);
+
+// ---- mock fetch routing ----
+const pdfBytes = new TextEncoder().encode("%PDF-1.4 fake book bytes here");
+let s3Calls = [];
+globalThis.fetch = async (url, opts = {}) => {
+  const u = String(url);
+  if (u.includes("service_accounts/v1/jwk"))
+    return Response.json({ keys: [jwk] },
+      { headers: { "cache-control": "max-age=3600" } });
+  if (u.includes("generativelanguage.googleapis.com"))
+    return Response.json({ candidates: [{ content: { parts:
+      [{ text: "হ্যালো! Tia বলছি।" }] } }] });
+  if (u.includes("commons.wikimedia.org/w/api.php"))
+    return Response.json({ query: { pages: {} } });
+  if (u.includes("translate.google.com"))
+    return new Response(new Uint8Array([0xff, 0xfb, 1, 2, 3]),
+      { headers: { "content-type": "audio/mpeg" } });
+  if (u.includes("goethe.de"))
+    return new Response(pdfBytes,
+      { headers: { "content-type": "application/pdf" } });
+  if (u.includes("firestore.googleapis.com")) {
+    if (u.includes("/shelf/"))
+      return Response.json({ fields: { title: { stringValue: "Book" } } });
+    return new Response("{}", { status: 404 });
+  }
+  if (u.includes("s3.example.test")) {
+    s3Calls.push({ url: u, method: opts.method || "GET",
+      auth: opts.headers && (opts.headers.Authorization || "") });
+    if (u.includes("uploads="))
+      return new Response("<x><UploadId>up-1</UploadId></x>");
+    if (u.includes("partNumber="))
+      return new Response("", { headers: { etag: '"etag1"' } });
+    if ((opts.method || "GET") === "HEAD")
+      return new Response(null, { status: 404 });
+    return new Response("<x></x>");
+  }
+  throw new Error("unexpected fetch " + u);
+};
+
+const ENV = {
+  GEMINI_API_KEY: "test-key",
+  BOOKS_S3_ENDPOINT: "https://s3.example.test",
+  BOOKS_S3_REGION: "eu-central-003",
+  BOOKS_S3_BUCKET: "books-bucket",
+  BOOKS_S3_ACCESS_KEY: "AKID",
+  BOOKS_S3_SECRET: "secret",
+};
+const HASH = "a".repeat(64);
+
+// CORS preflight + evil origin
+let r = await worker.fetch(req("/api/ai",
+  { method: "OPTIONS", headers: ORIGIN }), ENV);
+ok("preflight 204 + CORS origin", r.status === 204 &&
+  r.headers.get("access-control-allow-origin") === "https://deutschtia.web.app");
+r = await worker.fetch(req("/api/ai",
+  { method: "OPTIONS", headers: { Origin: "https://evil.example" } }), ENV);
+ok("evil origin no CORS", !r.headers.get("access-control-allow-origin"));
+
+// AI chat + not configured
+r = await worker.fetch(req("/api/ai", { method: "POST", headers: ORIGIN,
+  body: JSON.stringify({ action: "chat", message: "Hallo?",
+    context: { level: "A1" } }) }), ENV);
+let j = await r.json();
+ok("ai chat reply", r.status === 200 && j.reply.includes("Tia"));
+r = await worker.fetch(req("/api/ai", { method: "POST",
+  body: JSON.stringify({ action: "chat", message: "x" }) }), {});
+ok("ai not configured 503", r.status === 503);
+
+// Pronounce: missing q, google fallback
+r = await worker.fetch(req("/api/pronounce", { headers: ORIGIN }), ENV);
+ok("pronounce missing q 400", r.status === 400);
+r = await worker.fetch(req("/api/pronounce?q=Beruf",
+  { headers: ORIGIN }), ENV);
+ok("pronounce audio + source", r.status === 200 &&
+  r.headers.get("x-pronounce-source") === "tts" &&
+  r.headers.get("access-control-allow-origin") === "https://deutschtia.web.app");
+
+// Book proxy: disallowed + range slice
+r = await worker.fetch(req("/api/book-proxy?url=" +
+  encodeURIComponent("https://evil.example/x.pdf")), ENV);
+ok("proxy disallowed 400", r.status === 400);
+r = await worker.fetch(req("/api/book-proxy?url=" +
+  encodeURIComponent("https://www.goethe.de/x.pdf"),
+  { headers: { ...ORIGIN, Range: "bytes=0-3" } }), ENV);
+ok("proxy range 206", r.status === 206 &&
+  r.headers.get("content-range") === `bytes 0-3/${pdfBytes.length}` &&
+  (await r.text()) === "%PDF");
+
+// Books: unauthorized, status, presign-download (shelf), upload-init
+r = await worker.fetch(req("/api/books", { method: "POST",
+  body: JSON.stringify({ action: "status" }) }), ENV);
+ok("books unauthorized 401", r.status === 401);
+const auth = { ...ORIGIN, Authorization: "Bearer " + TOKEN };
+r = await worker.fetch(req("/api/books", { method: "POST", headers: auth,
+  body: JSON.stringify({ action: "status" }) }), ENV);
+j = await r.json();
+ok("books status configured (JWT RS256 ok)", r.status === 200 && j.configured);
+r = await worker.fetch(req("/api/books", { method: "POST", headers: auth,
+  body: JSON.stringify({ action: "presign-download", hash: HASH }) }), ENV);
+j = await r.json();
+ok("presign-download SigV4 url", r.status === 200 &&
+  j.url.includes("X-Amz-Signature=") && j.url.includes(HASH + ".pdf"));
+r = await worker.fetch(req("/api/books", { method: "POST", headers: auth,
+  body: JSON.stringify({ action: "upload-init", hash: HASH, size: 1000 }) }),
+  ENV);
+j = await r.json();
+ok("upload-init multipart", r.status === 200 && j.uploadId === "up-1" &&
+  s3Calls.every((c) => !c.auth || c.auth.startsWith("AWS4-HMAC-SHA256")));
+
+// Buffer shim base64 roundtrip
+ok("buffer base64", _test.Buffer.from("aGVsbG8=", "base64")
+  .toString("utf8") === "hello");
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

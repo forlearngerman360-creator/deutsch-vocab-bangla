@@ -1,0 +1,12 @@
+name = "deutschtia-api"
+main = "src/index.js"
+compatibility_date = "2026-12-24"
+workers_dev = true
+
+# Non-secret vars can live here; secrets via `wrangler secret put`:
+#   GEMINI_API_KEY, GEMINI_API_KEY_EXTENSION,
+#   BOOKS_S3_ENDPOINT, BOOKS_S3_BUCKET,
+#   BOOKS_S3_ACCESS_KEY, BOOKS_S3_SECRET
+[vars]
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+BOOKS_S3_REGION = "eu-central-003"

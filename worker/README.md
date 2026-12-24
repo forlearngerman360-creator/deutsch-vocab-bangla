@@ -1,0 +1,42 @@
+# deutschtia-api — Cloudflare Worker
+
+Port of Vercel `api/ai.js`, `api/pronounce.js`, `api/books.js`,
+`api/book-proxy.js` (+ `_cors.js`) into one Worker.
+Routes: `/api/ai` `/api/pronounce` `/api/books` `/api/book-proxy`.
+CORS: deutschtia.web.app (+ firebaseapp/vercel origins).
+No Node APIs: WebCrypto SigV4 + Firebase RS256 JWKS verify, fetch,
+Uint8Array byte helper.
+
+## Deploy (Alamin's Cloudflare account)
+```bash
+cd worker
+npx wrangler login          # Alamin does this step in browser
+npx wrangler deploy         # -> https://deutschtia-api.<subdomain>.workers.dev
+```
+## Secrets (copy values from Vercel env, Alamin enters them)
+```bash
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put GEMINI_API_KEY_EXTENSION
+npx wrangler secret put BOOKS_S3_ENDPOINT
+npx wrangler secret put BOOKS_S3_BUCKET
+npx wrangler secret put BOOKS_S3_ACCESS_KEY
+npx wrangler secret put BOOKS_S3_SECRET
+# GEMINI_MODEL + BOOKS_S3_REGION are vars in wrangler.toml
+```
+## Test before switching
+```bash
+node worker/test.mjs        # mock tests, 13/13
+curl -X POST https://deutschtia-api.<subdomain>.workers.dev/api/books \
+  -H 'content-type: application/json' -d '{"action":"status"}'
+# expect {"error":"unauthorized"} (auth first, same as Vercel)
+```
+## Switch site to Worker (only after above works)
+In `js/api-base.js`: set `WORKER_API_BASE` to the real workers.dev
+URL and `USE_WORKER = true`, push to GitHub, redeploy Firebase
+Hosting (`./build-hosting.sh` + firebase deploy). Test login,
+Ask Tia, pronunciation, book open/send on deutschtia.web.app.
+Only then delete the Vercel project/domain.
+
+Note: book upload chunks stay 3 MiB (client-compatible); Workers
+allow bigger bodies, chunk size can be raised later in both
+client and worker if wanted.
