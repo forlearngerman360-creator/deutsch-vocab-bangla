@@ -681,7 +681,8 @@ async function generateCoverFromDoc(doc) {
   try {
     const page = await doc.getPage(1);
     const base = page.getViewport({ scale: 1 });
-    const ratioMilli = Math.round((base.height / base.width) * 1000);
+    const ratioMilli = Math.min(5000, Math.max(200,
+      Math.round((base.height / base.width) * 1000)));
     const width = 240;
     const viewport = page.getViewport({ scale: width / base.width });
     const canvas = document.createElement("canvas");
@@ -1470,6 +1471,8 @@ async function shareAction(user, fn) {
   try {
     await fn();
   } catch (e) {
+    console.error("[book-share] action failed",
+      "code:", e && e.code, "message:", e && e.message);
     shareError = "কাজটা করা গেল না। একটু পরে আবার চেষ্টা করো।";
   } finally {
     shareBusy = false;
@@ -1574,15 +1577,16 @@ async function ensureBookSharedForSend(user, book) {
   // create when new, count this send when it was already there.
   try {
     const ops = shareOps();
-    if (result.deduped) {
-      const existing = await ops.getSharedBookMeta(result.hash);
-      if (existing)
-        await ops.putSharedBookMeta(result.hash, {
-          refCount: (existing.refCount || 1) + 1,
-        });
+    const existing = result.deduped
+      ? await ops.getSharedBookMeta(result.hash) : null;
+    if (result.deduped && existing) {
+      await ops.putSharedBookMeta(result.hash, {
+        refCount: (existing.refCount || 1) + 1,
+      });
     } else {
       await ops.putSharedBookMeta(result.hash, {
-        title: book.title, size: bytes.length,
+        title: String(book.title || "বই").slice(0, 120),
+        size: bytes.length,
         pages: book.pages || 0, refCount: 1,
         addedBy: user.uid, addedAt: Date.now(), public: false,
         ...(isValidCoverDataUrl(book.cover)
@@ -1591,7 +1595,10 @@ async function ensureBookSharedForSend(user, book) {
           : {}),
       });
     }
-  } catch (e) { /* best effort */ }
+  } catch (e) {
+    console.warn("[book-share] shared meta write failed (best effort)",
+      e && (e.code || e.message));
+  }
   return { hash: result.hash, size: result.size || bytes.length,
     pages: book.pages || 0 };
 }
@@ -1612,6 +1619,7 @@ async function shareBookByUsername(user, bookId) {
   shareError = "";
   shareProgress = "পাঠানো হচ্ছে…";
   renderBooks();
+  let step = "username";
   try {
     const ops = shareOps();
     const found = await ops.lookupUsername(username);
@@ -1624,20 +1632,23 @@ async function shareBookByUsername(user, bookId) {
       return;
     }
     // Private book: upload to Shared (dedupe) first, then send.
+    step = "upload";
     const sharedBook = await ensureBookSharedForSend(user, book);
     if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
     setShareProgress("পাঠানো হচ্ছে…");
     // One book request straight to that user; they accept it from
     // the banner in their Books. No friend list, no chat.
+    step = "request";
     await ops.createBookShare(
       `${user.uid}_${found.uid}_${sharedBook.hash}`, {
       fromUid: user.uid, toUid: found.uid,
-      fromName: displayName().slice(0, 40),
+      fromName: (displayName() || "শিক্ষার্থী").slice(0, 40),
       fromUsername: myUsername(),
       toUsername: username,
-      hash: sharedBook.hash, title: book.title,
-      size: sharedBook.size || book.size || 0,
-      pages: sharedBook.pages || book.pages || 0,
+      hash: sharedBook.hash,
+      title: String(book.title || "বই").slice(0, 120),
+      size: Math.max(0, Math.round(sharedBook.size || book.size || 0)),
+      pages: Math.max(0, Math.round(sharedBook.pages || book.pages || 0)),
       ...(isValidCoverDataUrl(book.cover)
         ? { cover: book.cover, coverRatioMilli: coverRatioMilliOf(book) }
         : {}),
@@ -1648,9 +1659,16 @@ async function shareBookByUsername(user, bookId) {
     deps.showToast(
       `“${book.title}” @${username}-কে পাঠানো হয়েছে 🤝 সে accept করলেই তার বইয়ে যোগ হবে।`);
   } catch (e) {
+    console.error("[book-share] send failed at step:", step,
+      "code:", e && e.code, "status:", e && e.status,
+      "message:", e && e.message);
     shareError = e && e.code === "not_configured"
       ? "বন্ধুকে বই পাঠানো এখনো চালু হয়নি। একটু পরে আবার চেষ্টা করো।"
-      : "বইটা পাঠানো গেল না। একটু পরে আবার চেষ্টা করো।";
+      : step === "username"
+        ? "বন্ধুর username খুঁজতে সমস্যা হলো। Username ঠিক আছে কিনা দেখে আবার চেষ্টা করো।"
+        : step === "upload"
+          ? "বইটা পাঠানোর জন্য তৈরি করতে সমস্যা হলো। Internet ঠিক আছে কিনা দেখে আবার চেষ্টা করো।"
+          : "বই তৈরি হয়েছে, কিন্তু বন্ধুর কাছে পাঠানো গেল না। একটু পরে আবার চেষ্টা করো।";
   } finally {
     shareBusy = false;
     shareProgress = "";
@@ -1688,7 +1706,7 @@ function wireSharing(user, shelf) {
         title: share.title || (meta && meta.title) || "বই",
         size: share.size || (meta && meta.size) || 0,
         pages: share.pages || (meta && meta.pages) || 0,
-        via: "share", fromName: share.fromName || "",
+        via: "share",
         addedAt: Date.now(),
         ...(isValidCoverDataUrl(share.cover)
           ? { cover: share.cover,

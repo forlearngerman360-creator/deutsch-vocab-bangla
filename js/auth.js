@@ -447,7 +447,18 @@ export async function deleteFriendRequest(id, deps) {
 
 export async function createBookShare(id, data, deps) {
   const { db, fsMod } = await bookDb(deps);
-  await fsMod.setDoc(fsMod.doc(db, "shares", id), data);
+  const ref = fsMod.doc(db, "shares", id);
+  try {
+    await fsMod.setDoc(ref, data);
+  } catch (e) {
+    // Deterministic id: re-sending the same book to the same user
+    // hits an existing doc, which rules treat as an update only the
+    // recipient may make. The sender may delete it, so clear the
+    // old request and create a fresh pending one.
+    if (!e || e.code !== "permission-denied") throw e;
+    await fsMod.deleteDoc(ref);
+    await fsMod.setDoc(ref, data);
+  }
 }
 
 export async function listIncomingBookShares(uid, deps) {

@@ -2327,8 +2327,10 @@ function displayName() {
 function renderHeaderName() {
   const el = $("user-name");
   const username = normalizeUsername(progress && progress.username);
-  if (el) el.textContent = (displayName() || "শিক্ষার্থী") +
-    (username ? ` @${username}` : "");
+  // Header shows ONLY @username (saves space); name is fallback
+  // until a username is chosen.
+  if (el) el.textContent = username ? `@${username}`
+    : (displayName() || "শিক্ষার্থী");
   const usernameInput = $("settings-username");
   if (usernameInput && document.activeElement !== usernameInput)
     usernameInput.value = username ? "@" + username : "";
@@ -7242,6 +7244,12 @@ function wireApp() {
     if (msg) { msg.className = "msg ok"; msg.textContent = "Profile picture মুছে ফেলা হয়েছে।"; }
   });
   $("library-btn").addEventListener("click", openLibrary);
+  const headerProfileBtn = $("header-profile-btn");
+  if (headerProfileBtn) headerProfileBtn.addEventListener("click", () => {
+    switchTab("settings");
+    const profile = $("settings-profile");
+    if (profile) profile.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   $("library-mode-words")?.addEventListener("click",
     () => setLibraryMode("words"));
   $("library-mode-books")?.addEventListener("click",

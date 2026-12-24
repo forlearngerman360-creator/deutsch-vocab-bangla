@@ -146,7 +146,7 @@ export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
           fn(value);
         };
         xhr.open("PUT", url);
-        xhr.setRequestHeader("Content-Type", "application/pdf");
+        // No custom headers: keeps the CORS preflight minimal.
         if (xhr.upload) {
           xhr.upload.onprogress = (e) => {
             if (onProgress && e.lengthComputable)
@@ -163,8 +163,11 @@ export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
               xhr.status));
           }
         };
-        xhr.onerror = () =>
+        xhr.onerror = () => {
+          console.error("[shared-books] PUT network/CORS error, status:",
+            xhr.status);
           settle(reject, new SharedBooksError("upload_failed"));
+        };
         xhr.onabort = () =>
           settle(reject, new SharedBooksError("upload_cancelled"));
         if (shouldCancel) {
@@ -192,7 +195,6 @@ export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
       try {
         res = await doFetch(url, {
           method: "PUT",
-          headers: { "Content-Type": "application/pdf" },
           body: bytes,
           ...(controller ? { signal: controller.signal } : {}),
         });

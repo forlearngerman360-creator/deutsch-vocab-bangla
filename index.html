@@ -168,8 +168,10 @@
         <span id="theme-icon" aria-hidden="true">🌙</span>
       </button>
       <div id="user-box" class="user-box hidden">
-        <span id="header-avatar" class="profile-avatar profile-avatar-small" data-profile-avatar aria-hidden="true"></span>
-        <span id="user-name" class="user-name"></span>
+        <button id="header-profile-btn" class="header-profile-btn" type="button" aria-label="Profile settings">
+          <span id="header-avatar" class="profile-avatar profile-avatar-small" data-profile-avatar aria-hidden="true"></span>
+          <span id="user-name" class="user-name"></span>
+        </button>
         <button id="library-btn" class="btn btn-ghost btn-small" type="button">📚 Library</button>
         <button id="logout-btn" class="btn btn-ghost btn-small">Logout</button>
       </div>
@@ -462,7 +464,7 @@
         <h2>Settings</h2>
       </div>
       <div class="card settings-card">
-        <div class="setup-step profile-step">
+        <div class="setup-step profile-step" id="settings-profile">
           <h3>👤 Profile</h3>
           <div class="profile-editor">
             <span id="settings-avatar" class="profile-avatar profile-avatar-large" data-profile-avatar aria-hidden="true"></span>
