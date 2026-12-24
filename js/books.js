@@ -906,13 +906,14 @@ export function renderBooks() {
 }
 
 function bookCardHtml({ cover, coverThumb = "", coverRatioMilli = 1414,
-    title, meta, lastPage, actions, menu = "", extra = "" }) {
+    title, meta, lastPage, actions, menu = "", extra = "",
+    menuOpen = false }) {
   const thumb = isValidCoverDataUrl(coverThumb)
     ? `<div class="book-cover has-thumb" aria-hidden="true"
         style="aspect-ratio: 1000 / ${coverRatioMilliOf({ coverRatioMilli })}">
         <img src="${coverThumb}" alt="" loading="lazy"></div>`
     : `<div class="book-cover" aria-hidden="true"><span>${esc(cover)}</span></div>`;
-  return `<article class="book-card book-row">
+  return `<article class="book-card book-row${menuOpen ? " menu-open" : ""}">
     ${thumb}
     <div class="book-card-body">
       <h3 class="book-title">${esc(title)}</h3>
@@ -1068,7 +1069,7 @@ function myBookCard(b) {
     })) || lastPageOf(b.id),
     actions: `<button class="btn btn-primary btn-small" type="button"
       data-read-mine="${esc(b.id)}">📖 পড়ো</button>`,
-    menu, extra,
+    menu, extra, menuOpen,
   });
 }
 
@@ -1130,6 +1131,28 @@ function wireMyShelf(user) {
         openMenuBookId === btn.dataset.bookMenu ? "" : btn.dataset.bookMenu;
       renderBooks();
     }));
+  if (openMenuBookId) {
+    // Last rows / near viewport bottom: open upward so the whole
+    // menu stays visible and clickable (mobile bottom nav too).
+    const menuEl = shelf.querySelector(".book-menu");
+    const btnEl = shelf.querySelector("[data-book-menu][aria-expanded='true']");
+    if (menuEl && btnEl) {
+      const r = btnEl.getBoundingClientRect();
+      const roomBelow = window.innerHeight - r.bottom - 84;
+      if (menuEl.offsetHeight + 8 > roomBelow && r.top > menuEl.offsetHeight)
+        menuEl.classList.add("open-up");
+    }
+    const closeMenu = (e) => {
+      if (e.type === "keydown" && e.key !== "Escape") return;
+      if (e.type === "click" && e.target.closest &&
+          e.target.closest(".book-menu-wrap")) return;
+      document.removeEventListener("click", closeMenu, true);
+      document.removeEventListener("keydown", closeMenu, true);
+      if (openMenuBookId) { openMenuBookId = ""; renderBooks(); }
+    };
+    document.addEventListener("click", closeMenu, true);
+    document.addEventListener("keydown", closeMenu, true);
+  }
   shelf.querySelectorAll("[data-read-mine]").forEach((btn) =>
     btn.addEventListener("click", () => {
       const book = (myBooks || []).find((b) => b.id === btn.dataset.readMine);

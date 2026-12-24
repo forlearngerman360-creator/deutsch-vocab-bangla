@@ -3159,8 +3159,16 @@ body.book-reader-open { overflow: hidden; }
   line-height: 1; display: grid; place-items: center;
 }
 .book-menu-btn:hover { transform: translateY(-1px); }
+/* Open menu row must paint above every sibling row: hover transform
+   on the row below otherwise creates a stacking context that covers
+   the menu's lower items (flicker + unclickable). */
+.book-row.menu-open { z-index: 60; }
+.book-row.menu-open:hover { transform: none; }
+.books-list:has(.book-row.menu-open) .book-row:not(.menu-open):hover {
+  transform: none;
+}
 .book-menu {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
   min-width: 190px; max-width: min(240px, 80vw); padding: 6px;
   display: grid; gap: 2px; border-radius: 16px;
   border: 1px solid var(--glass-border);
@@ -3172,6 +3180,8 @@ body.book-reader-open { overflow: hidden; }
   font-weight: 750; cursor: pointer; white-space: nowrap;
 }
 .book-menu button:hover { background: var(--surface-hover); }
+.book-menu.open-up { top: auto; bottom: calc(100% + 6px); }
+.book-menu button { min-height: 44px; }
 .book-menu .book-menu-danger { color: var(--error); }
 .book-share-username {
   display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
