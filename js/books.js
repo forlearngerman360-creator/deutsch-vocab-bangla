@@ -2027,11 +2027,26 @@ function openMediaChooser(items, label) {
 // Clickable speaker/video icons ON the page (Blink-style). Hotspot
 // coords are normalized, buttons live inside the page slot, so
 // spread/mobile/zoom transforms carry them with the page.
-export function hotspotItems(book, bookPage, kind, kindIndex, kindCount) {
+export function hotspotItems(book, bookPage, kind, kindIndex, kindCount, spec) {
   const items=allangoItemsForPages(book,[bookPage]).filter(it=>it.type===kind);
+  // Exact printed track label read from the page (e.g. "Audio 1.12",
+  // or "Audio 1.09|Audio 1.10" for a printed range): single track
+  // plays directly, chooser only for a true printed range.
+  if(spec){
+    const titles=spec.split("|");
+    const exact=titles.map(t=>items.find(it=>it.title===t)).filter(Boolean);
+    if(exact.length) return exact;
+  }
   const groups=[]; const seen=new Map();
   for(const it of items){ if(!seen.has(it.desc)){seen.set(it.desc,[]);groups.push(seen.get(it.desc));} seen.get(it.desc).push(it); }
-  return groups.length===kindCount && groups[kindIndex] ? groups[kindIndex] : items;
+  if(!groups.length) return items;
+  if(groups.length===kindCount) return groups[kindIndex]||groups[groups.length-1];
+  // Icon/group count mismatch (some sub-exercises print no icon):
+  // nearest exercise group by order proximity, never the whole page.
+  const gi=kindCount>1
+    ? Math.round(kindIndex*(groups.length-1)/(kindCount-1))
+    : Math.min(kindIndex,groups.length-1);
+  return groups[Math.max(0,Math.min(gi,groups.length-1))];
 }
 function addHotspots(slot, pdfPage) {
   const book=allangoBookForTitle(reader.title); if(!book||!pdfPage) return;
@@ -2039,7 +2054,7 @@ function addHotspots(slot, pdfPage) {
   const spots=(ALLANGO_HOTSPOTS[book.key]||{})[bookPage]; if(!spots) return;
   const counts={},seen={};
   for(const sp of spots) counts[sp[0]]=(counts[sp[0]]||0)+1;
-  for(const [kind,x,y,w,h] of spots){
+  for(const [kind,x,y,w,h,spec] of spots){
     const idx=seen[kind]=(seen[kind]||0)+1;
     const b=document.createElement("button"); b.type="button";
     b.className=`book-hotspot book-hotspot-${kind}`;
@@ -2051,7 +2066,7 @@ function addHotspots(slot, pdfPage) {
     for(const ev of ["pointerdown","pointerup","touchstart"])
       b.addEventListener(ev,e=>e.stopPropagation(),{passive:true});
     b.addEventListener("click",e=>{e.stopPropagation();e.preventDefault();
-      openMediaChooser(hotspotItems(book,bookPage,kind,idx-1,counts[kind]),
+      openMediaChooser(hotspotItems(book,bookPage,kind,idx-1,counts[kind],spec),
         `${kind==="video"?"🎬 Video":"🎧 Audio"} · পৃষ্ঠা ${bn(bookPage)}`);});
     slot.appendChild(b);
   }
