@@ -508,6 +508,7 @@ let shareBusy = false;
 let shareProgress = ""; // "পাঠানো হচ্ছে…" line inside the send dialog
 let sharePickerBookId = "";
 let openMenuBookId = ""; // book row whose ⋯ menu (right side) is open
+let coverTargetBookId = ""; // book whose cover image is being picked
 let shareUsernameDraft = "";
 let myBooksLoadSeq = 0; // stale shelf loads never overwrite newer ones
 
@@ -749,6 +750,142 @@ export function coverRatioMilliOf(book) {
   const n = Number(book && book.coverRatioMilli);
   return Number.isFinite(n) && n >= 200 && n <= 5000 ? Math.round(n) : 1414;
 }
+
+// Who may do what with a book on my shelf. The uploader (the
+// sharedBooks addedBy) owns the book profile: cover, sending and
+// renaming. A recipient who accepted a share may only read it and
+// remove it from their OWN shelf — never change the cover/name,
+// re-send it, or delete the shared copy/server object. Legacy
+// private books are the owner's alone, so full access. A deduped
+// re-upload (via "upload" but addedBy is someone else) may rename
+// its own shelf entry and send, but the shared cover stays with
+// the original uploader.
+export function bookPermissions(book, uid) {
+  if (!book || book.source !== "shared")
+    return { isUploader: true, isRecipient: false, canRead: true,
+      canShare: true, canCover: true, canRename: true,
+      canRemoveFromShelf: true };
+  const ownerUid = book.ownerUid || "";
+  const isUploader = ownerUid ? ownerUid === uid : book.via === "upload";
+  const isRecipient = book.via === "share" ||
+    Boolean(ownerUid && ownerUid !== uid && book.via !== "upload");
+  return {
+    isUploader,
+    isRecipient,
+    canRead: true,
+    canShare: !isRecipient,
+    canCover: isUploader,
+    canRename: !isRecipient,
+    canRemoveFromShelf: true,
+  };
+}
+
+// Center-crop rectangle for an uploaded cover image: keep the
+// picture's own shape, only trim extreme panoramas/strips so the
+// shelf thumbnail stays book-like (height/width 0.8..1.8).
+export function coverCropRect(w, h) {
+  w = Math.max(1, Math.floor(w) || 1);
+  h = Math.max(1, Math.floor(h) || 1);
+  let cw = w, ch = h;
+  if (h / w > 1.8) ch = Math.floor(w * 1.8);
+  else if (h / w < 0.8) cw = Math.floor(h / 0.8);
+  return { sx: Math.floor((w - cw) / 2), sy: Math.floor((h - ch) / 2),
+    sw: Math.max(1, cw), sh: Math.max(1, ch) };
+}
+
+// Uploaded cover picture -> small JPEG data URL (same 90k cap the
+// Firestore rules enforce), centre-cropped and compressed.
+async function compressCoverImage(file) {
+  let bitmap = null;
+  if (window.createImageBitmap) {
+    try { bitmap = await createImageBitmap(file); } catch (e) { bitmap = null; }
+  }
+  let src = bitmap, url = "";
+  if (!src) {
+    url = URL.createObjectURL(file);
+    src = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+  try {
+    const srcW = src.naturalWidth || src.width;
+    const srcH = src.naturalHeight || src.height;
+    if (!srcW || !srcH) return null;
+    const { sx, sy, sw, sh } = coverCropRect(srcW, srcH);
+    const ratioMilli = Math.min(5000, Math.max(200,
+      Math.round((sh / sw) * 1000)));
+    for (const width of [360, 280, 200]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.min(width, sw);
+      canvas.height = Math.max(1,
+        Math.round(canvas.width * sh / sw));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(src, sx, sy, sw, sh,
+        0, 0, canvas.width, canvas.height);
+      for (const q of [0.85, 0.7, 0.55]) {
+        const cover = canvas.toDataURL("image/jpeg", q);
+        if (isValidCoverDataUrl(cover))
+          return { cover, coverRatioMilli: ratioMilli };
+      }
+    }
+    return null;
+  } finally {
+    if (bitmap && bitmap.close) bitmap.close();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+// Save a new cover. Shared book: sharedBooks first (rules allow
+// only the uploader addedBy to change it), then my shelf entry;
+// recipients never reach here (menu + guards + rules).
+async function changeBookCover(user, book, file) {
+  const perms = bookPermissions(book, user.uid);
+  if (!perms.canCover) {
+    shelfError = "এই বইয়ের প্রচ্ছদ শুধু যে upload করেছে সে-ই বদলাতে পারবে।";
+    renderBooks(); return;
+  }
+  if (!/^image\//.test(file.type || "")) {
+    shelfError = "প্রচ্ছদের জন্য একটা ছবি বেছে নাও।";
+    renderBooks(); return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    shelfError = "ছবিটা অনেক বড়। ১০MB-এর ছোট ছবি দাও।";
+    renderBooks(); return;
+  }
+  let info = null;
+  try { info = await compressCoverImage(file); } catch (e) { info = null; }
+  if (!info) {
+    shelfError = "ছবিটা পড়া গেল না। অন্য ছবি দিয়ে চেষ্টা করো।";
+    renderBooks(); return;
+  }
+  if (!deps.getUser() || deps.getUser().uid !== user.uid) return;
+  try {
+    if (book.source === "shared") {
+      const meta = await getSharedBookMeta(book.hash).catch(() => null);
+      if (meta) await putSharedBookMeta(book.hash, { ...info });
+      await updateShelfBook(user.uid, book.hash, { ...info });
+    } else {
+      await updateBookMeta(user.uid, book.id, { ...info });
+    }
+  } catch (e) {
+    shelfError = "প্রচ্ছদটা বদলানো গেল না। আবার চেষ্টা করো।";
+    renderBooks(); return;
+  }
+  book.cover = info.cover;
+  book.coverRatioMilli = info.coverRatioMilli;
+  cacheCover(bookIdentityKey({
+    source: book.source === "shared" ? "shared" : "firebase",
+    uid: user.uid, id: book.id, hash: book.hash,
+  }), info);
+  shelfError = "";
+  deps.showToast("প্রচ্ছদ বদলে গেছে 🖼️");
+  renderBooks();
+}
 async function generateCoverFromDoc(doc) {
   try {
     const page = await doc.getPage(1);
@@ -880,6 +1017,7 @@ export function resetBooks() {
   shareProgress = "";
   sharePickerBookId = "";
   openMenuBookId = "";
+  coverTargetBookId = "";
   shareUsernameDraft = "";
 }
 
@@ -973,6 +1111,8 @@ function renderMyShelf(user) {
     <div class="books-upload">
       <input id="book-file-input" type="file" accept="application/pdf,.pdf" class="hidden"
         aria-label="PDF বই বেছে নাও">
+      <input id="book-cover-input" type="file" accept="image/*" class="hidden"
+        aria-label="প্রচ্ছদের ছবি বেছে নাও">
       <button class="btn btn-primary" id="book-upload-btn" type="button"
         ${uploading ? "disabled" : ""}>➕ PDF বই যোগ করো</button>
       <p class="muted books-upload-note">তোমার বই শুধু তুমিই দেখতে পাবে। বন্ধুকে পাঠালে সে accept করে পড়তে পারবে।</p>
@@ -1021,8 +1161,9 @@ function myBookCard(b) {
     b.size ? formatBookSize(b.size, bn) : "",
     date ? `যোগ করেছো ${esc(date)}` : "",
   ].filter(Boolean).join(" · ");
+  const cardPerms = bookPermissions(b, (deps.getUser() || {}).uid || "");
   let extra = "";
-  if (renameId === b.id) {
+  if (renameId === b.id && cardPerms.canRename) {
     extra = `<span class="book-rename">
       <input class="book-rename-input" data-rename-input="${esc(b.id)}" type="text"
         maxlength="120" value="${esc(b.title)}" aria-label="বইয়ের নতুন নাম">
@@ -1031,13 +1172,16 @@ function myBookCard(b) {
     </span>`;
   } else if (confirmDeleteId === b.id) {
     extra = `<span class="book-confirm">
-      <span>সত্যিই মুছে ফেলবে?</span>
+      <span>${cardPerms.isRecipient
+        ? "শুধু তোমার shelf থেকে সরবে, বইটা server-এ থাকবে। সরাবে?"
+        : "সত্যিই মুছে ফেলবে?"}</span>
       <button class="btn btn-small book-delete-yes" type="button" data-delete-yes="${esc(b.id)}">হ্যাঁ, মুছো</button>
       <button class="btn btn-ghost btn-small" type="button" data-delete-no>না</button>
     </span>`;
-  } else if (sharePickerBookId === b.id) {
+  } else if (sharePickerBookId === b.id && cardPerms.canShare) {
     extra = sharePickerHtml(b);
   }
+  const perms = bookPermissions(b, (deps.getUser() || {}).uid || "");
   const menuOpen = openMenuBookId === b.id;
   const menu = `<div class="book-menu-wrap">
       <button class="book-menu-btn" type="button" data-book-menu="${esc(b.id)}"
@@ -1045,11 +1189,14 @@ function myBookCard(b) {
         aria-label="বইয়ের option" title="Option">⋯</button>
       ${menuOpen ? `<div class="book-menu" role="menu">
         <button type="button" role="menuitem" data-read-mine="${esc(b.id)}">📖 পড়ো</button>
-        <button type="button" role="menuitem"
-          data-share="${esc(b.id)}">🤝 বন্ধুকে বই পাঠাও</button>
-        <button type="button" role="menuitem" data-rename="${esc(b.id)}">✏️ নাম বদলাও</button>
+        ${perms.canShare ? `<button type="button" role="menuitem"
+          data-share="${esc(b.id)}">🤝 বন্ধুকে বই পাঠাও</button>` : ""}
+        ${perms.canCover ? `<button type="button" role="menuitem"
+          data-cover="${esc(b.id)}">🖼️ প্রচ্ছদ বদলাও</button>` : ""}
+        ${perms.canRename ? `<button type="button" role="menuitem" data-rename="${esc(b.id)}">✏️ নাম বদলাও</button>` : ""}
         <button type="button" role="menuitem" class="book-menu-danger"
-          data-delete="${esc(b.id)}">🗑️ মুছে ফেলো</button>
+          data-delete="${esc(b.id)}">🗑️ ${perms.isRecipient
+            ? "আমার থেকে মুছে ফেলো" : "মুছে ফেলো"}</button>
       </div>` : ""}
     </div>`;
   const identity = bookIdentityKey({
@@ -1088,6 +1235,21 @@ async function loadMyBooks(uid) {
   myBooks = [...sharedBooks, ...fbBooks]
     .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
   myBooksOwner = uid;
+  // Resolve who uploaded each shared book (addedBy) and the
+  // current shared cover, so recipient menus/permissions and a
+  // cover the uploader changed are right even on old shelf rows.
+  Promise.allSettled(sharedBooks.map(async (b) => {
+    const meta = await getSharedBookMeta(b.hash);
+    if (!meta) return;
+    if (meta.addedBy) b.ownerUid = meta.addedBy;
+    if (isValidCoverDataUrl(meta.cover)) {
+      b.cover = meta.cover;
+      b.coverRatioMilli = coverRatioMilliOf(meta);
+    }
+  })).then(() => {
+    if (myBooksOwner === uid && shelfTab === "mine" &&
+        deps.getUser() && deps.getUser().uid === uid) renderBooks();
+  });
   shelfError = fbResult.status === "rejected" &&
       shelfResult.status === "rejected"
     ? "বইগুলো আনা গেল না। একটু পরে আবার চেষ্টা করো।" : "";
@@ -1109,6 +1271,23 @@ function wireMyShelf(user) {
     const file = fileInput.files && fileInput.files[0];
     if (file) addMyBook(user, file);
   });
+  const coverInput = $("book-cover-input");
+  if (coverInput) coverInput.addEventListener("change", () => {
+    const file = coverInput.files && coverInput.files[0];
+    const book = (myBooks || []).find((b) => b.id === coverTargetBookId);
+    coverTargetBookId = "";
+    if (file && book) changeBookCover(user, book, file);
+  });
+  shelf.querySelectorAll("[data-cover]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const book = (myBooks || []).find((b) => b.id === btn.dataset.cover);
+      openMenuBookId = "";
+      if (!book || !bookPermissions(book, user.uid).canCover ||
+          !coverInput) { renderBooks(); return; }
+      coverTargetBookId = book.id;
+      coverInput.value = "";
+      coverInput.click();
+    }));
   const uploadCancel = $("book-upload-cancel");
   if (uploadCancel) uploadCancel.addEventListener("click", () => {
     if (uploading) { uploading.cancelled = true; renderBooks(); }
@@ -1160,6 +1339,8 @@ function wireMyShelf(user) {
     }));
   shelf.querySelectorAll("[data-rename]").forEach((btn) =>
     btn.addEventListener("click", () => {
+      const book = (myBooks || []).find((b) => b.id === btn.dataset.rename);
+      if (!book || !bookPermissions(book, user.uid).canRename) return;
       renameId = btn.dataset.rename; confirmDeleteId = ""; openMenuBookId = ""; renderBooks();
       const el = shelf.querySelector("[data-rename-input]");
       if (el) { el.focus(); el.select(); }
@@ -1173,7 +1354,9 @@ function wireMyShelf(user) {
       if (!title) { if (el) el.focus(); return; }
       const book = (myBooks || []).find((b) => b.id === btn.dataset.renameSave);
       renameId = "";
-      if (!book) { renderBooks(); return; }
+      if (!book || !bookPermissions(book, user.uid).canRename) {
+        renderBooks(); return;
+      }
       const old = book.title;
       book.title = title;
       renderBooks();
@@ -1356,6 +1539,7 @@ function sharedBookShape(entry) {
     pages: entry.pages || 0,
     addedAt: entry.addedAt || 0,
     via: entry.via || "",
+    ownerUid: entry.ownerUid || "",
     fromName: entry.fromName || "",
     cover: isValidCoverDataUrl(entry.cover) ? entry.cover : "",
     coverRatioMilli: coverRatioMilliOf(entry),
@@ -1570,6 +1754,7 @@ async function storeBookInShared(user, { bytes, title, pages = 0,
     (isValidCoverDataUrl(meta.cover)
       ? { cover: meta.cover, coverRatioMilli: coverRatioMilliOf(meta) }
       : null);
+  let ownerUid = user.uid;
   const alreadyOnShelf = Boolean(myBooks && myBooksOwner === user.uid &&
     myBooks.some((b) => b.source === "shared" && b.hash === result.hash));
   // One shared-copy record, best effort: create when new, count
@@ -1577,6 +1762,7 @@ async function storeBookInShared(user, { bytes, title, pages = 0,
   try {
     if (result.deduped) {
       const existing = await ops.getSharedBookMeta(result.hash);
+      if (existing && existing.addedBy) ownerUid = existing.addedBy;
       if (existing && !alreadyOnShelf)
         await ops.putSharedBookMeta(result.hash, {
           refCount: (existing.refCount || 1) + 1,
@@ -1598,11 +1784,11 @@ async function storeBookInShared(user, { bytes, title, pages = 0,
   if (!alreadyOnShelf)
     await ops.putShelfBook(user.uid, result.hash, {
       title: shelfTitle, size: shelfSize, pages: shelfPages,
-      via: "upload", addedAt: now, ...(shelfCover || {}),
+      via: "upload", ownerUid, addedAt: now, ...(shelfCover || {}),
     });
   const saved = sharedBookShape({
     hash: result.hash, title: shelfTitle, size: shelfSize,
-    pages: shelfPages, via: "upload", addedAt: now,
+    pages: shelfPages, via: "upload", ownerUid, addedAt: now,
     ...(shelfCover || {}),
   });
   if (shelfCover) cacheCover(bookIdentityKey({
@@ -1710,6 +1896,10 @@ async function shareBookByUsername(user, bookId) {
   // (Public সবার জন্য বই has no send option at all.)
   const book = (myBooks || []).find((b) => b.id === bookId);
   if (!book || shareBusy) return;
+  if (!bookPermissions(book, user.uid).canShare) {
+    shareError = "এই বইটা তুমি পাঠাতে পারবে না — শুধু যে upload করেছে সে-ই পাঠাতে পারে।";
+    renderBooks(); return;
+  }
   const problem = usernameProblem(shareUsernameDraft);
   if (problem) { shareError = problem; renderBooks(); return; }
   const username = normalizeUsername(shareUsernameDraft);
@@ -1781,6 +1971,8 @@ async function shareBookByUsername(user, bookId) {
 function wireSharing(user, shelf) {
   shelf.querySelectorAll("[data-share]").forEach((btn) =>
     btn.addEventListener("click", () => {
+      const book = (myBooks || []).find((b) => b.id === btn.dataset.share);
+      if (!book || !bookPermissions(book, user.uid).canShare) return;
       sharePickerBookId =
         sharePickerBookId === btn.dataset.share ? "" : btn.dataset.share;
       confirmDeleteId = ""; renameId = ""; openMenuBookId = "";
@@ -1809,6 +2001,8 @@ function wireSharing(user, shelf) {
         size: share.size || (meta && meta.size) || 0,
         pages: share.pages || (meta && meta.pages) || 0,
         via: "share",
+        ownerUid: (meta && meta.addedBy) || share.fromUid || "",
+        fromName: String(share.fromName || "").slice(0, 40),
         addedAt: Date.now(),
         ...(isValidCoverDataUrl(share.cover)
           ? { cover: share.cover,
@@ -1818,7 +2012,9 @@ function wireSharing(user, shelf) {
                 coverRatioMilli: coverRatioMilliOf(meta) }
             : {}),
       };
-      await putShelfBook(user.uid, share.hash, entry);
+      const alreadyMine = (myBooks || []).some((b) =>
+        b.source === "shared" && b.hash === share.hash);
+      if (!alreadyMine) await putShelfBook(user.uid, share.hash, entry);
       await updateBookShare(share.id, { status: "accepted" });
       if (!stillMe(user)) return;
       sharesState.shares =
@@ -3568,7 +3764,7 @@ export const __booksTest = {
   shareBookByUsername, ensureBookSharedForSend, privateBookBytes,
   storeBookInShared, migrateOneLegacyBook, migrateLegacyBooks,
   migrationState: () => migrationState,
-  addMyBook,
+  addMyBook, changeBookCover,
   setMyBooks: (books, uid) => { myBooks = books; myBooksOwner = uid || ""; },
   setShareDraft: (v) => { shareUsernameDraft = v || ""; },
   shareState: () => ({ shareBusy, shareError, shareProgress,
