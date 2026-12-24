@@ -1030,13 +1030,30 @@ const EMPTY_SHA256 =
 function getConfig(env) {
   const e = env || ENV;
   let endpoint = String(e.BOOKS_S3_ENDPOINT || "").trim()
-    .replace(/\/+$/, "");
+    .replace(/^["']|["']$/g, "").replace(/\/+$/, "");
   if (endpoint && !/^https?:\/\//i.test(endpoint))
     endpoint = "https://" + endpoint;
+  const bucket = String(e.BOOKS_S3_BUCKET || "").trim()
+    .replace(/^["']|["']$/g, "");
+  // Tolerate endpoint pasted with bucket in host or path, and derive
+  // region from B2 host (s3.<region>.backblazeb2.com) so a wrong or
+  // missing BOOKS_S3_REGION cannot break SigV4.
+  let region = String(e.BOOKS_S3_REGION || "").trim() || "auto";
+  try {
+    const u = new URL(endpoint);
+    if (bucket && u.hostname.startsWith(bucket + "."))
+      u.hostname = u.hostname.slice(bucket.length + 1);
+    if (bucket && u.pathname.replace(/\/+$/, "") === "/" + bucket)
+      u.pathname = "/";
+    const m = /^s3\.([a-z]+-[a-z]+-\d+)\.backblazeb2\.com$/
+      .exec(u.hostname);
+    if (m) region = m[1];
+    endpoint = u.origin + u.pathname.replace(/\/+$/, "");
+  } catch (err) { /* isConfigured reports it */ }
   return {
     endpoint,
-    region: String(e.BOOKS_S3_REGION || "").trim() || "auto",
-    bucket: String(e.BOOKS_S3_BUCKET || "").trim(),
+    region,
+    bucket,
     accessKey: String(e.BOOKS_S3_ACCESS_KEY || "").trim(),
     secret: String(e.BOOKS_S3_SECRET || "").trim(),
     projectId: String(e.FIREBASE_PROJECT_ID || "").trim() ||
@@ -1566,6 +1583,9 @@ async function booksHandler(req, res) {
   }
 
   const config = getConfig();
+  if (action === "status") {
+    return res.status(200).json({ configured: isConfigured(config) });
+  }
   const authHeader = String(
     (req.headers && (req.headers.authorization ||
                      req.headers.Authorization)) || "");
