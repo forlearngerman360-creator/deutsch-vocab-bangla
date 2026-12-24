@@ -66,11 +66,13 @@ globalThis.fetch = async (url, opts = {}) => {
         "<IsTruncated>false</IsTruncated></ListBucketResult>");
     if ((opts.method || "GET") === "HEAD") {
       headCalls++;
-      // upload-init probe: not there yet; admin-download: exists.
-      return headCalls === 1
-        ? new Response(null, { status: 404 })
-        : new Response(null, { status: 200,
-            headers: { "content-length": "1000" } });
+      // 1: upload-init probe, not there yet. 2: admin-download with
+      // a B2 key lacking listFiles -> HEAD 403 though the book
+      // exists. 3+: normal 200.
+      if (headCalls === 1) return new Response(null, { status: 404 });
+      if (headCalls === 2) return new Response(null, { status: 403 });
+      return new Response(null, { status: 200,
+        headers: { "content-length": "1000" } });
     }
     if (opts.headers && opts.headers.range)
       return new Response(pdfBytes.subarray(0, 4), { status: 206,
@@ -175,8 +177,14 @@ r = await worker.fetch(req("/api/books", { method: "POST", headers: admin,
   body: JSON.stringify({ action: "admin-download",
     key: "books/" + HASH + ".pdf" }) }), ENV);
 j = await r.json();
-ok("admin-download presigned", r.status === 200 && j.size === 1000 &&
+ok("admin-download presigned despite HEAD 403 (no listFiles)",
+  r.status === 200 && j.size === null &&
   j.url.includes("X-Amz-Signature="));
+r = await worker.fetch(req("/api/books", { method: "POST", headers: admin,
+  body: JSON.stringify({ action: "admin-download", hash: HASH }) }), ENV);
+j = await r.json();
+ok("admin-download presigned HEAD 200 size", r.status === 200 &&
+  j.size === 1000 && j.url.includes("X-Amz-Signature="));
 r = await worker.fetch(req("/api/books", { method: "POST", headers: admin,
   body: JSON.stringify({ action: "admin-download", hash: HASH,
     offset: 0, length: 4 }) }), ENV);

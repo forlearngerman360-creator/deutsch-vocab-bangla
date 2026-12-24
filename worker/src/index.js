@@ -1714,15 +1714,22 @@ async function booksHandler(req, res) {
         return res.status(206).send(buf);
       }
       // Full download: short-lived presigned URL (no 100MB+ body
-      // buffered in the Worker).
+      // buffered in the Worker). A B2 key without listFiles gets
+      // 403 from HEAD even for an existing object (same quirk the
+      // upload paths already tolerate), so treat 403 as "exists"
+      // and presign anyway; a truly missing object then fails at
+      // download time. Size is unknown in that case (null, or the
+      // caller-supplied size from admin-list when valid).
       const head = await headObject(config, key);
-      if (head.status !== 200) {
+      if (head.status !== 200 && head.status !== 403) {
         return res.status(404).json({ error: "not_found" });
       }
       const url = await presignUrl({ method: "GET", key,
         expiresIn: DOWNLOAD_EXPIRES, config });
+      const size = head.status === 200 ? head.size
+        : (validSize(body.size) ? body.size : null);
       return res.status(200).json(
-        { url, key, hash, size: head.size, expiresIn: DOWNLOAD_EXPIRES });
+        { url, key, hash, size, expiresIn: DOWNLOAD_EXPIRES });
     } catch (e) {
       return res.status(502).json({ error: "upstream_error",
         detail: String((e && e.message) || "unknown").slice(0, 80) });
