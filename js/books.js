@@ -46,6 +46,8 @@ import { normalizeUsername, usernameProblem } from "./social.js";
 import { createSharedBooksClient } from "./shared-books.js";
 import { ALLANGO_BOOKS } from "./allango-media.js";
 import { ALLANGO_HOTSPOTS } from "./allango-hotspots.js";
+import { BILDWOERTERBUCH_HOTSPOTS } from "./bildwoerterbuch-hotspots.js";
+import { WORDS } from "./data.js";
 
 // ---------- Public shelf config (free/open books only) ----------
 // Goethe-Institut Wortlisten: free official exam word lists published
@@ -2645,7 +2647,91 @@ function openPracticePanel(kind, bookPage) {
       c.textContent=`${Math.floor(n/60)}:${String(n%60).padStart(2,"0")}`;
       if(n<=0||box.classList.contains("hidden")){clearInterval(iv);tb.disabled=false;}},1000);});
 }
+
+// Bildwörterbuch: printed word labels are quietly clickable (soft
+// dotted underline + tiny dot, NO pulsing/light bar) and open a
+// small in-reader word card from the Library dataset.
+export function isBildwoerterbuch(title) {
+  const t = String(title || "").toLowerCase();
+  return t.includes("bildw") && (t.includes("1000") || t.includes("1 000"));
+}
+const WORD_BY_ID = new Map(WORDS.map((w) => [w.id, w]));
+export function bildwoerterbuchWord(id) { return WORD_BY_ID.get(id) || null; }
+function extraExample(w) {
+  if (w.type === "noun" && w.article) {
+    const cap = w.article[0].toUpperCase() + w.article.slice(1);
+    return { de: `${cap} ${w.word} ist für mich wichtig.`,
+      bn: `${w.meaning.split(";")[0]} আমার জন্য গুরুত্বপূর্ণ।` };
+  }
+  if (w.type === "verb" && !w.word.includes("sich") && !w.separable)
+    return { de: `Ich möchte heute ${w.word}.`,
+      bn: `আমি আজ ${w.meaning.split(";")[0]} চাই।` };
+  return null;
+}
+export function wordCardExamples(w) {
+  const exs = (Array.isArray(w.examples) && w.examples.length)
+    ? w.examples.map((e) => ({ de: e.de, bn: e.bn }))
+    : (w.example ? [{ de: w.example, bn: w.exampleBn || "" }] : []);
+  const extra = extraExample(w);
+  if (extra && exs.length < 3 && !exs.some((e) => e.de === extra.de))
+    exs.push(extra);
+  return exs.slice(0, 3);
+}
+function openWordCard(w) {
+  const overlay = $("book-reader"); if (!overlay || !w) return;
+  let box = $("book-media-player");
+  if (!box) { box = document.createElement("div"); box.id = "book-media-player";
+    box.className = "book-media-player hidden"; overlay.appendChild(box); }
+  mediaPlayerSeq++;
+  const art = w.article
+    ? `<span class="bw-art bw-art-${w.article}">${w.article}</span>` : "";
+  const exs = wordCardExamples(w).map((e) => `
+    <li><span lang="de">${esc(e.de)}</span>
+      <button class="bw-speak" type="button" data-speak-text="${esc(e.de)}"
+        aria-label="বাক্যটা শোনো">🔊</button><br><small>${esc(e.bn)}</small></li>`).join("");
+  box.className = "book-media-player bw-word-card";
+  box.innerHTML = `
+    <div class="book-media-player-head">
+      <strong>${art} <span lang="de">${esc(w.word)}</span>
+        <small>${esc(w.level)} · ${esc(w.label || w.type)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</small></strong>
+      <button class="bw-speak" type="button"
+        data-speak-text="${esc((w.article ? w.article + " " : "") + w.word)}"
+        aria-label="উচ্চারণ শোনো">🔊</button>
+      <button class="book-media-close" type="button" aria-label="বন্ধ করো">✕</button>
+    </div>
+    <p class="bw-meaning">${esc(w.meaning)}${w.english ? ` <small lang="en">· ${esc(w.english)}</small>` : ""}</p>
+    <ul class="bw-examples">${exs}</ul>
+    <button class="bw-ask" type="button" data-ask-word="${esc(w.id)}"
+      data-ask-source="library">🦜 Ask Tia</button>`;
+  box.querySelector(".book-media-close")
+    .addEventListener("click", stopMediaPlayer);
+}
+function addBildwoerterbuchHotspots(slot, pdfPage) {
+  if (!isBildwoerterbuch(reader.title)) return false;
+  const spots = BILDWOERTERBUCH_HOTSPOTS[String(pdfPage)];
+  if (!spots) return true;
+  for (const [x, y, wdt, h, id] of spots) {
+    const w = bildwoerterbuchWord(id); if (!w) continue;
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "bw-word-spot";
+    b.style.left = `${Math.max(0, x - 0.004) * 100}%`;
+    b.style.top = `${Math.max(0, y - 0.004) * 100}%`;
+    b.style.width = `${(wdt + 0.008) * 100}%`;
+    b.style.height = `${(h + 0.01) * 100}%`;
+    b.setAttribute("aria-label",
+      `${w.article ? w.article + " " : ""}${w.word} — অর্থ দেখো`);
+    b.title = `${w.article ? w.article + " " : ""}${w.word}`;
+    for (const ev of ["pointerdown", "pointerup", "touchstart"])
+      b.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    b.addEventListener("click", (e) => {
+      e.stopPropagation(); e.preventDefault(); openWordCard(w);
+    });
+    slot.appendChild(b);
+  }
+  return true;
+}
 function addHotspots(slot, pdfPage) {
+  if (addBildwoerterbuchHotspots(slot, pdfPage)) return;
   const book=allangoBookForTitle(reader.title); if(!book||!pdfPage) return;
   const bookPage=pdfPage-book.pdfPageOffset;
   const spots=(ALLANGO_HOTSPOTS[book.key]||{})[bookPage]; if(!spots) return;
