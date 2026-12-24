@@ -44,8 +44,9 @@ service cloud.firestore {
 
     // Admin = the account that owns @alamin. Resolved live from
     // usernames/alamin, never a hardcoded uid, so it follows the
-    // username claim. TOTP unlock is a client-side second gate;
-    // these rules are the real enforcement for every admin write.
+    // username claim. The hidden admin page additionally requires
+    // an emailed verification link to the admin Gmail before it
+    // unlocks; these rules are the real enforcement for writes.
     function isAdmin() {
       return request.auth != null
         && exists(/databases/$(database)/documents/usernames/alamin)
@@ -664,19 +665,6 @@ service cloud.firestore {
         && validCover(request.resource.data);
       allow delete: if request.auth != null
         && (isAdmin() || resource.data.requestedBy == request.auth.uid);
-    }
-
-    // Admin TOTP secret: ONLY the admin account, only its own doc.
-    match /adminSecurity/{uid} {
-      allow read, write: if isAdmin() && request.auth.uid == uid
-        && (request.method == 'get' || request.method == 'delete'
-            || (request.resource.data.keys().hasOnly(
-                  ['totpSecret', 'createdAt'])
-                && request.resource.data.totpSecret is string
-                && request.resource.data.totpSecret.matches(
-                     '^[A-Z2-7]{16,64}$')
-                && request.resource.data.createdAt is int
-                && request.resource.data.createdAt > 0));
     }
 
     // Announcements: admin writes, signed-in users read.

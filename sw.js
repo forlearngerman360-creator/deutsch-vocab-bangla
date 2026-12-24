@@ -3,7 +3,7 @@
 // website update reaches the installed app on next launch; cache is only
 // an offline fallback. Images/fonts: stale-while-revalidate.
 // API calls, Firebase and auth are never cached.
-const VERSION = "dw-v26";
+const VERSION = "dw-v27";
 const SHELL_CACHE = VERSION + "-shell";
 const RUNTIME_CACHE = VERSION + "-runtime";
 
@@ -55,7 +55,9 @@ self.addEventListener("activate", (event) => {
 });
 
 function isNeverCache(url) {
-  return url.pathname.startsWith("/api/") ||
+  return url.pathname === "/admin.html" ||
+    url.pathname === "/js/admin.js" ||
+    url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/__/") ||
     url.hostname.includes("firebase") ||
     url.hostname.includes("googleapis.com/identitytoolkit") ||

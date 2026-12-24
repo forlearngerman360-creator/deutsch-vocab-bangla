@@ -152,6 +152,33 @@ export async function resetPassword(email) {
   return "Demo mode-এ reset email যায় না। Firebase connect করলে email-এ reset link যাবে।";
 }
 
+// ---------- Admin email verification (hidden admin page) ----------
+// Firebase email-link (passwordless) sign-in: a one-time link is
+// emailed to the admin Gmail; opening it proves control of that
+// inbox. Requires "Email link (passwordless sign-in)" enabled under
+// Firebase Console > Authentication > Sign-in method > Email/Password.
+// There is no mail sender in this project for a 6-digit code, so the
+// emailed link is the verification (same proof: inbox control).
+export async function sendEmailSignInLink(email, url) {
+  if (!FIREBASE_MODE) throw new Error("Demo mode-এ email verification নেই।");
+  const { auth, authMod } = await loadFirebase();
+  await authMod.sendSignInLinkToEmail(auth, email.trim().toLowerCase(), {
+    url, handleCodeInApp: true,
+  });
+}
+export async function isEmailSignInLink(url) {
+  if (!FIREBASE_MODE) return false;
+  const { auth, authMod } = await loadFirebase();
+  return authMod.isSignInWithEmailLink(auth, url);
+}
+export async function completeEmailSignInLink(email, url) {
+  if (!FIREBASE_MODE) throw new Error("Demo mode-এ email verification নেই।");
+  const { auth, authMod } = await loadFirebase();
+  const cred = await authMod.signInWithEmailLink(
+    auth, email.trim().toLowerCase(), url);
+  const u = cred.user;
+  return { uid: u.uid, email: u.email || "" };
+}
 export async function signOutUser() {
   if (FIREBASE_MODE) {
     const { auth, authMod } = await loadFirebase();
@@ -447,20 +474,6 @@ export async function listAllSharedBooks(deps) {
   const snap = await fsMod.getDocs(fsMod.collection(db, "sharedBooks"));
   return snap.docs.map((d) => ({ hash: d.id, ...d.data() }))
     .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
-}
-// Admin TOTP secret: adminSecurity/{uid}, rules allow ONLY the
-// admin account (usernames/alamin uid) to read/write its own doc.
-// TOTP verification is client-side, so the secret must be readable
-// by the admin client; it is never shown to anyone else and every
-// privileged Firestore write is still rules-checked as admin uid.
-export async function getAdminSecurity(uid, deps) {
-  const { db, fsMod } = await bookDb(deps);
-  const snap = await fsMod.getDoc(fsMod.doc(db, "adminSecurity", uid));
-  return snap.exists() ? snap.data() : null;
-}
-export async function putAdminSecurity(uid, data, deps) {
-  const { db, fsMod } = await bookDb(deps);
-  await fsMod.setDoc(fsMod.doc(db, "adminSecurity", uid), data);
 }
 // Announcements: admin writes, signed-in users read active ones.
 export async function listAnnouncements(deps) {

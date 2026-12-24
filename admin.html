@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Deutsch Tia — Admin</title>
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+  :root { color-scheme: light; --green:#0a5c2e; --green2:#22c55e;
+    --ink:#14231a; --muted:#5b6f62; --line:#dce8df; --gold:#fbbf24;
+    --red:#dc2626; --card:#ffffff; --bg:#f2f8f3; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI",
+    Roboto, "Noto Sans Bengali", sans-serif; background:
+    radial-gradient(700px 380px at 85% -80px, rgba(34,197,94,.22), transparent 60%),
+    radial-gradient(560px 320px at -120px 30%, rgba(251,191,36,.16), transparent 60%),
+    var(--bg); color:var(--ink); min-height:100dvh; }
+  .stripe { height:5px; background:linear-gradient(90deg,#111 0 33%,
+    var(--red) 33% 66%, var(--gold) 66% 100%); }
+  .wrap { max-width:920px; margin:0 auto; padding:22px 16px 60px; }
+  header.top { display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    margin:10px 0 20px; }
+  header.top img { width:46px; height:46px; border-radius:13px; }
+  header.top h1 { font-size:1.35rem; margin:0; }
+  header.top .sub { color:var(--muted); font-weight:650; font-size:.9rem; }
+  .spacer { flex:1; }
+  .card { background:var(--card); border:1px solid var(--line);
+    border-radius:20px; padding:20px; box-shadow:0 10px 30px rgba(10,92,46,.08);
+    margin-bottom:16px; }
+  .center { text-align:center; max-width:520px; margin:8vh auto 0; }
+  .big-icon { font-size:2.8rem; }
+  .muted { color:var(--muted); font-weight:600; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .tab { border:1px solid var(--line); background:#fff; color:var(--ink);
+    border-radius:999px; padding:9px 15px; font:inherit; font-weight:750;
+    cursor:pointer; min-height:42px; }
+  .tab:hover { border-color:var(--green2); }
+  .tab.active { background:linear-gradient(135deg,var(--green),var(--green2));
+    color:#fff; border-color:transparent; }
+  .btn { border:1px solid var(--line); background:#fff; color:var(--ink);
+    border-radius:12px; padding:10px 16px; font:inherit; font-weight:750;
+    cursor:pointer; min-height:44px; }
+  .btn-primary { background:linear-gradient(135deg,var(--green),var(--green2));
+    color:#fff; border-color:transparent; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .btn-small { padding:7px 12px; min-height:38px; font-size:.92rem; }
+  input[type=email], input[type=password], input[type=text] {
+    width:100%; border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; font:inherit; margin:6px 0 12px; background:#fff; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .row input { flex:1; min-width:200px; margin:0; }
+  .list { display:grid; gap:12px; }
+  .item { display:flex; gap:14px; align-items:flex-start; background:#fff;
+    border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .item .cover { width:52px; flex:0 0 52px; aspect-ratio:1000/1414;
+    border-radius:8px; background:#e7f4ea; display:grid; place-items:center;
+    font-size:1.5rem; overflow:hidden; }
+  .item .cover img { width:100%; height:100%; object-fit:cover; }
+  .item .body { flex:1; min-width:0; display:grid; gap:3px; }
+  .item h3 { margin:0; font-size:1rem; overflow-wrap:anywhere; }
+  .meta { color:var(--muted); font-weight:650; font-size:.9rem; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .msg-error { background:#fef2f2; border:1px solid #fecaca; color:#991b1b;
+    border-radius:12px; padding:11px 14px; font-weight:650; }
+  .msg-ok { background:#f0fdf4; border:1px solid #bbf7d0; color:#166534;
+    border-radius:12px; padding:11px 14px; font-weight:650; }
+  h2.sec { margin:18px 0 10px; font-size:1.05rem; }
+  h2.sec:first-child { margin-top:0; }
+  .stat-grid { display:grid; gap:12px;
+    grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:16px;
+    padding:16px; }
+  .stat .v { font-size:1.5rem; font-weight:850; color:var(--green); }
+  .stat .k { color:var(--muted); font-weight:700; }
+  @media (max-width:560px) { .wrap{padding:14px 12px 48px} .card{padding:16px} }
+</style>
+</head>
+<body>
+<div class="stripe"></div>
+<div class="wrap">
+  <header class="top" id="admin-head" style="display:none">
+    <img src="/icons/icon-192.png" alt="">
+    <div>
+      <h1>🛡️ Deutsch Tia Admin</h1>
+      <div class="sub">শুধু @alamin-এর জন্য</div>
+    </div>
+    <div class="spacer"></div>
+    <div id="admin-top-actions" class="row"></div>
+  </header>
+  <main id="admin-app"><div class="card center" aria-label="Denied">
+    <div class="big-icon">🚫</div>
+  </div></main>
+</div>
+<script src="/firebase-config.js"></script>
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>
