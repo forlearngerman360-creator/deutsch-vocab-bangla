@@ -41,7 +41,7 @@ import {
 } from "./auth.js";
 import { normalizeUsername, usernameProblem } from "./social.js";
 import { createSharedBooksClient } from "./shared-books.js";
-import { ALLANGO_NETZWERK_A1 } from "./allango-netzwerk-a1.js";
+import { ALLANGO_BOOKS } from "./allango-media.js";
 
 // ---------- Public shelf config (free/open books only) ----------
 // Goethe-Institut Wortlisten: free official exam word lists published
@@ -1835,44 +1835,174 @@ function wireSharing(user, shelf) {
 }
 
 
-// ---------- Allango media (Netzwerk neu A1 Kursbuch) ----------
-// Free publisher media index only: items deep-link to Allango in a
-// new tab; nothing is downloaded, copied or rehosted by this site.
+// ---------- Allango media (Netzwerk neu A1/A2/B1) ----------
+// Free publisher media index only. Playback streams INSIDE the
+// reader: at play time we ask Allango's public asset-access API
+// (/api/asset/access/public/<type>/<assetId>, CORS *) for a signed
+// stream URL and play it from the publisher — nothing is
+// downloaded, copied or rehosted by this site, and no external tab
+// opens for audio/video. Exercise (html) and PDF items open in an
+// in-reader iframe of the signed URL; plain external links (no
+// asset stream) are the only items that leave the site.
+export function allangoBookForTitle(title) {
+  const t = String(title || "").toLowerCase()
+    .replace(/ü/g, "u").replace(/[^a-z0-9]+/g, " ");
+  if (!t.includes("netzwerk") || t.includes("glossar")) return null;
+  const level = ["a1", "a2", "b1"].find((l) =>
+    new RegExp(`(^| )${l}( |$)`).test(t) || t.includes(` ${l} `));
+  if (!level) return null;
+  const kind = (t.includes("ubungsbuch") || t.includes("arbeitsbuch") ||
+    t.includes("workbook")) ? "ubungsbuch" : "kursbuch";
+  const key = `${level}-${kind}`;
+  return ALLANGO_BOOKS[key] ? { key, ...ALLANGO_BOOKS[key] } : null;
+}
 export function isNetzwerkA1Kursbuch(title) {
-  const t = String(title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ");
-  return t.includes("netzwerk") && t.includes("a1") &&
-    !t.includes("ubungsbuch") && !t.includes("übungsbuch") &&
-    !t.includes("glossar");
+  const b = allangoBookForTitle(title);
+  return !!b && b.key === "a1-kursbuch";
 }
-export function allangoBookPages(pdfPages) {
-  return (pdfPages || []).map((n) => n - ALLANGO_NETZWERK_A1.pdfPageOffset)
-    .filter((n) => n >= 1 && n <= 144);
+export function allangoBookPages(book, pdfPages) {
+  if (!book) return [];
+  return (pdfPages || []).map((n) => n - book.pdfPageOffset)
+    .filter((n) => n >= 1 && n <= book.maxPage);
 }
-export function allangoItemsForPages(bookPages) {
+export function allangoItemsForPages(book, bookPages) {
+  if (!book) return [];
   const wanted = new Set(bookPages || []);
-  return ALLANGO_NETZWERK_A1.items
+  return book.items
     .filter((it) => wanted.has(it[0]))
     .map(([page, type, title, desc, assetId, url]) =>
       ({ page, type, title, desc, assetId, url }));
 }
-export function allangoItemUrl(item) {
-  if (item.type === "link" && item.url) return item.url;
-  return `${ALLANGO_NETZWERK_A1.productUrl}?page=${item.page}`;
+export function allangoAccessUrl(item) {
+  return "https://www.allango.net/api/asset/access/public/" +
+    `${encodeURIComponent(item.type)}/${item.assetId}`;
 }
 let mediaPanelPage = null; // null = follow current spread
+let mediaPanelSig = ""; // skip re-render when nothing changed (zoom/pan/flip churn)
+let mediaPlayerSeq = 0;
+function stopMediaPlayer() {
+  mediaPlayerSeq++;
+  const box = $("book-media-player");
+  if (!box) return;
+  box.querySelectorAll("audio,video").forEach((m) => {
+    try { m.pause(); m.removeAttribute("src"); m.load(); } catch {}
+  });
+  box.classList.add("hidden");
+  box.innerHTML = "";
+}
+async function openMediaPlayer(item) {
+  const overlay = $("book-reader");
+  if (!overlay) return;
+  let box = $("book-media-player");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "book-media-player";
+    box.className = "book-media-player hidden";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Media player");
+    overlay.appendChild(box);
+  }
+  const seq = ++mediaPlayerSeq;
+  const isAv = item.type === "audio" || item.type === "video";
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="book-media-player-head">
+      <strong>${esc(item.title)}${item.desc ? ` <small>${esc(item.desc)}</small>` : ""}</strong>
+      <button class="book-media-close" type="button" aria-label="Player বন্ধ করো">✕</button>
+    </div>
+    <div class="book-media-player-body"><p class="book-media-empty">লোড হচ্ছে…</p></div>`;
+  box.querySelector(".book-media-close")
+    .addEventListener("click", stopMediaPlayer);
+  let url = item.url || "";
+  if (!url) {
+    try {
+      const res = await fetch(allangoAccessUrl(item));
+      if (!res.ok) throw new Error("access_failed");
+      url = (await res.json()).url || "";
+    } catch { url = ""; }
+  }
+  if (seq !== mediaPlayerSeq) return;
+  const body = box.querySelector(".book-media-player-body");
+  if (!url) {
+    body.innerHTML = `<p class="book-media-empty">এটা এখন চালানো গেল না।
+      <a href="${esc(allangoBookForTitle(reader.title)?.productUrl || "#")}"
+        target="_blank" rel="noopener noreferrer">Allango-তে খোলো ↗</a></p>`;
+    return;
+  }
+  if (!isAv) {
+    body.innerHTML = `<iframe class="book-media-frame" src="${esc(url)}"
+      title="${esc(item.title)}" loading="lazy"></iframe>`;
+    return;
+  }
+  const tag = item.type;
+  body.innerHTML = `
+    <${tag} class="book-media-av" src="${esc(url)}" preload="auto"
+      ${tag === "video" ? "playsinline" : ""}></${tag}>
+    <div class="book-media-controls">
+      <button type="button" class="book-media-play" aria-label="Play/Pause">▶</button>
+      <input type="range" class="book-media-seek" min="0" max="1000" value="0"
+        aria-label="Seek">
+      <span class="book-media-time">0:00 / 0:00</span>
+      <span class="book-media-speeds">${[0.5, 0.75, 1, 1.25, 1.5].map((r) =>
+        `<button type="button" data-rate="${r}"
+          class="${r === 1 ? "on" : ""}">${r}×</button>`).join("")}</span>
+    </div>`;
+  const media = body.querySelector(".book-media-av");
+  const playBtn = body.querySelector(".book-media-play");
+  const seek = body.querySelector(".book-media-seek");
+  const time = body.querySelector(".book-media-time");
+  const fmt = (sec) => {
+    sec = Math.max(0, Math.floor(sec || 0));
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  };
+  const sync = () => {
+    playBtn.textContent = media.paused ? "▶" : "⏸";
+    if (media.duration && document.activeElement !== seek)
+      seek.value = Math.round((media.currentTime / media.duration) * 1000);
+    time.textContent = `${fmt(media.currentTime)} / ${fmt(media.duration)}`;
+  };
+  playBtn.addEventListener("click", () =>
+    media.paused ? media.play() : media.pause());
+  media.addEventListener("click", () =>
+    media.paused ? media.play() : media.pause());
+  ["play", "pause", "timeupdate", "loadedmetadata", "ended"]
+    .forEach((ev) => media.addEventListener(ev, sync));
+  seek.addEventListener("input", () => {
+    if (media.duration) media.currentTime = (seek.value / 1000) * media.duration;
+  });
+  body.querySelectorAll("[data-rate]").forEach((b) =>
+    b.addEventListener("click", () => {
+      media.playbackRate = Number(b.dataset.rate);
+      body.querySelectorAll("[data-rate]").forEach((x) =>
+        x.classList.toggle("on", x === b));
+    }));
+  media.play().catch(() => sync());
+}
 function renderMediaPanel() {
   const panel = $("book-media-panel");
   const btn = $("book-media-btn");
-  const match = reader.open && isNetzwerkA1Kursbuch(reader.title);
-  if (btn) btn.classList.toggle("hidden", !match);
+  const book = reader.open ? allangoBookForTitle(reader.title) : null;
+  if (btn) btn.classList.toggle("hidden", !book);
   if (!panel) return;
-  if (!match) { panel.classList.add("hidden"); return; }
-  if (panel.classList.contains("hidden")) return;
+  if (!book) { panel.classList.add("hidden"); stopMediaPlayer(); return; }
   const spread = reader.total
     ? spreadPages(reader.page, reader.total, isSpread()) : [reader.page];
-  const current = allangoBookPages(spread);
+  const current = allangoBookPages(book, spread);
   const pages = mediaPanelPage != null ? [mediaPanelPage] : current;
-  const items = allangoItemsForPages(pages);
+  const items = allangoItemsForPages(book, pages);
+  // Button always shows the current book page(s) + media count, in
+  // spread, mobile and zoomed states alike (panel/player live on
+  // the overlay, outside the zoomed stage transform).
+  if (btn) btn.textContent = current.length
+    ? `🎧 Media · পৃষ্ঠা ${current.map((n) => bn(n)).join("–")}` +
+      (allangoItemsForPages(book, current).length
+        ? ` (${bn(allangoItemsForPages(book, current).length)})` : "")
+    : "🎧 Media";
+  if (panel.classList.contains("hidden")) return;
+  const sig = [book.key, pages.join(","), reader.page,
+    panel.classList.contains("hidden")].join("|");
+  if (sig === mediaPanelSig && panel.innerHTML) return;
+  mediaPanelSig = sig;
   const icon = { audio: "🎧", video: "🎬", link: "🔗", html: "✏️", pdf: "📄" };
   panel.innerHTML = `
     <div class="book-media-head">
@@ -1880,31 +2010,37 @@ function renderMediaPanel() {
       <button class="book-media-close" type="button" aria-label="Media বন্ধ করো">✕</button>
     </div>
     <label class="book-media-pick">অন্য পৃষ্ঠা
-      <input type="number" min="1" max="144" inputmode="numeric"
+      <input type="number" min="1" max="${book.maxPage}" inputmode="numeric"
         value="${mediaPanelPage != null ? mediaPanelPage : (current[0] || "")}"
         aria-label="বইয়ের কোন পৃষ্ঠার media দেখবে">
       <button type="button" class="book-media-go">দেখো</button>
       ${mediaPanelPage != null ? '<button type="button" class="book-media-now">এই পৃষ্ঠা</button>' : ""}
     </label>
     <div class="book-media-list">
-      ${items.length ? items.map((it) => `
-        <a class="book-media-item" href="${esc(allangoItemUrl(it))}"
-           target="_blank" rel="noopener noreferrer">
+      ${items.length ? items.map((it, i) => `
+        <button type="button" class="book-media-item" data-media-idx="${i}">
           <span aria-hidden="true">${icon[it.type] || "•"}</span>
           <span><strong>${esc(it.title)}</strong>
           ${it.desc ? `<small>${esc(it.desc)}</small>` : ""}</span>
-          <span aria-hidden="true">↗</span>
-        </a>`).join("")
+          <span aria-hidden="true">${it.type === "link" && it.url ? "↗" : "▶"}</span>
+        </button>`).join("")
       : '<p class="book-media-empty">এই পৃষ্ঠায় কোনো media নেই।</p>'}
     </div>
-    <p class="book-media-note">Audio/video Allango-তে খুলবে (publisher-এর free media)।</p>`;
+    <p class="book-media-note">এখানেই play হবে (publisher-এর free media)।</p>`;
   panel.querySelector(".book-media-close").addEventListener("click", () => {
-    panel.classList.add("hidden"); mediaPanelPage = null;
+    panel.classList.add("hidden"); mediaPanelPage = null; mediaPanelSig = "";
   });
+  panel.querySelectorAll("[data-media-idx]").forEach((el) =>
+    el.addEventListener("click", () => {
+      const it = items[Number(el.dataset.mediaIdx)];
+      if (it.type === "link" && it.url) {
+        window.open(it.url, "_blank", "noopener,noreferrer");
+      } else openMediaPlayer(it);
+    }));
   const go = () => {
     const n = Math.floor(Number(panel.querySelector("input").value));
     if (Number.isFinite(n)) {
-      mediaPanelPage = Math.max(1, Math.min(144, n));
+      mediaPanelPage = Math.max(1, Math.min(book.maxPage, n));
       renderMediaPanel();
     }
   };
@@ -2239,6 +2375,7 @@ async function openReader({ key, legacyKey = "", title, loadBytes,
 }
 
 function closeReader({ instant = false } = {}) {
+  stopMediaPlayer();
   const { overlay, book } = readerEls();
   if (!reader.open && (!overlay || overlay.classList.contains("hidden")))
     return;
@@ -2895,7 +3032,7 @@ function wireReader() {
     els.overlay.appendChild(panel);
     btn.addEventListener("click", () => {
       panel.classList.toggle("hidden");
-      mediaPanelPage = null;
+      mediaPanelPage = null; mediaPanelSig = "";
       renderMediaPanel();
     });
   }
@@ -2924,8 +3061,22 @@ function wireReader() {
   });
   document.addEventListener("keydown", (e) => {
     if (!reader.open) return;
-    if (e.target === els.jump || (e.target && e.target.closest && e.target.closest("#book-media-panel"))) return;
-    if (e.key === "Escape") closeReader();
+    if (e.target === els.jump || (e.target && e.target.closest &&
+        e.target.closest("#book-media-panel,#book-media-player"))) {
+      if (e.key === "Escape") {
+        const pl = $("book-media-player");
+        if (pl && !pl.classList.contains("hidden")) stopMediaPlayer();
+      }
+      return;
+    }
+    if (e.key === "Escape") {
+      const pl = $("book-media-player");
+      const pn = $("book-media-panel");
+      if (pl && !pl.classList.contains("hidden")) stopMediaPlayer();
+      else if (pn && !pn.classList.contains("hidden")) {
+        pn.classList.add("hidden"); mediaPanelPage = null; mediaPanelSig = "";
+      } else closeReader();
+    }
     else if (e.key === "ArrowRight") { e.preventDefault(); goNext(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); goPrev(); }
   });
@@ -3172,7 +3323,8 @@ function wireReader() {
 
 // Small test surface (reader/cache regression tests); not used by UI.
 export const __booksTest = {
-  openReader, closeReader, seedBookCache, storeBookBytes,
+  openReader, closeReader, renderMediaPanel, updateReaderControls,
+  setZoom, resetZoom, readerObj: reader, seedBookCache, storeBookBytes,
   cachedBookBytes, clearPrivateBookCache, generateCoverFromDoc,
   readerState: () => ({
     open: reader.open, key: reader.key, cacheKey: reader.cacheKey,

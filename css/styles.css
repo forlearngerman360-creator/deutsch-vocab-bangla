@@ -3504,3 +3504,17 @@ body.book-reader-open { overflow: hidden; }
 .book-media-item span:nth-child(2){flex:1;display:grid}
 .book-media-item small{opacity:.75}
 .book-media-empty,.book-media-note{opacity:.8;font-size:.88rem}
+.book-media-item{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}
+.book-media-player{position:absolute;left:50%;transform:translateX(-50%);bottom:92px;z-index:40;width:min(680px,calc(100vw - 24px));padding:14px;border-radius:18px;background:rgba(10,26,17,.96);color:#eafff1;border:1px solid rgba(255,255,255,.18);box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.book-media-player-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.book-media-player-head small{opacity:.75;font-weight:400}
+.book-media-av{width:100%;max-height:52vh;border-radius:12px;background:#000}
+audio.book-media-av{height:0;min-height:0;background:transparent}
+.book-media-controls{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.book-media-play{width:44px;height:44px;border-radius:50%;border:0;background:#22c55e;color:#062b16;font-size:1.05rem;cursor:pointer;flex:none}
+.book-media-seek{flex:1;min-width:120px;accent-color:#22c55e}
+.book-media-time{font-variant-numeric:tabular-nums;font-size:.88rem;opacity:.9}
+.book-media-speeds{display:flex;gap:4px}
+.book-media-speeds button{padding:6px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#eafff1;cursor:pointer;font-size:.82rem}
+.book-media-speeds button.on{background:#22c55e;color:#062b16;font-weight:700;border-color:#22c55e}
+.book-media-frame{width:100%;height:min(62vh,560px);border:0;border-radius:12px;background:#fff}
