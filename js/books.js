@@ -518,11 +518,6 @@ let shareUsernameDraft = "";
 // Firestore rules enforce who may approve.
 export const ADMIN_USERNAME = "alamin";
 let myPublicRequests = {}; // hash -> request doc
-let bulkSelectMode = false;
-let bulkSelected = new Set(); // book ids, max BULK_PUBLIC_MAX
-let bulkBusy = false;
-let bulkNotice = "";
-let bulkResults = []; // { title, ok, label } per submitted book
 let publicSharedBooks = null; // null = not loaded yet
 let publicSharedLoading = false;
 let announcementsCache = null; // active announcements for Books banner
@@ -537,29 +532,6 @@ export function publicRequestMenuState(request) {
   if (status === "unpublished")
     return { status, label: "🌍 আবার প্রকাশের আবেদন করো", canRequest: true };
   return { status: "", label: "🌍 সবার জন্য প্রকাশের আবেদন", canRequest: true };
-}
-export const BULK_PUBLIC_MAX = 10;
-// Why a book can / cannot join a bulk public application.
-// Only the real uploader of a shared book, and only when it is not
-// already pending or published (request approved or direct publish).
-export function bulkPublicEligibility(book, uid, request) {
-  if (!book || book.source !== "shared")
-    return { ok: false, reason: "shared store-এ ready হলে আবেদন করা যাবে" };
-  if (!bookPermissions(book, uid).isUploader)
-    return { ok: false, reason: "শুধু uploader আবেদন করতে পারবে" };
-  if (book.public || (request && request.status === "approved"))
-    return { ok: false, reason: "✅ সবার জন্য প্রকাশিত" };
-  if (request && request.status === "pending")
-    return { ok: false, reason: "⏳ আবেদন pending আছে" };
-  return { ok: true, reason: "" };
-}
-export function toggleBulkSelection(selected, id, max = BULK_PUBLIC_MAX) {
-  const next = new Set(selected || []);
-  if (next.has(id)) { next.delete(id); return { selected: next, error: "" }; }
-  if (next.size >= max)
-    return { selected: next, error: `একসাথে সর্বোচ্চ ${max}টা বই বেছে নেওয়া যাবে।` };
-  next.add(id);
-  return { selected: next, error: "" };
 }
 let myBooksLoadSeq = 0; // stale shelf loads never overwrite newer ones
 
@@ -1071,11 +1043,6 @@ export function resetBooks() {
   coverTargetBookId = "";
   shareUsernameDraft = "";
   myPublicRequests = {};
-  bulkSelectMode = false;
-  bulkSelected = new Set();
-  bulkBusy = false;
-  bulkNotice = "";
-  bulkResults = [];
   publicSharedBooks = null;
   publicSharedLoading = false;
   announcementsCache = null;
@@ -1097,7 +1064,6 @@ export function renderBooks() {
     b.addEventListener("click", () => {
       shelfTab = b.dataset.booksTab;
       confirmDeleteId = ""; renameId = "";
-      bulkSelectMode = false; bulkSelected = new Set();
       renderBooks();
     }));
   if (shelfTab === "public") renderPublicShelf(user);
@@ -1106,14 +1072,13 @@ export function renderBooks() {
 
 function bookCardHtml({ cover, coverThumb = "", coverRatioMilli = 1414,
     title, meta, lastPage, actions, menu = "", extra = "",
-    menuOpen = false, select = "" }) {
+    menuOpen = false }) {
   const thumb = isValidCoverDataUrl(coverThumb)
     ? `<div class="book-cover has-thumb" aria-hidden="true"
         style="aspect-ratio: 1000 / ${coverRatioMilliOf({ coverRatioMilli })}">
         <img src="${coverThumb}" alt="" loading="lazy"></div>`
     : `<div class="book-cover" aria-hidden="true"><span>${esc(cover)}</span></div>`;
   return `<article class="book-card book-row${menuOpen ? " menu-open" : ""}">
-    ${select}
     ${thumb}
     <div class="book-card-body">
       <h3 class="book-title">${esc(title)}</h3>
@@ -1163,52 +1128,6 @@ async function requestPublicBook(user, book) {
     shelfError = "আবেদনটা পাঠানো গেল না। আবার চেষ্টা করো।";
   }
   openMenuBookId = "";
-  renderBooks();
-}
-
-// Bulk: up to BULK_PUBLIC_MAX own books in one go. Each book still
-// gets its own publicRequests/{hash} doc, so rules stay unchanged.
-// Pending/published/recipient books are skipped, never re-sent.
-async function submitBulkPublicRequests(user) {
-  if (bulkBusy || !bulkSelected.size) return;
-  const chosen = (myBooks || []).filter((b) => bulkSelected.has(b.id))
-    .slice(0, BULK_PUBLIC_MAX);
-  bulkBusy = true;
-  bulkNotice = "";
-  bulkResults = [];
-  renderBooks();
-  let sent = 0, skipped = 0, failed = 0;
-  for (const book of chosen) {
-    const elig = bulkPublicEligibility(
-      book, user.uid, myPublicRequests[book.hash]);
-    if (!elig.ok) {
-      skipped += 1;
-      bulkResults.push({ title: book.title, ok: false,
-        label: `বাদ গেছে — ${elig.reason}` });
-      bulkSelected.delete(book.id);
-      continue;
-    }
-    const data = publicRequestData(user, book);
-    try {
-      await putPublicRequest(book.hash, data);
-      myPublicRequests[book.hash] = { hash: book.hash, ...data };
-      sent += 1;
-      bulkResults.push({ title: book.title, ok: true,
-        label: "⏳ আবেদন পাঠানো হয়েছে (pending)" });
-      bulkSelected.delete(book.id);
-    } catch (e) {
-      failed += 1;
-      bulkResults.push({ title: book.title, ok: false,
-        label: "❌ পাঠানো গেল না, আবার চেষ্টা করো" });
-    }
-  }
-  bulkBusy = false;
-  if (!bulkSelected.size) bulkSelectMode = false;
-  bulkNotice = `🌍 ${bn(sent)}টা বইয়ের আবেদন পাঠানো হয়েছে` +
-    (skipped ? ` · ${bn(skipped)}টা বাদ গেছে (pending/প্রকাশিত)` : "") +
-    (failed ? ` · ${bn(failed)}টা পাঠানো যায়নি` : "") +
-    "। Approve হলেই সবার জন্য আসবে।";
-  deps.showToast(bulkNotice);
   renderBooks();
 }
 
@@ -1290,35 +1209,6 @@ function renderPublicShelf(user) {
     }));
 }
 
-function bulkBarHtml(user) {
-  if (!myBooks || myBooksOwner !== user.uid || !myBooks.length) return "";
-  const eligible = myBooks.filter((b) => bulkPublicEligibility(
-    b, user.uid, myPublicRequests[b.hash]).ok);
-  if (!bulkSelectMode) {
-    if (!eligible.length) return "";
-    return `<div class="books-bulk-bar">
-      <button class="btn btn-ghost btn-small" type="button" id="bulk-start">
-        🌍 একসাথে সবার জন্য আবেদন (সর্বোচ্চ ${bn(BULK_PUBLIC_MAX)}টা)</button>
-      <span class="muted">${bn(eligible.length)}টা বই আবেদনের জন্য ready</span>
-    </div>`;
-  }
-  const count = bulkSelected.size;
-  return `<div class="books-bulk-bar select-mode" role="region"
-      aria-label="একসাথে আবেদনের জন্য বই বেছে নাও">
-    <strong>🌍 বই বেছে নাও: ${bn(count)}/${bn(BULK_PUBLIC_MAX)}টা</strong>
-    <button class="btn btn-ghost btn-small" type="button" id="bulk-select-all"
-      ${bulkBusy ? "disabled" : ""}>সব বেছে নাও</button>
-    <button class="btn btn-ghost btn-small" type="button" id="bulk-clear"
-      ${bulkBusy || !count ? "disabled" : ""}>Clear</button>
-    <button class="btn btn-primary btn-small" type="button" id="bulk-submit"
-      ${bulkBusy || !count ? "disabled" : ""}>${bulkBusy
-        ? "আবেদন পাঠানো হচ্ছে…" : `🌍 ${bn(count)}টা বইয়ের আবেদন পাঠাও`}</button>
-    <button class="btn btn-ghost btn-small" type="button" id="bulk-cancel"
-      ${bulkBusy ? "disabled" : ""}>বাতিল</button>
-    <span class="muted">Pending/প্রকাশিত বই বেছে নেওয়া যাবে না।</span>
-  </div>`;
-}
-
 function renderMyShelf(user) {
   const shelf = $("books-shelf");
   if (!shelf) return;
@@ -1371,16 +1261,8 @@ function renderMyShelf(user) {
       migrationState.owner === user.uid ? `
     <p class="muted books-migration" role="status">📚 পুরনো বইগুলো ready হচ্ছে… ${bn(migrationState.done)}/${bn(migrationState.total)}</p>` : "";
   const incomingHtml = incomingSharesHtml(user);
-  const bulkHtml = bulkBarHtml(user);
-  const bulkResultsHtml = bulkResults.length ? `<div class="books-bulk-results" role="status">
-      ${bulkNotice ? `<p class="books-bulk-notice">${esc(bulkNotice)}</p>` : ""}
-      <ul>${bulkResults.map((r) =>
-        `<li>${r.ok ? "✅" : "⚠️"} ${esc(r.title)} — ${esc(r.label)}</li>`).join("")}</ul>
-      <button class="btn btn-ghost btn-small" type="button" id="bulk-results-close">বন্ধ করো</button>
-    </div>` : "";
   shelf.innerHTML =
-    uploadHtml + migrationHtml + undoHtml + incomingHtml +
-    bulkHtml + bulkResultsHtml + listHtml;
+    uploadHtml + migrationHtml + undoHtml + incomingHtml + listHtml;
   wireMyShelf(user);
 }
 
@@ -1394,12 +1276,6 @@ function myBookCard(b) {
     b.pages ? `${bn(b.pages)} পৃষ্ঠা` : "",
     b.size ? formatBookSize(b.size, bn) : "",
     date ? `যোগ করেছো ${esc(date)}` : "",
-    b.source === "shared" && cardPerms.isUploader
-      ? (b.public ? "✅ সবার জন্য প্রকাশিত"
-        : myPublicRequests[b.hash]
-          ? publicRequestMenuState(myPublicRequests[b.hash]).label
-              .replace("🌍 আবার প্রকাশের আবেদন করো", "↩️ আবেদন আবার করা যাবে")
-          : "") : "",
   ].filter(Boolean).join(" · ");
   let extra = "";
   if (renameId === b.id && cardPerms.canRename) {
@@ -1449,21 +1325,7 @@ function myBookCard(b) {
     uid: (deps.getUser() || {}).uid || "", id: b.id, hash: b.hash,
   });
   const cachedCover = coverCache.get(identity);
-  let select = "";
-  if (bulkSelectMode) {
-    const uid = (deps.getUser() || {}).uid || "";
-    const elig = bulkPublicEligibility(b, uid, myPublicRequests[b.hash]);
-    const checked = bulkSelected.has(b.id);
-    select = `<label class="book-select${elig.ok ? "" : " disabled"}"
-        title="${esc(elig.ok ? "আবেদনের জন্য বেছে নাও" : elig.reason)}">
-      <input type="checkbox" data-bulk-select="${esc(b.id)}"
-        ${checked ? "checked" : ""} ${elig.ok && !bulkBusy ? "" : "disabled"}
-        aria-label="${esc(b.title)} আবেদনের জন্য বেছে নাও">
-      ${elig.ok ? "" : `<span class="book-select-reason">${esc(elig.reason)}</span>`}
-    </label>`;
-  }
   return bookCardHtml({
-    select,
     cover: "📕",
     coverThumb: b.cover || (cachedCover ? cachedCover.cover : ""),
     coverRatioMilli: b.coverRatioMilli ||
@@ -1525,54 +1387,6 @@ async function loadMyBooks(uid) {
 
 function wireMyShelf(user) {
   const shelf = $("books-shelf");
-  const bulkStart = $("bulk-start");
-  if (bulkStart) bulkStart.addEventListener("click", () => {
-    bulkSelectMode = true;
-    bulkSelected = new Set();
-    bulkResults = []; bulkNotice = "";
-    openMenuBookId = "";
-    renderBooks();
-  });
-  const bulkCancel = $("bulk-cancel");
-  if (bulkCancel) bulkCancel.addEventListener("click", () => {
-    bulkSelectMode = false;
-    bulkSelected = new Set();
-    renderBooks();
-  });
-  const bulkClear = $("bulk-clear");
-  if (bulkClear) bulkClear.addEventListener("click", () => {
-    bulkSelected = new Set();
-    renderBooks();
-  });
-  const bulkAll = $("bulk-select-all");
-  if (bulkAll) bulkAll.addEventListener("click", () => {
-    bulkSelected = new Set((myBooks || [])
-      .filter((b) => bulkPublicEligibility(
-        b, user.uid, myPublicRequests[b.hash]).ok)
-      .slice(0, BULK_PUBLIC_MAX).map((b) => b.id));
-    renderBooks();
-  });
-  const bulkSubmit = $("bulk-submit");
-  if (bulkSubmit) bulkSubmit.addEventListener("click", () =>
-    submitBulkPublicRequests(user));
-  const bulkClose = $("bulk-results-close");
-  if (bulkClose) bulkClose.addEventListener("click", () => {
-    bulkResults = []; bulkNotice = "";
-    renderBooks();
-  });
-  shelf.querySelectorAll("[data-bulk-select]").forEach((box) =>
-    box.addEventListener("change", () => {
-      const book = (myBooks || []).find((b) => b.id === box.dataset.bulkSelect);
-      if (!book) { renderBooks(); return; }
-      if (box.checked && !bulkPublicEligibility(
-          book, user.uid, myPublicRequests[book.hash]).ok) {
-        renderBooks(); return;
-      }
-      const out = toggleBulkSelection(bulkSelected, book.id);
-      bulkSelected = out.selected;
-      if (out.error) deps.showToast(out.error);
-      renderBooks();
-    }));
   const fileInput = $("book-file-input");
   const uploadBtn = $("book-upload-btn");
   if (uploadBtn && fileInput) uploadBtn.addEventListener("click", () => {
