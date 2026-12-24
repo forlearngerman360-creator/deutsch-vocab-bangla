@@ -1096,6 +1096,20 @@ async function loadMyBooks(uid) {
 
 function wireMyShelf(user) {
   const shelf = $("books-shelf");
+  const fileInput = $("book-file-input");
+  const uploadBtn = $("book-upload-btn");
+  if (uploadBtn && fileInput) uploadBtn.addEventListener("click", () => {
+    fileInput.value = "";
+    fileInput.click();
+  });
+  if (fileInput) fileInput.addEventListener("change", () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (file) addMyBook(user, file);
+  });
+  const uploadCancel = $("book-upload-cancel");
+  if (uploadCancel) uploadCancel.addEventListener("click", () => {
+    if (uploading) { uploading.cancelled = true; renderBooks(); }
+  });
   const undo = $("book-delete-undo");
   if (undo) undo.addEventListener("click", () => {
     if (!pendingDelete) return;
