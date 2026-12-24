@@ -38,6 +38,11 @@ import {
   listShelfBooks, putShelfBook, updateShelfBook, deleteShelfBook,
   createBookShare, listIncomingBookShares,
   updateBookShare, lookupUsername,
+  getPublicRequest, putPublicRequest, updatePublicRequest,
+  listMyPublicRequests, listPublicRequests, setSharedBookPublic,
+  listPublicSharedBooks, listAllSharedBooks, getAdminSecurity,
+  putAdminSecurity, listAnnouncements, putAnnouncement,
+  deleteAnnouncement, fetchLeaderboard,
 } from "./auth.js";
 import { normalizeUsername, usernameProblem } from "./social.js";
 import { createSharedBooksClient } from "./shared-books.js";
@@ -510,6 +515,84 @@ let sharePickerBookId = "";
 let openMenuBookId = ""; // book row whose ⋯ menu (right side) is open
 let coverTargetBookId = ""; // book whose cover image is being picked
 let shareUsernameDraft = "";
+// Public-book approval: my requests by hash, approved public books,
+// and the admin panel (only @alamin). Admin is resolved by checking
+// usernames/alamin -> uid against the signed-in uid, never by name
+// alone; the Firestore rules enforce the same check server-side.
+export const ADMIN_USERNAME = "alamin";
+let myPublicRequests = {}; // hash -> request doc
+let publicSharedBooks = null; // null = not loaded yet
+let publicSharedLoading = false;
+let adminState = { uid: "", isAdmin: false, checked: false,
+  requests: null, busyHash: "", error: "", section: "approvals",
+  allBooks: null, users: null, announcements: null,
+  totp: null, // null unknown | {configured:bool}
+  setupSecret: "", unlockError: "", announcementDraft: "" };
+let announcementsCache = null; // active announcements for Books banner
+// TOTP (RFC 6238, SHA-1, 30s, 6 digits) — authenticator apps.
+export function base32Encode(bytes) {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0, val = 0, out = "";
+  for (const b of bytes) {
+    val = (val << 8) | b; bits += 8;
+    while (bits >= 5) { out += A[(val >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += A[(val << (5 - bits)) & 31];
+  return out;
+}
+export function base32Decode(str) {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const clean = String(str || "").toUpperCase().replace(/[^A-Z2-7]/g, "");
+  let bits = 0, val = 0; const out = [];
+  for (const ch of clean) {
+    val = (val << 5) | A.indexOf(ch); bits += 5;
+    if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return new Uint8Array(out);
+}
+export async function totpCode(secretBase32, timeMs = Date.now()) {
+  const counter = Math.floor(timeMs / 30000);
+  const msg = new Uint8Array(8);
+  let c = counter;
+  for (let i = 7; i >= 0; i--) { msg[i] = c & 255; c = Math.floor(c / 256); }
+  const key = await crypto.subtle.importKey("raw",
+    base32Decode(secretBase32), { name: "HMAC", hash: "SHA-1" },
+    false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, msg));
+  const off = sig[sig.length - 1] & 15;
+  const code = ((sig[off] & 127) << 24) | (sig[off + 1] << 16) |
+    (sig[off + 2] << 8) | sig[off + 3];
+  return String(code % 1000000).padStart(6, "0");
+}
+export async function verifyTotp(secretBase32, code, timeMs = Date.now()) {
+  const clean = String(code || "").replace(/\D/g, "");
+  if (clean.length !== 6) return false;
+  for (const drift of [-30000, 0, 30000])
+    if (await totpCode(secretBase32, timeMs + drift) === clean)
+      return true;
+  return false;
+}
+export const ADMIN_UNLOCK_MS = 15 * 60 * 1000;
+export function adminUnlockValid(unlock, uid, now = Date.now()) {
+  return Boolean(unlock && uid && unlock.uid === uid &&
+    Number(unlock.until) > now);
+}
+export function publicRequestMenuState(request) {
+  const status = request && request.status;
+  if (status === "pending")
+    return { status, label: "⏳ প্রকাশের আবেদন pending", canRequest: false };
+  if (status === "approved")
+    return { status, label: "✅ সবার জন্য প্রকাশিত", canRequest: false };
+  if (status === "rejected")
+    return { status, label: "🌍 আবার প্রকাশের আবেদন করো", canRequest: true };
+  if (status === "unpublished")
+    return { status, label: "🌍 আবার প্রকাশের আবেদন করো", canRequest: true };
+  return { status: "", label: "🌍 সবার জন্য প্রকাশের আবেদন", canRequest: true };
+}
+export function isAdminAccount(username, uid, adminUid) {
+  return Boolean(uid && adminUid && uid === adminUid &&
+    String(username || "").toLowerCase() === ADMIN_USERNAME);
+}
 let myBooksLoadSeq = 0; // stale shelf loads never overwrite newer ones
 
 const $ = (id) => document.getElementById(id);
@@ -1019,18 +1102,32 @@ export function resetBooks() {
   openMenuBookId = "";
   coverTargetBookId = "";
   shareUsernameDraft = "";
+  myPublicRequests = {};
+  publicSharedBooks = null;
+  publicSharedLoading = false;
+  adminState = { uid: "", isAdmin: false, checked: false,
+    requests: null, busyHash: "", error: "", section: "approvals",
+    allBooks: null, users: null, announcements: null, totp: null,
+    setupSecret: "", unlockError: "", announcementDraft: "" };
+  announcementsCache = null;
+  if (shelfTab === "admin") shelfTab = "mine";
 }
 
 export function renderBooks() {
   const box = $("books-content");
   if (!box || !deps) return;
   const user = deps.getUser();
+  ensureAdminState(user);
   box.innerHTML = `
     <div class="books-tabs" role="tablist" aria-label="বইয়ের shelf">
       <button class="books-tab${shelfTab === "public" ? " active" : ""}" data-books-tab="public"
         type="button" role="tab" aria-selected="${shelfTab === "public"}">🌍 সবার জন্য বই</button>
       <button class="books-tab${shelfTab === "mine" ? " active" : ""}" data-books-tab="mine"
         type="button" role="tab" aria-selected="${shelfTab === "mine"}">📖 আমার বই</button>
+      ${adminState.isAdmin && user && adminState.uid === user.uid
+        ? `<button class="books-tab${shelfTab === "admin" ? " active" : ""}" data-books-tab="admin"
+        type="button" role="tab" aria-selected="${shelfTab === "admin"}">🛡️ Admin panel${adminPendingCount()
+          ? ` (${bn(adminPendingCount())})` : ""}</button>` : ""}
     </div>
     <div id="books-shelf"></div>`;
   box.querySelectorAll("[data-books-tab]").forEach((b) =>
@@ -1039,7 +1136,9 @@ export function renderBooks() {
       confirmDeleteId = ""; renameId = "";
       renderBooks();
     }));
-  if (shelfTab === "public") renderPublicShelf();
+  if (shelfTab === "public") renderPublicShelf(user);
+  else if (shelfTab === "admin" && adminState.isAdmin)
+    renderAdminPanel(user);
   else renderMyShelf(user);
 }
 
@@ -1064,7 +1163,519 @@ function bookCardHtml({ cover, coverThumb = "", coverRatioMilli = 1414,
   </article>`;
 }
 
-function renderPublicShelf() {
+// ---------- Public approval + Admin panel ----------
+// Only @alamin is admin: resolved via usernames/alamin -> uid and
+// compared with the signed-in uid (rules enforce the same). Every
+// panel entry additionally needs a TOTP code (authenticator app);
+// unlock lasts 15 minutes in sessionStorage, lock button clears it,
+// 5 wrong codes lock attempts for 5 minutes (localStorage).
+function adminPendingCount() {
+  return (adminState.requests || [])
+    .filter((r) => r.status === "pending").length;
+}
+function ensureAdminState(user) {
+  if (!user || !FIREBASE_MODE) return;
+  if (adminState.uid === user.uid && adminState.checked) return;
+  if (adminState.uid === user.uid && adminState.checking) return;
+  adminState.uid = user.uid;
+  adminState.checking = true;
+  const uid = user.uid;
+  (async () => {
+    let isAdmin = false;
+    try {
+      const found = await lookupUsername(ADMIN_USERNAME);
+      const username = deps.getProgress() &&
+        deps.getProgress().username;
+      isAdmin = isAdminAccount(username, uid, found && found.uid);
+    } catch (e) { isAdmin = false; }
+    if (adminState.uid !== uid) return;
+    adminState.isAdmin = isAdmin;
+    adminState.checked = true;
+    adminState.checking = false;
+    if (isAdmin) loadAdminRequests(uid);
+    if (deps.getUser() && deps.getUser().uid === uid) renderBooks();
+  })();
+}
+async function loadAdminRequests(uid) {
+  try {
+    const rows = await listPublicRequests();
+    if (adminState.uid !== uid) return;
+    adminState.requests = rows;
+    if (shelfTab === "admin") renderBooks();
+    else renderBooks(); // pending badge on Admin tab
+  } catch (e) { /* rules not published yet: panel shows error on open */ }
+}
+function adminUnlock() {
+  try {
+    return JSON.parse(sessionStorage.getItem("dw-admin-unlock") || "null");
+  } catch (e) { return null; }
+}
+function setAdminUnlock(uid) {
+  try {
+    sessionStorage.setItem("dw-admin-unlock", JSON.stringify(
+      { uid, until: Date.now() + ADMIN_UNLOCK_MS }));
+  } catch (e) { /* private mode: unlock lasts this render only */ }
+  adminState.sessionUnlockedUntil = Date.now() + ADMIN_UNLOCK_MS;
+}
+function lockAdmin() {
+  try { sessionStorage.removeItem("dw-admin-unlock"); } catch (e) {}
+  adminState.sessionUnlockedUntil = 0;
+  adminState.setupSecret = "";
+  renderBooks();
+}
+function adminUnlocked(user) {
+  return adminUnlockValid(adminUnlock(), user.uid) ||
+    (adminState.sessionUnlockedUntil || 0) > Date.now();
+}
+function totpAttemptState() {
+  try {
+    return JSON.parse(localStorage.getItem("dw-admin-totp") || "{}");
+  } catch (e) { return {}; }
+}
+function recordTotpAttempt(ok) {
+  const s = totpAttemptState();
+  if (ok) { s.fails = 0; s.lockedUntil = 0; }
+  else {
+    s.fails = (s.fails || 0) + 1;
+    if (s.fails >= 5) { s.lockedUntil = Date.now() + 5 * 60 * 1000; s.fails = 0; }
+  }
+  try { localStorage.setItem("dw-admin-totp", JSON.stringify(s)); }
+  catch (e) {}
+  return s;
+}
+
+async function requestPublicBook(user, book) {
+  const perms = bookPermissions(book, user.uid);
+  if (book.source !== "shared" || !perms.isUploader) {
+    shelfError = "শুধু যে বই upload করেছে সে-ই প্রকাশের আবেদন করতে পারবে।";
+    renderBooks(); return;
+  }
+  const existing = myPublicRequests[book.hash];
+  const state = publicRequestMenuState(existing);
+  if (!state.canRequest) { renderBooks(); return; }
+  const username = (deps.getProgress() &&
+    deps.getProgress().username) || "";
+  const data = {
+    title: String(book.title || "বই").slice(0, 120),
+    size: Math.floor(book.size) || 1,
+    pages: Math.floor(book.pages) || 0,
+    requestedBy: user.uid,
+    username: String(username).slice(0, 20),
+    status: "pending",
+    createdAt: Date.now(),
+    reviewedAt: 0,
+    reviewedBy: "",
+    ...(isValidCoverDataUrl(book.cover)
+      ? { cover: book.cover,
+          coverRatioMilli: coverRatioMilliOf(book) } : {}),
+  };
+  try {
+    await putPublicRequest(book.hash, data);
+    myPublicRequests[book.hash] = { hash: book.hash, ...data };
+    deps.showToast("প্রকাশের আবেদন পাঠানো হয়েছে 🌍 Admin approve করলেই সবার জন্য আসবে।");
+  } catch (e) {
+    shelfError = "আবেদনটা পাঠানো গেল না। আবার চেষ্টা করো।";
+  }
+  openMenuBookId = "";
+  renderBooks();
+}
+
+async function loadPublicSharedBooks(user) {
+  if (!user || publicSharedLoading || publicSharedBooks !== null) return;
+  publicSharedLoading = true;
+  try {
+    publicSharedBooks = await listPublicSharedBooks();
+  } catch (e) { publicSharedBooks = []; }
+  publicSharedLoading = false;
+  if (shelfTab === "public") renderBooks();
+}
+async function loadAnnouncements(user) {
+  if (!user || announcementsCache !== null) return;
+  announcementsCache = [];
+  try {
+    announcementsCache = (await listAnnouncements())
+      .filter((a) => a.active);
+  } catch (e) { announcementsCache = []; }
+  if (announcementsCache.length) renderBooks();
+}
+function announcementsHtml() {
+  if (!announcementsCache || !announcementsCache.length) return "";
+  return announcementsCache.map((a) =>
+    `<div class="books-undo" role="status"><span>📣 ${esc(a.text)}</span></div>`
+  ).join("");
+}
+
+function renderAdminPanel(user) {
+  const shelf = $("books-shelf");
+  if (!shelf || !user) return;
+  if (!adminUnlocked(user)) { renderAdminLock(user, shelf); return; }
+  const sections = [
+    ["approvals", "🌍 প্রকাশের আবেদন"],
+    ["books", "📚 সব বই"],
+    ["users", "👥 Users"],
+    ["stats", "📊 Stats"],
+    ["announce", "📣 Announcement"],
+  ];
+  let body = "";
+  if (adminState.section === "approvals") body = adminApprovalsHtml();
+  else if (adminState.section === "books") body = adminBooksHtml(user);
+  else if (adminState.section === "users") body = adminUsersHtml(user);
+  else if (adminState.section === "stats") body = adminStatsHtml(user);
+  else body = adminAnnounceHtml(user);
+  shelf.innerHTML = `
+    <div class="books-tabs" role="tablist" aria-label="Admin sections">
+      ${sections.map(([key, label]) =>
+        `<button class="books-tab${adminState.section === key ? " active" : ""}"
+          type="button" data-admin-section="${key}">${label}${
+          key === "approvals" && adminPendingCount()
+            ? ` (${bn(adminPendingCount())})` : ""}</button>`).join("")}
+      <button class="books-tab" type="button" data-admin-lock>🔒 Lock</button>
+    </div>
+    ${adminState.error
+      ? `<p class="msg error books-error">${esc(adminState.error)}</p>` : ""}
+    ${body}`;
+  shelf.querySelectorAll("[data-admin-section]").forEach((b) =>
+    b.addEventListener("click", () => {
+      adminState.section = b.dataset.adminSection;
+      adminState.error = "";
+      renderBooks();
+    }));
+  const lock = shelf.querySelector("[data-admin-lock]");
+  if (lock) lock.addEventListener("click", lockAdmin);
+  wireAdminActions(user, shelf);
+}
+
+function renderAdminLock(user, shelf) {
+  const attempts = totpAttemptState();
+  const locked = (attempts.lockedUntil || 0) > Date.now();
+  if (adminState.totp === null) {
+    adminState.totp = { configured: null };
+    getAdminSecurity(user.uid).then((doc) => {
+      adminState.totp = { configured: Boolean(doc && doc.totpSecret),
+        secret: doc && doc.totpSecret || "" };
+      if (shelfTab === "admin") renderBooks();
+    }).catch(() => {
+      adminState.totp = { configured: false, secret: "" };
+      if (shelfTab === "admin") renderBooks();
+    });
+  }
+  const configured = adminState.totp && adminState.totp.configured;
+  const setup = !configured && adminState.totp &&
+    adminState.totp.configured === false;
+  if (setup && !adminState.setupSecret) {
+    const bytes = new Uint8Array(20);
+    crypto.getRandomValues(bytes);
+    adminState.setupSecret = base32Encode(bytes);
+  }
+  const otpauth = setup
+    ? `otpauth://totp/DeutschTia:${ADMIN_USERNAME}?secret=${
+        adminState.setupSecret}&issuer=DeutschTia&digits=6&period=30`
+    : "";
+  shelf.innerHTML = `<div class="books-empty">
+    <div class="books-empty-icon">🛡️</div>
+    <h3>Admin verification</h3>
+    ${adminState.totp && adminState.totp.configured === null
+      ? `<p class="muted">Check হচ্ছে…</p>`
+      : setup ? `
+      <p class="muted">প্রথমবার setup: authenticator app-এ (Google Authenticator / Authy)
+      এই secret-টা যোগ করো, তারপর app-এর ৬ সংখ্যার code দিয়ে confirm করো।
+      Secret-টা কারো সাথে share করো না।</p>
+      <p class="book-meta" style="word-break:break-all"><strong>${
+        esc(adminState.setupSecret)}</strong></p>
+      <div id="admin-qr" style="display:grid;place-items:center;margin:10px"></div>
+      <p class="muted" style="word-break:break-all">${esc(otpauth)}</p>`
+      : `<p class="muted">Authenticator app-এর ৬ সংখ্যার code দাও।
+      Unlock ১৫ মিনিট থাকবে।</p>`}
+    ${locked ? `<p class="msg error">অনেকবার ভুল code হয়েছে। ৫ মিনিট পরে আবার চেষ্টা করো।</p>` : ""}
+    ${adminState.unlockError
+      ? `<p class="msg error">${esc(adminState.unlockError)}</p>` : ""}
+    <div class="book-actions" style="justify-content:center">
+      <input class="book-rename-input" id="admin-totp-code" inputmode="numeric"
+        autocomplete="one-time-code" maxlength="6" placeholder="৬ সংখ্যার code"
+        aria-label="Verification code" ${locked ? "disabled" : ""}>
+      <button class="btn btn-primary" type="button" id="admin-unlock-btn"
+        ${locked ? "disabled" : ""}>${setup ? "Setup confirm করো" : "Unlock করো"}</button>
+    </div></div>`;
+  if (setup && otpauth) loadAdminQr(otpauth);
+  const btn = $("admin-unlock-btn");
+  const input = $("admin-totp-code");
+  const submit = async () => {
+    const code = input ? input.value : "";
+    adminState.unlockError = "";
+    try {
+      if (setup) {
+        if (!(await verifyTotp(adminState.setupSecret, code))) {
+          recordTotpAttempt(false);
+          adminState.unlockError = "Code মেলেনি। App-এর নতুন code দিয়ে আবার চেষ্টা করো।";
+          renderBooks(); return;
+        }
+        await putAdminSecurity(user.uid, {
+          totpSecret: adminState.setupSecret, createdAt: Date.now(),
+        });
+        adminState.totp = { configured: true,
+          secret: adminState.setupSecret };
+        adminState.setupSecret = "";
+      } else {
+        const secret = adminState.totp && adminState.totp.secret;
+        if (!secret || !(await verifyTotp(secret, code))) {
+          recordTotpAttempt(false);
+          adminState.unlockError = "Code মেলেনি। আবার চেষ্টা করো।";
+          renderBooks(); return;
+        }
+      }
+      recordTotpAttempt(true);
+      setAdminUnlock(user.uid);
+      loadAdminRequests(user.uid);
+      renderBooks();
+    } catch (e) {
+      adminState.unlockError = "Verification করা গেল না। আবার চেষ্টা করো।";
+      renderBooks();
+    }
+  };
+  if (btn) btn.addEventListener("click", submit);
+  if (input) input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submit();
+  });
+}
+function loadAdminQr(text) {
+  // QR rendered locally by a CDN library; the secret never leaves
+  // this device (no QR web service is called).
+  const draw = () => {
+    const el = $("admin-qr");
+    if (el && window.QRCode && !el.childNodes.length)
+      new window.QRCode(el, { text, width: 180, height: 180 });
+  };
+  if (window.QRCode) { draw(); return; }
+  const s = document.createElement("script");
+  s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+  s.onload = draw;
+  document.head.appendChild(s);
+}
+
+function adminRequestCard(r, actions) {
+  return bookCardHtml({
+    cover: "📕",
+    coverThumb: isValidCoverDataUrl(r.cover) ? r.cover : "",
+    coverRatioMilli: r.coverRatioMilli || 1414,
+    title: r.title || "বই",
+    meta: [
+      r.username ? `@${esc(r.username)}` : "",
+      r.pages ? `${bn(r.pages)} পৃষ্ঠা` : "",
+      r.size ? formatBookSize(r.size, bn) : "",
+      `status: ${esc(r.status || "")}`,
+    ].filter(Boolean).join(" · "),
+    lastPage: 0, actions,
+  });
+}
+function adminApprovalsHtml() {
+  if (adminState.requests === null)
+    return `<p class="muted books-loading">আবেদনগুলো আনা হচ্ছে…</p>`;
+  const pending = adminState.requests.filter((r) => r.status === "pending");
+  const approved = adminState.requests.filter((r) => r.status === "approved");
+  const rest = adminState.requests.filter((r) =>
+    r.status !== "pending" && r.status !== "approved");
+  const btn = (action, r, label, cls = "btn-primary") =>
+    `<button class="btn ${cls} btn-small" type="button"
+      data-admin-action="${action}" data-hash="${esc(r.hash)}"
+      ${adminState.busyHash === r.hash ? "disabled" : ""}>${label}</button>`;
+  return `
+    <h3>⏳ Pending (${bn(pending.length)})</h3>
+    ${pending.length ? `<div class="books-list">${pending.map((r) =>
+      adminRequestCard(r,
+        btn("approve", r, "✅ Approve") + btn("reject", r, "❌ Reject", "btn-ghost")
+      )).join("")}</div>`
+      : `<p class="muted">কোনো pending আবেদন নেই।</p>`}
+    <h3 style="margin-top:18px">🌍 প্রকাশিত (${bn(approved.length)})</h3>
+    ${approved.length ? `<div class="books-list">${approved.map((r) =>
+      adminRequestCard(r, btn("unpublish", r, "🚫 Unpublish", "btn-ghost"))
+      ).join("")}</div>`
+      : `<p class="muted">এখনো কোনো বই প্রকাশিত হয়নি।</p>`}
+    ${rest.length ? `<h3 style="margin-top:18px">আগের সিদ্ধান্ত</h3>
+      <div class="books-list">${rest.map((r) =>
+        adminRequestCard(r, "")).join("")}</div>` : ""}`;
+}
+function adminBooksHtml(user) {
+  if (adminState.allBooks === null) {
+    adminState.allBooks = [];
+    listAllSharedBooks().then((rows) => {
+      adminState.allBooks = rows;
+      if (shelfTab === "admin") renderBooks();
+    }).catch(() => {
+      adminState.error = "বইয়ের list আনা গেল না।";
+      if (shelfTab === "admin") renderBooks();
+    });
+    return `<p class="muted books-loading">সব বই আনা হচ্ছে…</p>`;
+  }
+  if (!adminState.allBooks.length)
+    return `<p class="muted">কোনো shared বই নেই।</p>`;
+  return `<div class="books-list">${adminState.allBooks.map((b) =>
+    bookCardHtml({
+      cover: "📕",
+      coverThumb: isValidCoverDataUrl(b.cover) ? b.cover : "",
+      coverRatioMilli: b.coverRatioMilli || 1414,
+      title: b.title || "বই",
+      meta: [
+        b.public ? "🌍 সবার জন্য" : "🔒 private",
+        b.pages ? `${bn(b.pages)} পৃষ্ঠা` : "",
+        b.size ? formatBookSize(b.size, bn) : "",
+        `ref ${bn(b.refCount || 0)}`,
+      ].join(" · "),
+      lastPage: 0,
+      actions: b.public
+        ? `<button class="btn btn-ghost btn-small" type="button"
+            data-admin-action="unpublish-book" data-hash="${esc(b.hash)}"
+            ${adminState.busyHash === b.hash ? "disabled" : ""}>🚫 Unpublish</button>`
+        : "",
+    })).join("")}</div>`;
+}
+function adminUsersHtml(user) {
+  if (adminState.users === null) {
+    adminState.users = [];
+    const now = new Date();
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    const weekKey = monday.toISOString().slice(0, 10);
+    fetchLeaderboard(weekKey, 500).then((rows) => {
+      adminState.users = rows;
+      if (shelfTab === "admin") renderBooks();
+    }).catch(() => {
+      adminState.error = "Users আনা গেল না।";
+      if (shelfTab === "admin") renderBooks();
+    });
+    return `<p class="muted books-loading">Users আনা হচ্ছে…</p>`;
+  }
+  if (!adminState.users.length)
+    return `<p class="muted">এই সপ্তাহে leaderboard-এ কেউ নেই।</p>`;
+  return `<div class="books-list">${adminState.users.map((u, i) =>
+    bookCardHtml({
+      cover: "👤", title: `${bn(i + 1)}. ${u.name || "Student"}`,
+      meta: `${esc(u.level || "")} · এই সপ্তাহে ${bn(u.weeklyXp || 0)} XP · মোট ${bn(u.totalXp || 0)} XP`,
+      lastPage: 0, actions: "",
+    })).join("")}</div>
+    <p class="muted">শুধু leaderboard-এ থাকা user-রা (নাম/XP); email এখানে থাকে না।</p>`;
+}
+function adminStatsHtml(user) {
+  const books = adminState.allBooks;
+  const reqs = adminState.requests || [];
+  if (books === null) return adminBooksHtml(user);
+  const totalSize = books.reduce((n, b) => n + (b.size || 0), 0);
+  const rows = [
+    ["মোট shared বই", bn(books.length)],
+    ["সবার জন্য প্রকাশিত", bn(books.filter((b) => b.public).length)],
+    ["Pending আবেদন", bn(reqs.filter((r) => r.status === "pending").length)],
+    ["মোট আবেদন", bn(reqs.length)],
+    ["Storage (shared বই)", formatBookSize(totalSize, bn)],
+    ["Leaderboard users (এই সপ্তাহ)", adminState.users
+      ? bn(adminState.users.length) : "Users tab-এ দেখো"],
+  ];
+  return `<div class="books-list">${rows.map(([k, v]) =>
+    bookCardHtml({ cover: "📊", title: k, meta: esc(v),
+      lastPage: 0, actions: "" })).join("")}</div>`;
+}
+function adminAnnounceHtml(user) {
+  if (adminState.announcements === null) {
+    adminState.announcements = [];
+    listAnnouncements().then((rows) => {
+      adminState.announcements = rows;
+      if (shelfTab === "admin") renderBooks();
+    }).catch(() => {});
+    return `<p class="muted books-loading">Announcement আনা হচ্ছে…</p>`;
+  }
+  return `
+    <div class="books-upload">
+      <input class="book-rename-input" id="admin-announce-input" maxlength="300"
+        placeholder="সবার জন্য announcement লেখো…"
+        value="${esc(adminState.announcementDraft)}" aria-label="Announcement">
+      <button class="btn btn-primary" type="button" id="admin-announce-add">📣 Publish করো</button>
+    </div>
+    <div class="books-list">${adminState.announcements.map((a) =>
+      bookCardHtml({
+        cover: "📣", title: a.text || "",
+        meta: a.active ? "✅ active" : "বন্ধ",
+        lastPage: 0,
+        actions: `<button class="btn btn-ghost btn-small" type="button"
+          data-admin-action="announce-toggle" data-hash="${esc(a.id)}">
+          ${a.active ? "বন্ধ করো" : "চালু করো"}</button>
+          <button class="btn btn-ghost btn-small" type="button"
+          data-admin-action="announce-delete" data-hash="${esc(a.id)}">🗑️ মুছো</button>`,
+      })).join("") || `<p class="muted">কোনো announcement নেই।</p>`}</div>`;
+}
+
+async function adminAction(user, action, hash) {
+  if (!adminState.isAdmin || !adminUnlocked(user)) {
+    adminState.error = "আগে verification code দিয়ে unlock করো।";
+    renderBooks(); return;
+  }
+  adminState.busyHash = hash;
+  adminState.error = "";
+  renderBooks();
+  try {
+    if (action === "approve") {
+      await setSharedBookPublic(hash, true);
+      await updatePublicRequest(hash, { status: "approved",
+        reviewedAt: Date.now(), reviewedBy: user.uid });
+      publicSharedBooks = null;
+    } else if (action === "reject") {
+      await updatePublicRequest(hash, { status: "rejected",
+        reviewedAt: Date.now(), reviewedBy: user.uid });
+    } else if (action === "unpublish") {
+      await setSharedBookPublic(hash, false);
+      await updatePublicRequest(hash, { status: "unpublished",
+        reviewedAt: Date.now(), reviewedBy: user.uid });
+      publicSharedBooks = null;
+    } else if (action === "unpublish-book") {
+      await setSharedBookPublic(hash, false);
+      publicSharedBooks = null;
+      adminState.allBooks = null;
+      const req = (adminState.requests || [])
+        .find((r) => r.hash === hash && r.status === "approved");
+      if (req) await updatePublicRequest(hash, { status: "unpublished",
+        reviewedAt: Date.now(), reviewedBy: user.uid });
+    } else if (action === "announce-toggle" ||
+        action === "announce-delete") {
+      const a = (adminState.announcements || [])
+        .find((x) => x.id === hash);
+      if (a && action === "announce-toggle")
+        await putAnnouncement(hash, { ...a, active: !a.active });
+      if (action === "announce-delete") await deleteAnnouncement(hash);
+      adminState.announcements = null;
+      announcementsCache = null;
+    }
+    await loadAdminRequests(user.uid);
+  } catch (e) {
+    adminState.error = "কাজটা করা গেল না। Rules publish করা আছে কিনা check করো।";
+  }
+  adminState.busyHash = "";
+  renderBooks();
+}
+function wireAdminActions(user, shelf) {
+  shelf.querySelectorAll("[data-admin-action]").forEach((b) =>
+    b.addEventListener("click", () =>
+      adminAction(user, b.dataset.adminAction, b.dataset.hash)));
+  const add = $("admin-announce-add");
+  const input = $("admin-announce-input");
+  if (input) input.addEventListener("input", () => {
+    adminState.announcementDraft = input.value;
+  });
+  if (add) add.addEventListener("click", async () => {
+    const text = (input && input.value || "").trim().slice(0, 300);
+    if (!text || !adminUnlocked(user)) return;
+    try {
+      await putAnnouncement(
+        `a-${Date.now().toString(36)}`,
+        { text, active: true, createdAt: Date.now(),
+          createdBy: user.uid });
+      adminState.announcementDraft = "";
+      adminState.announcements = null;
+      announcementsCache = null;
+    } catch (e) {
+      adminState.error = "Announcement publish করা গেল না।";
+    }
+    renderBooks();
+  });
+}
+
+function renderPublicShelf(user) {
   const shelf = $("books-shelf");
   if (!shelf) return;
   if (!PUBLIC_BOOKS.length) {
@@ -1072,7 +1683,24 @@ function renderPublicShelf() {
       <h3>শীঘ্রই আসছে</h3><p class="muted">সবার জন্য ফ্রি বই এখানে আসবে।</p></div>`;
     return;
   }
-  shelf.innerHTML = `<div class="books-list">${PUBLIC_BOOKS.map((b) => {
+  loadPublicSharedBooks(user);
+  loadAnnouncements(user);
+  const approved = (publicSharedBooks || []).map((b) => bookCardHtml({
+    cover: "📕",
+    coverThumb: isValidCoverDataUrl(b.cover) ? b.cover : "",
+    coverRatioMilli: b.coverRatioMilli || 1414,
+    title: b.title || "বই",
+    meta: ["🌍 সবার জন্য", b.pages ? `${bn(b.pages)} পৃষ্ঠা` : "",
+      b.size ? formatBookSize(b.size, bn) : ""].filter(Boolean).join(" · "),
+    lastPage: lastPageOf(`public-shared:${b.hash}`),
+    actions: user
+      ? `<button class="btn btn-primary btn-small" type="button"
+          data-read-public-shared="${esc(b.hash)}">📖 পড়ো</button>`
+      : `<span class="muted">পড়তে login করো</span>`,
+  })).join("");
+  shelf.innerHTML = announcementsHtml() +
+    (approved ? `<div class="books-list" style="margin-bottom:12px">${approved}</div>` : "") +
+    `<div class="books-list">${PUBLIC_BOOKS.map((b) => {
     const cached = coverCache.get(
       bookIdentityKey({ source: "public", id: b.id }));
     return bookCardHtml({
@@ -1091,6 +1719,12 @@ function renderPublicShelf() {
     btn.addEventListener("click", () => {
       const book = PUBLIC_BOOKS.find((b) => b.id === btn.dataset.readPublic);
       if (book) openPublicBook(book);
+    }));
+  shelf.querySelectorAll("[data-read-public-shared]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const book = (publicSharedBooks || [])
+        .find((b) => b.hash === btn.dataset.readPublicShared);
+      if (book && user) openPublicSharedBook(user, book);
     }));
 }
 
@@ -1193,6 +1827,12 @@ function myBookCard(b) {
           data-share="${esc(b.id)}">🤝 বন্ধুকে বই পাঠাও</button>` : ""}
         ${perms.canCover ? `<button type="button" role="menuitem"
           data-cover="${esc(b.id)}">🖼️ প্রচ্ছদ বদলাও</button>` : ""}
+        ${b.source === "shared" && perms.isUploader ? (() => {
+          const st = publicRequestMenuState(myPublicRequests[b.hash]);
+          return `<button type="button" role="menuitem"
+            data-public-request="${esc(b.id)}"
+            ${st.canRequest ? "" : "disabled"}>${st.label}</button>`;
+        })() : ""}
         ${perms.canRename ? `<button type="button" role="menuitem" data-rename="${esc(b.id)}">✏️ নাম বদলাও</button>` : ""}
         <button type="button" role="menuitem" class="book-menu-danger"
           data-delete="${esc(b.id)}">🗑️ ${perms.isRecipient
@@ -1223,10 +1863,14 @@ function myBookCard(b) {
 async function loadMyBooks(uid) {
   const seq = ++myBooksLoadSeq;
   const user = deps.getUser();
-  const [fbResult, shelfResult] = await Promise.allSettled([
+  const [fbResult, shelfResult, reqResult] = await Promise.allSettled([
     listBooks(uid),
     listShelfBooks(uid),
+    listMyPublicRequests(uid),
   ]);
+  if (reqResult.status === "fulfilled")
+    myPublicRequests = Object.fromEntries(
+      reqResult.value.map((r) => [r.hash, r]));
   if (seq !== myBooksLoadSeq) return; // a newer load superseded this one
   if (!deps.getUser() || deps.getUser().uid !== uid) return;
   const fbBooks = fbResult.status === "fulfilled" ? fbResult.value : [];
@@ -1287,6 +1931,12 @@ function wireMyShelf(user) {
       coverTargetBookId = book.id;
       coverInput.value = "";
       coverInput.click();
+    }));
+  shelf.querySelectorAll("[data-public-request]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const book = (myBooks || [])
+        .find((b) => b.id === btn.dataset.publicRequest);
+      if (book) requestPublicBook(user, book);
     }));
   const uploadCancel = $("book-upload-cancel");
   if (uploadCancel) uploadCancel.addEventListener("click", () => {
@@ -2547,6 +3197,24 @@ async function openPublicBook(book) {
     key: identity, title: book.title,
     loadUrl: async () => proxyUrl,
     loadBytes: async (onProgress) => fetchBookBytes(proxyUrl, onProgress),
+  });
+}
+
+async function openPublicSharedBook(user, book) {
+  const identity = `public-shared:${book.hash}`;
+  await openReader({
+    key: identity, title: book.title || "বই",
+    loadUrl: async () => {
+      const presigned = await sharedBooksClient()
+        .presignDownload(book.hash);
+      if (!presigned || !presigned.url)
+        throw new Error("download_failed");
+      return presigned.url;
+    },
+    loadBytes: async (onProgress) =>
+      sharedBooksClient().downloadSharedBook(book.hash,
+        (done, total) =>
+          onProgress(total ? Math.round((done / total) * 100) : 50)),
   });
 }
 

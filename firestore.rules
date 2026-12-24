@@ -42,6 +42,23 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Admin = the account that owns @alamin. Resolved live from
+    // usernames/alamin, never a hardcoded uid, so it follows the
+    // username claim. TOTP unlock is a client-side second gate;
+    // these rules are the real enforcement for every admin write.
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/usernames/alamin)
+        && get(/databases/$(database)/documents/usernames/alamin)
+             .data.uid == request.auth.uid;
+    }
+    function validCover(data) {
+      return !('cover' in data)
+        || (data.cover is string && data.cover.size() <= 90000
+            && data.cover.matches(
+                 '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
 
@@ -159,7 +176,7 @@ service cloud.firestore {
         && request.resource.data.addedAt > 0
         && request.resource.data.refCount is int
         && request.resource.data.refCount >= 0
-        && request.resource.data['public'] is bool
+        && request.resource.data['public'] == false
         && (!('cover' in request.resource.data)
             || (request.resource.data.cover is string
                 && request.resource.data.cover.size() <= 90000
@@ -170,7 +187,9 @@ service cloud.firestore {
                 && request.resource.data.coverRatioMilli >= 200
                 && request.resource.data.coverRatioMilli <= 5000));
       // Only refCount may move (any signed-in user adding/removing the
-      // book from their shelf), and public only by whoever added it.
+      // book from their shelf), and public only by the admin
+      // (@alamin) after approving a publicRequests entry. Nobody
+      // can self-publish: create forces public == false.
       // Title/size/pages/addedBy/addedAt are immutable.
       allow update: if request.auth != null
         && request.resource.data.keys().hasOnly(
@@ -199,7 +218,7 @@ service cloud.firestore {
         && request.resource.data.refCount >= 0
         && request.resource.data['public'] is bool
         && (request.resource.data['public'] == resource.data['public']
-            || request.auth.uid == resource.data.addedBy)
+            || isAdmin())
         && request.resource.data.refCount >= resource.data.refCount - 1
         && request.resource.data.refCount <= resource.data.refCount + 1
         && ((request.resource.data.get('cover', '') ==
@@ -567,6 +586,115 @@ service cloud.firestore {
           && request.resource.data.createdAt is int
           && request.resource.data.createdAt > 0;
       }
+    }
+
+
+    // Public-book requests: uploader asks, admin decides.
+    match /publicRequests/{hash} {
+      allow read: if request.auth != null
+        && (isAdmin() || resource.data.requestedBy == request.auth.uid);
+      allow create: if request.auth != null
+        && hash.matches('^[a-f0-9]{64}$')
+        && request.resource.data.keys().hasOnly(
+             ['title', 'cover', 'coverRatioMilli', 'size', 'pages',
+              'requestedBy', 'username', 'status', 'createdAt',
+              'reviewedAt', 'reviewedBy'])
+        && request.resource.data.keys().hasAll(
+             ['title', 'size', 'pages', 'requestedBy', 'username',
+              'status', 'createdAt'])
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && exists(/databases/$(database)/documents/sharedBooks/$(hash))
+        && get(/databases/$(database)/documents/sharedBooks/$(hash))
+             .data.addedBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.size is int
+        && request.resource.data.size >= 1
+        && request.resource.data.size <= 524288000
+        && request.resource.data.pages is int
+        && request.resource.data.pages >= 0
+        && request.resource.data.pages <= 10000
+        && request.resource.data.username is string
+        && request.resource.data.username.size() <= 20
+        && (request.resource.data.username == ''
+            || (exists(/databases/$(database)/documents/usernames/$(request.resource.data.username))
+                && get(/databases/$(database)/documents/usernames/$(request.resource.data.username))
+                     .data.uid == request.auth.uid))
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > 0
+        && validCover(request.resource.data);
+      // Admin decides (pending -> approved/rejected, approved ->
+      // unpublished); uploader may re-request after reject/unpublish.
+      // Nothing else may change.
+      allow update: if request.auth != null
+        && request.resource.data.keys().hasOnly(
+             ['title', 'cover', 'coverRatioMilli', 'size', 'pages',
+              'requestedBy', 'username', 'status', 'createdAt',
+              'reviewedAt', 'reviewedBy'])
+        && request.resource.data.requestedBy == resource.data.requestedBy
+        && request.resource.data.username == resource.data.username
+        && ((isAdmin()
+             && ((resource.data.status == 'pending'
+                  && request.resource.data.status in ['approved', 'rejected'])
+                 || (resource.data.status == 'approved'
+                     && request.resource.data.status == 'unpublished'))
+             && request.resource.data.title == resource.data.title
+             && request.resource.data.size == resource.data.size
+             && request.resource.data.pages == resource.data.pages
+             && request.resource.data.createdAt == resource.data.createdAt
+             && request.resource.data.get('cover', '') ==
+                  resource.data.get('cover', ''))
+            || (resource.data.requestedBy == request.auth.uid
+                && resource.data.status in ['rejected', 'unpublished']
+                && request.resource.data.status == 'pending'
+                && exists(/databases/$(database)/documents/sharedBooks/$(hash))
+                && get(/databases/$(database)/documents/sharedBooks/$(hash))
+                     .data.addedBy == request.auth.uid))
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.size is int
+        && request.resource.data.size >= 1
+        && request.resource.data.size <= 524288000
+        && request.resource.data.pages is int
+        && request.resource.data.pages >= 0
+        && request.resource.data.pages <= 10000
+        && validCover(request.resource.data);
+      allow delete: if request.auth != null
+        && (isAdmin() || resource.data.requestedBy == request.auth.uid);
+    }
+
+    // Admin TOTP secret: ONLY the admin account, only its own doc.
+    match /adminSecurity/{uid} {
+      allow read, write: if isAdmin() && request.auth.uid == uid
+        && (request.method == 'get' || request.method == 'delete'
+            || (request.resource.data.keys().hasOnly(
+                  ['totpSecret', 'createdAt'])
+                && request.resource.data.totpSecret is string
+                && request.resource.data.totpSecret.matches(
+                     '^[A-Z2-7]{16,64}$')
+                && request.resource.data.createdAt is int
+                && request.resource.data.createdAt > 0));
+    }
+
+    // Announcements: admin writes, signed-in users read.
+    match /announcements/{id} {
+      allow read: if request.auth != null;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(
+             ['text', 'active', 'createdAt', 'createdBy'])
+        && request.resource.data.keys().hasAll(
+             ['text', 'active', 'createdAt', 'createdBy'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 300
+        && request.resource.data.active is bool
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > 0
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {

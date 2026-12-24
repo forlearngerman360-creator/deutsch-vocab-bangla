@@ -398,6 +398,96 @@ export async function deleteShelfBook(uid, hash, deps) {
   await fsMod.deleteDoc(shelfDoc(fsMod, db, uid, hash));
 }
 
+// ---------- Public-book approval (admin panel) ----------
+// publicRequests/{hash} {title,cover,coverRatioMilli,size,pages,
+// requestedBy,username,status,createdAt,reviewedAt,reviewedBy}.
+// Only the uploader may request; only the admin (@alamin, resolved
+// through usernames/alamin in the rules) may approve/reject, which
+// flips sharedBooks/{hash}.public. Approved books appear on the
+// সবার জন্য বই shelf for every signed-in user.
+const publicRequestDoc = (fsMod, db, hash) =>
+  fsMod.doc(db, "publicRequests", hash);
+
+export async function getPublicRequest(hash, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDoc(publicRequestDoc(fsMod, db, hash));
+  return snap.exists() ? { hash, ...snap.data() } : null;
+}
+export async function putPublicRequest(hash, data, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(publicRequestDoc(fsMod, db, hash), data);
+}
+export async function updatePublicRequest(hash, patch, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.updateDoc(publicRequestDoc(fsMod, db, hash), patch);
+}
+export async function listMyPublicRequests(uid, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const q = fsMod.query(fsMod.collection(db, "publicRequests"),
+    fsMod.where("requestedBy", "==", uid));
+  const snap = await fsMod.getDocs(q);
+  return snap.docs.map((d) => ({ hash: d.id, ...d.data() }));
+}
+// Admin only (rules): every request, newest first, split client-side.
+export async function listPublicRequests(deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDocs(
+    fsMod.collection(db, "publicRequests"));
+  return snap.docs.map((d) => ({ hash: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+export async function setSharedBookPublic(hash, isPublic, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.updateDoc(sharedBookDoc(fsMod, db, hash),
+    { public: Boolean(isPublic) });
+}
+// Approved shared books for the public shelf (signed-in read).
+export async function listAllSharedBooks(deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDocs(fsMod.collection(db, "sharedBooks"));
+  return snap.docs.map((d) => ({ hash: d.id, ...d.data() }))
+    .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+}
+// Admin TOTP secret: adminSecurity/{uid}, rules allow ONLY the
+// admin account (usernames/alamin uid) to read/write its own doc.
+// TOTP verification is client-side, so the secret must be readable
+// by the admin client; it is never shown to anyone else and every
+// privileged Firestore write is still rules-checked as admin uid.
+export async function getAdminSecurity(uid, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDoc(fsMod.doc(db, "adminSecurity", uid));
+  return snap.exists() ? snap.data() : null;
+}
+export async function putAdminSecurity(uid, data, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(fsMod.doc(db, "adminSecurity", uid), data);
+}
+// Announcements: admin writes, signed-in users read active ones.
+export async function listAnnouncements(deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const snap = await fsMod.getDocs(
+    fsMod.collection(db, "announcements"));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+export async function putAnnouncement(id, data, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.setDoc(fsMod.doc(db, "announcements", id), data);
+}
+export async function deleteAnnouncement(id, deps) {
+  const { db, fsMod } = await bookDb(deps);
+  await fsMod.deleteDoc(fsMod.doc(db, "announcements", id));
+}
+export async function listPublicSharedBooks(deps) {
+  const { db, fsMod } = await bookDb(deps);
+  const q = fsMod.query(fsMod.collection(db, "sharedBooks"),
+    fsMod.where("public", "==", true));
+  const snap = await fsMod.getDocs(q);
+  return snap.docs.map((d) => ({ hash: d.id, ...d.data() }))
+    .sort((a, b) => String(a.title || "").localeCompare(
+      String(b.title || "")));
+}
+
 export async function listFriends(uid, deps) {
   const { db, fsMod } = await bookDb(deps);
   const snap = await fsMod.getDocs(
