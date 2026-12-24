@@ -119,11 +119,11 @@ MIT — free ব্যবহার, বদলানো আর share করা �
 
 <!-- AI (Ask Tia) enabled via GEMINI_API_KEY env var on Vercel. -->
 
-## ছোট domain: de-vocabbangla.web.app (Firebase Hosting)
+## ছোট domain: deutschtia.web.app (Firebase Hosting)
 
 Website দুই address-এ চলে: মূলটা Vercel-এ
 (`deutsch-vocab-bangla.vercel.app`, API সহ) আর ছোটটা Firebase
-Hosting-এ (`de-vocabbangla.web.app`, শুধু static file)। ছোট
+Hosting-এ (`deutschtia.web.app`, শুধু static file)। ছোট
 address থেকে `/api/*` call গুলো নিজে থেকেই Vercel-এ যায়
 (`js/api-base.js`), আর Vercel function গুলো ওই origin-এর জন্য
 CORS header দেয় (`api/_cors.js`)। Account/progress দুই
@@ -132,16 +132,16 @@ address-এই একই Firebase project-এর, তাই একই।
 Deploy (প্রথমবার):
 
 1. Firebase Console → **Hosting → Add another site** → site ID
-   `de-vocabbangla` (এতে `de-vocabbangla.web.app` তৈরি হবে)।
+   `deutschtia` (এতে `deutschtia.web.app` তৈরি হবে)।
 2. **Authentication → Settings → Authorized domains**-এ
-   `de-vocabbangla.web.app` আর `de-vocabbangla.firebaseapp.com`
+   `deutschtia.web.app` আর `deutschtia.firebaseapp.com`
    যোগ করো (Google login-এর জন্য; `/__/auth` Firebase Hosting
    নিজেই serve করে, আর `firebase-config.js` web.app-এ
    authDomain হিসাবে ওই hostname-ই ব্যবহার করে)।
 3. Google Cloud Console → APIs & Services → Credentials → OAuth
    Web client-এ Authorized JavaScript origin
-   `https://de-vocabbangla.web.app` আর redirect URI
-   `https://de-vocabbangla.web.app/__/auth/handler` যোগ করো।
+   `https://deutschtia.web.app` আর redirect URI
+   `https://deutschtia.web.app/__/auth/handler` যোগ করো।
 4. Code push-এর পর static copy deploy:
    `./build-hosting.sh && npx firebase-tools deploy --only hosting --project deutsch-vocab-bangla`
    (প্রথমবার `npx firebase-tools login` লাগবে।)

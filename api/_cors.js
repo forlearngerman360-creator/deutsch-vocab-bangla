@@ -1,12 +1,12 @@
 // CORS for the dual-domain setup: the static copy on Firebase
-// Hosting (de-vocabbangla.web.app) calls these Vercel functions
+// Hosting (deutschtia.web.app) calls these Vercel functions
 // cross-origin. Only our own origins are allowed; credentials are
 // never used (auth is a Bearer token header), so no
 // Allow-Credentials. Returns true when the request was an OPTIONS
 // preflight and has been answered (204).
 const ALLOWED_ORIGINS = new Set([
-  "https://de-vocabbangla.web.app",
-  "https://de-vocabbangla.firebaseapp.com",
+  "https://deutschtia.web.app",
+  "https://deutschtia.firebaseapp.com",
   "https://deutsch-vocab-bangla.vercel.app",
 ]);
 
