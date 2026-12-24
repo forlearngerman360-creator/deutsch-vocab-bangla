@@ -804,7 +804,7 @@ service cloud.firestore {
                        .data.size
                 && request.resource.data.pages ==
                      get(/databases/$(database)/documents/sharedBooks/$(hash))
-                       .data.pages)))
+                       .data.pages))
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 120
