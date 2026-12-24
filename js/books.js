@@ -2251,6 +2251,22 @@ export function allangoAccessUrl(item) {
   return "https://www.allango.net/api/asset/access/public/" +
     `${encodeURIComponent(item.type)}/${item.assetId}`;
 }
+// Subtitles: Allango's access API returns subtitleUrl but it was
+// null on every sampled A1/A2/B1 video (2026-12-24); subtitles
+// ship as separate burned-in "… Untertitel" video variants
+// (A1 Kap.7-12, B1 most; A2 none). CC toggles to that variant.
+export function allangoSubtitleVariant(book, item) {
+  if (!book || !item || item.type !== "video") return null;
+  const base = item.title.replace(/\s*Untertitel$/i, "");
+  const wantSub = !/Untertitel$/i.test(item.title);
+  const found = book.items
+    .map(([page, type, title, desc, assetId, url]) =>
+      ({ page, type, title, desc, assetId, url }))
+    .find((it) => it.type === "video" && it.page === item.page &&
+      it.desc === item.desc &&
+      it.title === (wantSub ? `${base} Untertitel` : base));
+  return found || null;
+}
 // Every item type opens in an in-site window. Bengali type labels
 // so students know what each row is before tapping.
 export const ALLANGO_TYPE_META = {
@@ -2343,7 +2359,7 @@ function fitMediaFrame(box) {
     apply();
   });
 }
-async function openMediaPlayer(item) {
+async function openMediaPlayer(item, opts = {}) {
   const overlay = $("book-reader");
   if (!overlay) return;
   let box = $("book-media-player");
@@ -2368,11 +2384,14 @@ async function openMediaPlayer(item) {
   box.querySelector(".book-media-close")
     .addEventListener("click", stopMediaPlayer);
   let url = item.url || "";
+  let subtitleUrl = "";
   if (!url) {
     try {
       const res = await fetch(allangoAccessUrl(item));
       if (!res.ok) throw new Error("access_failed");
-      url = (await res.json()).url || "";
+      const data = await res.json();
+      url = data.url || "";
+      subtitleUrl = data.subtitleUrl || "";
     } catch { url = ""; }
   }
   if (seq !== mediaPlayerSeq) return;
@@ -2410,7 +2429,9 @@ async function openMediaPlayer(item) {
   const tag = item.type;
   body.innerHTML = `
     <${tag} class="book-media-av" src="${esc(url)}" preload="auto"
-      ${tag === "video" ? "playsinline" : ""}></${tag}>
+      ${tag === "video" ? "playsinline crossorigin=\"anonymous\"" : ""}>${subtitleUrl
+        ? `<track kind="subtitles" srclang="de" label="Deutsch" src="${esc(subtitleUrl)}">`
+        : ""}</${tag}>
     <div class="book-media-controls">
       <button type="button" class="book-media-play" aria-label="Play/Pause">▶</button>
       <input type="range" class="book-media-seek" min="0" max="1000" value="0"
@@ -2419,7 +2440,12 @@ async function openMediaPlayer(item) {
       <span class="book-media-speeds">${[0.5, 0.75, 1, 1.25, 1.5].map((r) =>
         `<button type="button" data-rate="${r}"
           class="${r === 1 ? "on" : ""}">${r}×</button>`).join("")}</span>
-    </div>`;
+      ${tag === "video" ? `<button type="button" class="book-media-cc"
+          aria-label="Subtitle on/off" title="Subtitle">CC</button>
+        <button type="button" class="book-media-fs"
+          aria-label="Full screen" title="Full screen">⛶</button>` : ""}
+    </div>
+    ${tag === "video" ? '<p class="book-media-note book-media-cc-note hidden"></p>' : ""}`;
   const media = body.querySelector(".book-media-av");
   const playBtn = body.querySelector(".book-media-play");
   const seek = body.querySelector(".book-media-seek");
@@ -2456,6 +2482,46 @@ async function openMediaPlayer(item) {
       body.querySelectorAll("[data-rate]").forEach((x) =>
         x.classList.toggle("on", x === b));
     }));
+  if (tag === "video") {
+    const ccBtn = body.querySelector(".book-media-cc");
+    const fsBtn = body.querySelector(".book-media-fs");
+    const ccNote = body.querySelector(".book-media-cc-note");
+    const subOn = /Untertitel$/i.test(item.title) || !!subtitleUrl;
+    ccBtn.classList.toggle("on", subOn);
+    ccBtn.addEventListener("click", () => {
+      if (subtitleUrl && media.textTracks && media.textTracks[0]) {
+        const t = media.textTracks[0];
+        t.mode = t.mode === "showing" ? "hidden" : "showing";
+        ccBtn.classList.toggle("on", t.mode === "showing");
+        return;
+      }
+      const variant = allangoSubtitleVariant(
+        allangoBookForTitle(reader.title), item);
+      if (!variant) {
+        ccNote.textContent = "এই video-তে subtitle নেই।";
+        ccNote.classList.remove("hidden");
+        return;
+      }
+      openMediaPlayer(variant, { startAt: media.currentTime,
+        rate: media.playbackRate, ccOn: true });
+    });
+    fsBtn.addEventListener("click", () => {
+      const target = box;
+      if (document.fullscreenElement) { document.exitFullscreen(); return; }
+      if (target.requestFullscreen) target.requestFullscreen().catch(() => {
+        if (media.webkitEnterFullscreen) media.webkitEnterFullscreen();
+      });
+      else if (media.webkitEnterFullscreen) media.webkitEnterFullscreen();
+    });
+    if (opts.startAt) media.addEventListener("loadedmetadata", () => {
+      media.currentTime = Math.min(opts.startAt, media.duration || opts.startAt);
+    }, { once: true });
+    if (opts.rate) {
+      media.playbackRate = opts.rate;
+      body.querySelectorAll("[data-rate]").forEach((x) =>
+        x.classList.toggle("on", Number(x.dataset.rate) === opts.rate));
+    }
+  }
   media.play().catch(() => sync());
 }
 function openMediaChooser(items, label) {
