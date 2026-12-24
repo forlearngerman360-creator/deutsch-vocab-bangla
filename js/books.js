@@ -2251,12 +2251,24 @@ export function allangoAccessUrl(item) {
   return "https://www.allango.net/api/asset/access/public/" +
     `${encodeURIComponent(item.type)}/${item.assetId}`;
 }
+// Fallback only: many signed mp4s send binary/octet-stream + no
+// CORS (59/90 A1 videos), which strict browsers refuse. The worker
+// streams those with video/mp4 + Range. Direct publisher stream
+// is always tried first.
+export function allangoMediaProxyUrl(url) {
+  const base = window.dwApi ? window.dwApi("/api/media-proxy")
+    : "/api/media-proxy";
+  return `${base}?url=${encodeURIComponent(url)}`;
+}
 // Subtitles: Allango's access API returns subtitleUrl but it was
 // null on every sampled A1/A2/B1 video (2026-12-24); subtitles
 // ship as separate burned-in "… Untertitel" video variants
 // (A1 Kap.7-12, B1 most; A2 none). CC toggles to that variant.
 export function allangoSubtitleVariant(book, item) {
   if (!book || !item || item.type !== "video") return null;
+  // Asset ids are "<isbn>/<id>": never pair across books.
+  if (book.isbn && item.assetId &&
+      !String(item.assetId).startsWith(book.isbn + "/")) return null;
   const base = item.title.replace(/\s*Untertitel$/i, "");
   const wantSub = !/Untertitel$/i.test(item.title);
   const found = book.items
@@ -2434,8 +2446,9 @@ async function openMediaPlayer(item, opts = {}) {
   // crossorigin="anonymous" made the browser block playback and
   // the error fallback sent students to Allango. Plain media
   // element streams fine cross-origin without CORS.
+  const playUrl = opts._proxied ? allangoMediaProxyUrl(url) : url;
   body.innerHTML = `
-    <${tag} class="book-media-av" src="${esc(url)}" preload="auto"
+    <${tag} class="book-media-av" src="${esc(playUrl)}" preload="auto"
       ${tag === "video" ? "playsinline webkit-playsinline" : ""}>${subtitleUrl
         ? `<track kind="subtitles" srclang="de" label="Deutsch" src="${esc(subtitleUrl)}">`
         : ""}</${tag}>
@@ -2459,18 +2472,25 @@ async function openMediaPlayer(item, opts = {}) {
   const time = body.querySelector(".book-media-time");
   media.addEventListener("error", () => {
     if (seq !== mediaPlayerSeq) return;
-    // Signed URLs expire; one silent retry fetches a fresh one.
+    const keep = { startAt: media.currentTime || opts.startAt || 0,
+      rate: media.playbackRate };
+    // 1) Signed URLs expire: silent retry with a fresh one.
     if (!opts._retried) {
-      openMediaPlayer(item, { ...opts, _retried: true,
-        startAt: media.currentTime || opts.startAt || 0,
-        rate: media.playbackRate });
+      openMediaPlayer(item, { ...opts, ...keep, _retried: true });
+      return;
+    }
+    // 2) Still failing (e.g. octet-stream mp4 refused): stream
+    //    through our worker with the correct MIME type.
+    if (!opts._proxied) {
+      openMediaPlayer(item, { ...opts, ...keep, _proxied: true });
       return;
     }
     body.innerHTML = `<p class="book-media-empty">এটা এখন চালানো গেল না।
       <button type="button" class="book-media-retry">আবার চেষ্টা করো</button>
       · ✕ চাপলেই বইয়ে ফিরবে।</p>`;
     body.querySelector(".book-media-retry")
-      .addEventListener("click", () => openMediaPlayer(item, opts));
+      .addEventListener("click", () => openMediaPlayer(item,
+        { startAt: keep.startAt, rate: keep.rate }));
   }, { once: true });
   const fmt = (sec) => {
     sec = Math.max(0, Math.floor(sec || 0));
@@ -2510,8 +2530,16 @@ async function openMediaPlayer(item, opts = {}) {
         ccBtn.classList.toggle("on", t.mode === "showing");
         return;
       }
-      const variant = allangoSubtitleVariant(
+      // Reader title may have been renamed away from the Netzwerk
+      // pattern; fall back to searching every book's index.
+      let variant = allangoSubtitleVariant(
         allangoBookForTitle(reader.title), item);
+      if (!variant) {
+        for (const b of Object.values(ALLANGO_BOOKS)) {
+          variant = allangoSubtitleVariant(b, item);
+          if (variant) break;
+        }
+      }
       if (!variant) {
         ccNote.textContent = "এই video-তে subtitle নেই।";
         ccNote.classList.remove("hidden");
@@ -2528,14 +2556,14 @@ async function openMediaPlayer(item, opts = {}) {
       });
       else if (media.webkitEnterFullscreen) media.webkitEnterFullscreen();
     });
-    if (opts.startAt) media.addEventListener("loadedmetadata", () => {
-      media.currentTime = Math.min(opts.startAt, media.duration || opts.startAt);
-    }, { once: true });
-    if (opts.rate) {
-      media.playbackRate = opts.rate;
-      body.querySelectorAll("[data-rate]").forEach((x) =>
-        x.classList.toggle("on", Number(x.dataset.rate) === opts.rate));
-    }
+  }
+  if (opts.startAt) media.addEventListener("loadedmetadata", () => {
+    media.currentTime = Math.min(opts.startAt, media.duration || opts.startAt);
+  }, { once: true });
+  if (opts.rate) {
+    media.playbackRate = opts.rate;
+    body.querySelectorAll("[data-rate]").forEach((x) =>
+      x.classList.toggle("on", Number(x.dataset.rate) === opts.rate));
   }
   media.play().catch(() => sync());
 }

@@ -61,6 +61,16 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes("goethe.de"))
     return new Response(pdfBytes,
       { headers: { "content-type": "application/pdf" } });
+  if (u.includes("allango.net/eksd/")) {
+    const bytes = new TextEncoder().encode("fake-mp4-bytes-0123456789");
+    if (opts.headers && opts.headers.Range)
+      return new Response(bytes.subarray(0, 4), { status: 206,
+        headers: { "content-type": "binary/octet-stream",
+          "content-range": `bytes 0-3/${bytes.length}`,
+          "content-length": "4" } });
+    return new Response(bytes,
+      { headers: { "content-type": "binary/octet-stream" } });
+  }
   if (u.includes("firestore.googleapis.com")) {
     if (u.includes("/usernames/alamin"))
       return Response.json({ fields: { uid: { stringValue: "admin1" } } });
@@ -252,6 +262,24 @@ for (let i = 0; i < 11; i++) {
   lastStatus = r.status;
 }
 ok("admin token brute force 429 after 10 failures", lastStatus === 429);
+
+// Media proxy: allowlist + MIME fix + range passthrough
+r = await worker.fetch(req("/api/media-proxy?url=" +
+  encodeURIComponent("https://evil.example/eksd/x.mp4")), ENV);
+ok("media proxy disallowed host 400", r.status === 400);
+r = await worker.fetch(req("/api/media-proxy?url=" +
+  encodeURIComponent("https://www.allango.net/other/x.mp4")), ENV);
+ok("media proxy disallowed path 400", r.status === 400);
+r = await worker.fetch(req("/api/media-proxy?url=" +
+  encodeURIComponent("https://www.allango.net/eksd/repo/public/607156/mp4/a.mp4?sig=x"),
+  { headers: { ...ORIGIN, Range: "bytes=0-3" } }), ENV);
+ok("media proxy 206 video/mp4 + CORS + range",
+  r.status === 206 &&
+  r.headers.get("content-type") === "video/mp4" &&
+  r.headers.get("access-control-allow-origin") ===
+    "https://deutschtia.web.app" &&
+  (r.headers.get("content-range") || "").startsWith("bytes 0-3/") &&
+  (await r.text()) === "fake");
 
 // Buffer shim base64 roundtrip
 ok("buffer base64", _test.Buffer.from("aGVsbG8=", "base64")

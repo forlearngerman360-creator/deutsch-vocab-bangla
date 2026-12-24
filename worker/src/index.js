@@ -2110,6 +2110,59 @@ async function booksHandler(req, res) {
 }
 
 
+// Allango media fallback proxy: some signed mp4s (59/90 A1 videos,
+// checked 2026-12-24) send Content-Type binary/octet-stream and no
+// CORS header; strict browsers (Safari) refuse to play those.
+// Client tries the publisher stream first and only falls back here
+// on error. Allowlist: www.allango.net /eksd/ mp4/mp3 only (the
+// free public media repo), Range forwarded, body streamed (never
+// buffered/stored), correct MIME + CORS on the way out.
+async function mediaProxyResponse(request, url, cors) {
+  let target;
+  try { target = new URL(url.searchParams.get("url") || ""); }
+  catch (e) { target = null; }
+  const ext = target && /\.(mp4|mp3)$/i.exec(target.pathname);
+  if (!target || target.protocol !== "https:" ||
+      target.hostname !== "www.allango.net" ||
+      !target.pathname.startsWith("/eksd/") || !ext) {
+    return new Response(JSON.stringify({ error: "media_url_not_allowed" }),
+      { status: 400,
+        headers: { "Content-Type": "application/json", ...cors } });
+  }
+  const range = request.headers.get("range");
+  let upstream;
+  try {
+    upstream = await fetch(target.toString(), {
+      method: request.method === "HEAD" ? "HEAD" : "GET",
+      redirect: "follow",
+      headers: range ? { Range: range } : {},
+    });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: "media_fetch_failed" }),
+      { status: 502,
+        headers: { "Content-Type": "application/json", ...cors } });
+  }
+  if (!upstream.ok && upstream.status !== 206) {
+    return new Response(JSON.stringify({ error: "media_fetch_failed" }),
+      { status: 502,
+        headers: { "Content-Type": "application/json", ...cors } });
+  }
+  const headers = {
+    ...cors,
+    "Content-Type": ext[1].toLowerCase() === "mp4"
+      ? "video/mp4" : "audio/mpeg",
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "private, no-store",
+  };
+  for (const h of ["content-range", "content-length"]) {
+    const v = upstream.headers.get(h);
+    if (v) headers[h] = v;
+  }
+  return new Response(
+    request.method === "HEAD" ? null : upstream.body,
+    { status: upstream.status, headers });
+}
+
 // ------------------------------------------------------------ fetch entry
 const ROUTES = {
   "/api/ai": aiHandler,
@@ -2124,6 +2177,14 @@ async function handleRequest(request, env) {
   const cors = corsHeaders(request);
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: cors });
+  }
+  if (url.pathname === "/api/media-proxy") {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response(JSON.stringify({ error: "method_not_allowed" }),
+        { status: 405,
+          headers: { "Content-Type": "application/json", ...cors } });
+    }
+    return mediaProxyResponse(request, url, cors);
   }
   const handler = ROUTES[url.pathname];
   if (!handler) {
