@@ -656,11 +656,7 @@
 <!-- ===== Book reader (page-flip) ===== -->
 <div id="book-reader" class="book-reader hidden" role="dialog" aria-modal="true" aria-label="বই পড়ো">
   <div class="book-reader-head">
-    <button class="book-reader-btn" id="book-reader-close" type="button"
-      aria-label="বই বন্ধ করো" title="বন্ধ করো">✕</button>
     <h3 class="book-reader-title" id="book-reader-title"></h3>
-    <button class="book-reader-btn" id="book-fullscreen" type="button"
-      aria-label="পুরো screen-এ পড়ো" title="পুরো screen">⛶</button>
   </div>
   <div class="book-reader-progress">
     <p class="book-reader-status" id="book-reader-status" role="status"></p>
@@ -673,7 +669,10 @@
     <button class="book-tap book-tap-next" id="book-tap-next" type="button"
       aria-label="পরের পৃষ্ঠা"></button>
   </div>
-  <div class="book-reader-controls">
+  <div class="book-reader-controls" role="toolbar" aria-label="বইয়ের toolbar">
+    <button class="book-reader-btn" id="book-reader-close" type="button"
+      aria-label="বই বন্ধ করো" title="বন্ধ করো">✕</button>
+    <span class="book-toolbar-sep" aria-hidden="true"></span>
     <button class="btn btn-ghost book-nav-btn" id="book-prev" type="button">← আগের</button>
     <span class="book-page-indicator" id="book-page-indicator"></span>
     <span class="book-jump">
@@ -687,6 +686,9 @@
       <button class="btn btn-ghost btn-small book-zoom-level" id="book-zoom-reset" type="button" aria-label="Zoom আগের মতো করো">১০০%</button>
       <button class="btn btn-ghost btn-small" id="book-zoom-in" type="button" aria-label="বড় করো">＋</button>
     </span>
+    <span class="book-toolbar-sep" aria-hidden="true"></span>
+    <button class="book-reader-btn" id="book-fullscreen" type="button"
+      aria-label="পুরো screen-এ পড়ো" title="পুরো screen">⛶</button>
   </div>
 </div>
 

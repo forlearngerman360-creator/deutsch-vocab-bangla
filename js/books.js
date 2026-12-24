@@ -18,11 +18,13 @@
 //    (account + source + id/hash), so one book can never be served
 //    for another, and a reopened book needs no network at all.
 //
-// Reader: PDF.js canvas pages, two-page spread on desktop (cover
-// single, then pairs), one page on mobile, premium 3D page-flip
-// (rotateY leaf with front/back faces, spine shadow + moving shade),
-// buttons / tap zones / keyboard / swipe, jump-to-page, fullscreen,
-// last page remembered per book in progress.bookPages.
+// Reader: FlipHTML5-style flipbook — hard cover board, page-edge
+// stacks that thicken/thin with progress, spine shadow, corner
+// hover lift, drag-from-corner curl following the finger (rotateY +
+// skew + moving shade + cast shadow), two-page spread on desktop
+// (cover single, then pairs), one book-like page on mobile, pinch /
+// double-tap zoom + pan, bottom toolbar (close, prev/next, page
+// x/y, jump, zoom, fullscreen), last page remembered per book.
 
 import {
   FIREBASE_MODE, listBooks, uploadBook, downloadBookChunks,
@@ -203,6 +205,34 @@ export function dragFlipProgress(dx, pageW) {
 export function flipAngle(progress, direction) {
   const p = Math.max(0, Math.min(1, Number(progress) || 0));
   return (direction > 0 ? -180 : 180) * p;
+}
+// Page-edge stack thickness (px) each side of the open book, like a
+// real flipbook: pages already read pile up on the left, the unread
+// stack on the right thins toward the end. 2..14px.
+export function stackThickness(page, total) {
+  const t = Math.max(1, Math.floor(Number(total) || 1));
+  const p = Math.max(1, Math.min(t, Math.floor(Number(page) || 1)));
+  const read = t <= 1 ? 0 : (p - 1) / (t - 1);
+  return {
+    left: Math.round(2 + read * 12),
+    right: Math.round(2 + (1 - read) * 12),
+  };
+}
+// How much the leaf curls for a grab at vertical position relY
+// (0 top .. 1 bottom of the page): corner grabs curl most, a grab
+// mid-edge is flatter. 0.35..1.
+export function cornerCurlAmount(relY) {
+  const y = Math.max(0, Math.min(1, Number.isFinite(Number(relY))
+    ? Number(relY) : 0.5));
+  return 0.35 + 0.65 * Math.abs(y - 0.5) * 2;
+}
+// Leaf skew (deg) mid-turn: the free corner lags the spine, so the
+// page bends instead of rotating like a rigid board. Peaks halfway,
+// zero flat at both ends; sign follows turn direction.
+export function curlSkew(progress, direction, amount = 0.5) {
+  const p = Math.max(0, Math.min(1, Number(progress) || 0));
+  const a = Math.max(0, Math.min(1, Number(amount) || 0));
+  return (direction > 0 ? 1 : -1) * Math.sin(Math.PI * p) * 7 * a;
 }
 // Release: complete the turn past 35%, or on a flick toward the turn
 // (velocity in px/ms, signed like dx); otherwise spring back.
@@ -1988,6 +2018,29 @@ async function openMyBook(user, book) {
   });
 }
 
+// Flipbook dressing around the page slots: page-edge stacks (left
+// grows / right thins with progress) and bottom corner curl hints
+// that lift on desktop hover. Absolute-positioned, pointer-events
+// none — gestures stay on the stage. Called after every
+// replaceChildren of the spread (skeleton, render, flip scene).
+function decorateBook(book, pages) {
+  if (!book) return;
+  const stack = stackThickness(reader.page, reader.total || 1);
+  book.style.setProperty("--stack-left", `${stack.left}px`);
+  book.style.setProperty("--stack-right", `${stack.right}px`);
+  book.classList.toggle("is-cover",
+    book.classList.contains("is-spread") &&
+    Array.isArray(pages) && pages.length === 1 && pages[0] === 1);
+  for (const cls of ["book-stack book-stack-left",
+      "book-stack book-stack-right",
+      "book-corner book-corner-prev", "book-corner book-corner-next"]) {
+    const el = document.createElement("div");
+    el.className = cls;
+    el.setAttribute("aria-hidden", "true");
+    book.appendChild(el);
+  }
+}
+
 // Smooth skeleton in place of the previous book's pages, so opening
 // a book never flashes the last book (the reported wrong-book bug)
 // and never looks like a blank reload.
@@ -1995,8 +2048,8 @@ function showReaderSkeleton() {
   const { book, stage } = readerEls();
   if (!book) return;
   const spread = isSpread();
-  const availW = Math.max(240, (stage ? stage.clientWidth : 640) - 24);
-  const availH = Math.max(240, (stage ? stage.clientHeight : 800) - 24);
+  const availW = Math.max(240, (stage ? stage.clientWidth : 640) - 44);
+  const availH = Math.max(240, (stage ? stage.clientHeight : 800) - 40);
   let pageW = spread ? availW / 2 : availW;
   let pageH = pageW * 1.414;
   if (pageH > availH) { pageH = availH; pageW = pageH / 1.414; }
@@ -2012,6 +2065,7 @@ function showReaderSkeleton() {
   };
   book.replaceChildren(...(spread
     ? [slot("left"), slot("right")] : [slot("single")]));
+  decorateBook(book, spread ? [1] : [reader.page || 1]);
 }
 
 function readerStillCurrent(session, identity) {
@@ -2242,8 +2296,8 @@ async function pageGeometry(pageNum = reader.page,
   if (!readerStillCurrent(session, identity)) throw staleReaderError();
   const vp = page.getViewport({ scale: 1 });
   const ratio = vp.height / vp.width;
-  const availW = Math.max(240, stage.clientWidth - 24);
-  const availH = Math.max(240, stage.clientHeight - 24);
+  const availW = Math.max(240, stage.clientWidth - 44);
+  const availH = Math.max(240, stage.clientHeight - 40);
   const spread = isSpread();
   let pageW = spread ? availW / 2 : availW;
   let pageH = pageW * ratio;
@@ -2311,6 +2365,7 @@ async function renderSpread(page) {
       frag.children[1].classList.add("book-page-skeleton");
       frag.children[1].classList.remove("book-page-blank");
       book.replaceChildren(frag);
+      decorateBook(book, pages);
       book.removeAttribute("aria-busy");
       applyZoom();
       updateReaderControls();
@@ -2318,6 +2373,7 @@ async function renderSpread(page) {
     const { frag } = await buildSpread(page, geo, session, doc, identity);
     if (!current()) return;
     book.replaceChildren(frag);
+    decorateBook(book, pages);
     book.removeAttribute("aria-busy");
     applyZoom();
     rememberPage(reader.key, reader.page);
@@ -2405,6 +2461,12 @@ function updateReaderControls() {
     nextSpreadPage(reader.page, reader.total, isSpread()) === reader.page ||
     reader.flipping;
   if (jump && document.activeElement !== jump) jump.value = "";
+  const { book } = readerEls();
+  if (book) {
+    const stack = stackThickness(reader.page, reader.total);
+    book.style.setProperty("--stack-left", `${stack.left}px`);
+    book.style.setProperty("--stack-right", `${stack.right}px`);
+  }
 }
 
 // Premium flip: a 3D leaf (front = page leaving, back = page
@@ -2474,8 +2536,15 @@ async function buildFlipScene(target, direction) {
   }
   book.className = `book-spread${geo.spread ? " is-spread" : " is-single"}`;
   book.replaceChildren(under);
+  decorateBook(book, fromPages);
   reader.geo = geo;
   applyZoom();
+  // Soft shadow the turning leaf casts on the page underneath.
+  const cast = document.createElement("div");
+  cast.className = `book-leaf-cast book-leaf-cast-${leafSide} ${
+    direction > 0 ? "flip-next" : "flip-prev"}`;
+  cast.setAttribute("aria-hidden", "true");
+  book.appendChild(cast);
   const leaf = document.createElement("div");
   leaf.className = `book-leaf book-leaf-${leafSide} ${
     direction > 0 ? "flip-next" : "flip-prev"}`;
@@ -2491,15 +2560,29 @@ async function buildFlipScene(target, direction) {
   shade.className = "book-leaf-shade";
   leaf.append(front, back, shade);
   book.appendChild(leaf);
-  return { leaf, shade, geo, rendered, from, target, direction, session, identity };
+  return { leaf, shade, cast, geo, rendered, from, target, direction,
+    session, identity, curlAmount: 0.45 };
 }
 
 function setLeafProgress(scene, progress) {
   const p = Math.max(0, Math.min(1, progress));
   const angle = flipAngle(p, scene.direction);
-  const lift = 1 + 0.012 * Math.sin(Math.PI * p);
-  scene.leaf.style.transform = `rotateY(${angle}deg) scale(${lift})`;
-  scene.shade.style.opacity = String(Math.sin(Math.PI * p) * 0.95);
+  const bend = Math.sin(Math.PI * p);
+  const lift = 1 + 0.012 * bend;
+  const skew = curlSkew(p, scene.direction, scene.curlAmount);
+  // Corner-led curl: rotate around the spine, skew so the grabbed
+  // corner lags, and slide the shade highlight across the leaf.
+  scene.leaf.style.transform =
+    `rotateY(${angle}deg) skewY(${skew.toFixed(2)}deg) scale(${lift})`;
+  scene.shade.style.opacity = String(bend * 0.95);
+  scene.shade.style.setProperty("--curl-x",
+    `${Math.round((scene.direction > 0 ? 1 - p : p) * 100)}%`);
+  if (scene.cast) {
+    scene.cast.style.opacity = String(bend * 0.55);
+    const slide = (scene.direction > 0 ? -1 : 1) * p * 46;
+    scene.cast.style.transform =
+      `translateX(${slide.toFixed(1)}%) scaleX(${(0.35 + bend * 0.65).toFixed(3)})`;
+  }
   scene.progress = p;
 }
 
@@ -2656,11 +2739,32 @@ function wireReader() {
       lastT: performance.now(), velocity: 0,
       startTime: performance.now(), moved: 0,
       panLastX: e.clientX, panLastY: e.clientY,
+      grabRelY: (() => {
+        const r = els.book.getBoundingClientRect();
+        return r.height ? (e.clientY - r.top) / r.height : 0.5;
+      })(),
       scene: null, direction: 0, target: reader.page,
     };
   });
   els.stage.addEventListener("pointermove", (e) => {
-    if (!pointers.has(e.pointerId) || !drag) return;
+    if (!pointers.has(e.pointerId) || !drag) {
+      // Desktop hover: bottom corner lifts like a flipbook inviting
+      // a drag. Pure class toggle; the curl hint is CSS.
+      if (e.pointerType === "mouse" && reader.open && reader.doc &&
+          !reader.flipping && reader.zoom.scale <= 1) {
+        const r = els.book.getBoundingClientRect();
+        const relX = r.width ? (e.clientX - r.left) / r.width : 0.5;
+        const relY = r.height ? (e.clientY - r.top) / r.height : 0;
+        const nearBottom = relY > 0.72 && relY < 1.04;
+        els.book.classList.toggle("corner-lift-next",
+          nearBottom && relX > 0.86 && relX < 1.04 &&
+          nextSpreadPage(reader.page, reader.total, isSpread()) !==
+            reader.page);
+        els.book.classList.toggle("corner-lift-prev",
+          nearBottom && relX < 0.14 && relX > -0.04 && reader.page > 1);
+      }
+      return;
+    }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (drag.mode === "pinch" && pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
@@ -2712,6 +2816,7 @@ function wireReader() {
           return;
         }
         d.scene = scene;
+        scene.curlAmount = cornerCurlAmount(d.grabRelY);
         setLeafProgress(scene,
           dragFlipProgress(d.lastX - d.startX, scene.geo.pageW));
       }).catch(() => {
@@ -2789,6 +2894,9 @@ function wireReader() {
       }, 280);
     }
   };
+  els.stage.addEventListener("pointerleave", () => {
+    els.book.classList.remove("corner-lift-next", "corner-lift-prev");
+  });
   els.stage.addEventListener("pointerup", (e) => endPointer(e, false));
   els.stage.addEventListener("pointercancel", (e) => endPointer(e, true));
   els.stage.addEventListener("wheel", (e) => {
