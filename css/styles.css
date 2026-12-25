@@ -370,10 +370,10 @@ input:focus {
 .has-indicator .tab-indicator { opacity: 1; }
 .tab {
   position: relative; z-index: 1;
-  flex: 1; white-space: nowrap; padding: 11px 16px; border: 0; border-radius: 999px;
+  flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 11px clamp(4px, 1vw, 16px); border: 0; border-radius: 999px;
   background: transparent; color: var(--muted);
-  font-size: .99rem; font-weight: 700; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  font-size: clamp(.78rem, 1.35vw, .99rem); font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; overflow: hidden; text-overflow: ellipsis;
   transition: background .18s, color .32s ease, transform .12s;
 }
 .tab:hover { color: var(--primary-ink); }
@@ -3630,3 +3630,9 @@ html[data-theme="dark"] .btn-primary .ui-icon { color: #fff; }
   .header-profile-chevron { display: none; }
 }
 .streak-pill .ui-icon { color: #f59e0b; }
+
+/* Nav fit: all 7 items inside bar, never cut */
+.tabs{overflow:hidden}
+.tab .tab-icon{flex:none}
+.bottom-tab>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:900px){.tab{gap:3px}.tab-icon .ui-icon{width:1.05em;height:1.05em}}
