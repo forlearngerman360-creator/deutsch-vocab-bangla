@@ -1173,7 +1173,7 @@ function renderPublicShelf(user) {
     coverThumb: isValidCoverDataUrl(b.cover) ? b.cover : "",
     coverRatioMilli: b.coverRatioMilli || 1414,
     title: b.title || "বই",
-    meta: ["🌍 সবার জন্য", b.pages ? `${bn(b.pages)} পৃষ্ঠা` : "",
+    meta: [b.pages ? `${bn(b.pages)} পৃষ্ঠা` : "",
       b.size ? formatBookSize(b.size, bn) : ""].filter(Boolean).join(" · "),
     lastPage: lastPageOf(`public-shared:${b.hash}`),
     actions: user
