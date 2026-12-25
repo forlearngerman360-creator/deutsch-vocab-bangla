@@ -483,7 +483,7 @@ export function gradientAngleDeg(vx, vy) {
 
 // ---------- Module state ----------
 let deps = null; // { getUser, getProgress, persist, esc, bn, showToast }
-let shelfTab = "mine"; // "public" | "mine"
+let shelfTab = "public"; // "public" | "mine" — default: সবার জন্য বই
 let myBooks = null; // null = not loaded yet for current account
 let myBooksOwner = "";
 let shelfError = "";
@@ -1025,6 +1025,7 @@ export function resetBooks() {
       if (entry.doc && entry.doc.destroy) entry.doc.destroy().catch(() => {});
     }
   }
+  shelfTab = "public";
   myBooks = null;
   myBooksOwner = "";
   myBooksLoadSeq += 1;
