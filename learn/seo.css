@@ -29,4 +29,9 @@ th{background:#e9f9ee;font-weight:700}
 td .bn{color:#3d6250}
 footer{max-width:880px;margin:0 auto;padding:10px 18px 46px;text-align:center;color:#3d6250;font-size:.94rem}
 .foot-links a{text-decoration:none;font-weight:600}
+.story p[lang="de"]{margin-bottom:2px;font-weight:500}
+.story .trans{color:#3d6250;margin-bottom:14px}
+.vocab{columns:2;column-gap:28px}
+.vocab li{break-inside:avoid}
+@media (max-width:560px){.vocab{columns:1}}
 @media (max-width:560px){.card{padding:20px 18px}.hero{padding-top:22px}}
