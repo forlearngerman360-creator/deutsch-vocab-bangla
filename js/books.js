@@ -2468,6 +2468,12 @@ async function openMediaPlayer(item, opts = {}) {
         : ""}</${tag}>
     <div class="book-media-controls">
       <button type="button" class="book-media-play" aria-label="Play/Pause">▶</button>
+      <span class="book-media-volume">
+        <button type="button" class="book-media-mute" aria-label="Mute"
+          aria-pressed="false" title="Mute"></button>
+        <input type="range" class="book-media-volume-slider" min="0" max="100"
+          value="100" aria-label="Volume">
+      </span>
       <input type="range" class="book-media-seek" min="0" max="1000" value="0"
         aria-label="Seek">
       <span class="book-media-time">0:00 / 0:00</span>
@@ -2484,6 +2490,55 @@ async function openMediaPlayer(item, opts = {}) {
   const playBtn = body.querySelector(".book-media-play");
   const seek = body.querySelector(".book-media-seek");
   const time = body.querySelector(".book-media-time");
+  const muteBtn = body.querySelector(".book-media-mute");
+  const volSlider = body.querySelector(".book-media-volume-slider");
+  // Volume persists across tracks/sessions (per device).
+  let volPref = { v: 1, muted: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem("dw-book-media-volume"));
+    if (saved && typeof saved.v === "number")
+      volPref = { v: Math.min(1, Math.max(0, saved.v)), muted: !!saved.muted };
+  } catch { /* private mode etc. — default volume */ }
+  let lastAudible = volPref.v > 0 ? volPref.v : 1;
+  const speakerSvg = (muted, low) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/>${muted
+    ? '<line x1="16" y1="9" x2="21" y2="15"/><line x1="21" y1="9" x2="16" y2="15"/>'
+    : low ? '<path d="M15.5 8.5a5 5 0 0 1 0 7"/>'
+    : '<path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.5 9.5 0 0 1 0 13"/>'}</svg>`;
+  const syncVolume = () => {
+    const muted = media.muted || media.volume === 0;
+    muteBtn.innerHTML = speakerSvg(muted, media.volume < 0.5);
+    muteBtn.setAttribute("aria-pressed", String(muted));
+    muteBtn.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+    muteBtn.title = muted ? "Unmute" : "Mute";
+    if (document.activeElement !== volSlider)
+      volSlider.value = Math.round((muted ? 0 : media.volume) * 100);
+  };
+  const saveVolume = () => {
+    try {
+      localStorage.setItem("dw-book-media-volume", JSON.stringify(
+        { v: media.volume, muted: media.muted }));
+    } catch { /* ignore */ }
+  };
+  media.volume = volPref.v;
+  media.muted = volPref.muted;
+  syncVolume();
+  muteBtn.addEventListener("click", () => {
+    if (media.muted || media.volume === 0) {
+      media.muted = false;
+      if (media.volume === 0) media.volume = lastAudible;
+    } else {
+      lastAudible = media.volume;
+      media.muted = true;
+    }
+    syncVolume(); saveVolume();
+  });
+  volSlider.addEventListener("input", () => {
+    media.volume = volSlider.value / 100;
+    media.muted = media.volume === 0;
+    if (media.volume > 0) lastAudible = media.volume;
+    syncVolume(); saveVolume();
+  });
+  media.addEventListener("volumechange", syncVolume);
   media.addEventListener("error", () => {
     if (seq !== mediaPlayerSeq) return;
     const keep = { startAt: media.currentTime || opts.startAt || 0,
@@ -2715,10 +2770,10 @@ function openWordCard(w) {
   box.innerHTML = `
     <div class="book-media-player-head">
       <strong>${art} <span lang="de">${esc(w.word)}</span>
+        <button class="bw-speak bw-title-speak" type="button"
+          data-speak-text="${esc((w.article ? w.article + " " : "") + w.word)}"
+          aria-label="উচ্চারণ শোনো">🔊</button>
         <small>${esc(w.level)} · ${esc(w.label || w.type)}${w.plural ? ` · Plural: ${esc(w.plural)}` : ""}</small></strong>
-      <button class="bw-speak" type="button"
-        data-speak-text="${esc((w.article ? w.article + " " : "") + w.word)}"
-        aria-label="উচ্চারণ শোনো">🔊</button>
       <button class="book-media-close" type="button" aria-label="বন্ধ করো">✕</button>
     </div>
     <p class="bw-meaning">${esc(w.meaning)}${w.english ? ` <small lang="en">· ${esc(w.english)}</small>` : ""}</p>
@@ -2741,7 +2796,10 @@ async function openAiWordCard(article, word) {
   box.className = "book-media-player bw-word-card bw-opening";
   box.innerHTML = `<div class="book-media-player-head"><strong>
     ${article ? `<span class="bw-art bw-art-${esc(article)}">${esc(article)}</span>` : ""}
-    <span lang="de">${esc(word)}</span></strong>
+    <span lang="de">${esc(word)}</span>
+    <button class="bw-speak bw-title-speak" type="button"
+      data-speak-text="${esc((article ? article + " " : "") + word)}"
+      aria-label="উচ্চারণ শোনো">🔊</button></strong>
     <button class="book-media-close" type="button" aria-label="বন্ধ করো">✕</button></div>
     <p class="bw-meaning">🦜 Tia অর্থ খুঁজছে…</p>`;
   box.querySelector(".book-media-close").addEventListener("click", stopMediaPlayer);
