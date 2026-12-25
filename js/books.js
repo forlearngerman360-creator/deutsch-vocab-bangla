@@ -2492,6 +2492,15 @@ async function openMediaPlayer(item, opts = {}) {
   const time = body.querySelector(".book-media-time");
   const muteBtn = body.querySelector(".book-media-mute");
   const volSlider = body.querySelector(".book-media-volume-slider");
+  // Paint the track fill exactly to the thumb value (0%..100%),
+  // so neither end shows a gap (see .book-media-seek CSS).
+  const paintRange = (el) => {
+    const min = Number(el.min) || 0, max = Number(el.max) || 100;
+    const pct = max > min
+      ? Math.min(100, Math.max(0, ((Number(el.value) - min) / (max - min)) * 100))
+      : 0;
+    el.style.setProperty("--fill", pct + "%");
+  };
   // Volume persists across tracks/sessions (per device).
   let volPref = { v: 1, muted: false };
   try {
@@ -2512,6 +2521,7 @@ async function openMediaPlayer(item, opts = {}) {
     muteBtn.title = muted ? "Unmute" : "Mute";
     if (document.activeElement !== volSlider)
       volSlider.value = Math.round((muted ? 0 : media.volume) * 100);
+    paintRange(volSlider);
   };
   const saveVolume = () => {
     try {
@@ -2569,6 +2579,7 @@ async function openMediaPlayer(item, opts = {}) {
     playBtn.textContent = media.paused ? "▶" : "⏸";
     if (media.duration && document.activeElement !== seek)
       seek.value = Math.round((media.currentTime / media.duration) * 1000);
+    paintRange(seek);
     time.textContent = `${fmt(media.currentTime)} / ${fmt(media.duration)}`;
   };
   playBtn.addEventListener("click", () =>
@@ -2577,7 +2588,9 @@ async function openMediaPlayer(item, opts = {}) {
     media.paused ? media.play() : media.pause());
   ["play", "pause", "timeupdate", "loadedmetadata", "ended"]
     .forEach((ev) => media.addEventListener(ev, sync));
+  paintRange(seek);
   seek.addEventListener("input", () => {
+    paintRange(seek);
     if (media.duration) media.currentTime = (seek.value / 1000) * media.duration;
   });
   body.querySelectorAll("[data-rate]").forEach((b) =>
