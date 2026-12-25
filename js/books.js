@@ -2239,7 +2239,11 @@ export function isNetzwerkA1Kursbuch(title) {
 }
 export function allangoBookPages(book, pdfPages) {
   if (!book) return [];
-  return (pdfPages || []).map((n) => n - book.pdfPageOffset)
+  // Some scans duplicate a printed page, shifting the offset from
+  // there on (A2 Übungsbuch: printed 117 twice, offset -5 -> -3).
+  const drift = book.pdfPageDrift;
+  return (pdfPages || []).map((n) => n -
+      (drift && n >= drift.fromPdf ? drift.offset : book.pdfPageOffset))
     .filter((n) => n >= 1 && n <= book.maxPage);
 }
 export function allangoItemsForPages(book, bookPages) {
@@ -2606,9 +2610,13 @@ export function hotspotItems(book, bookPage, kind, kindIndex, kindCount, spec) {
     const items=allangoItemsForPages(book,[bookPage])
       .filter(it=>it.type!=="audio"&&it.type!=="video");
     if(spec){const ids=spec.split("|");
-      const exact=ids.map(id=>items.find(it=>it.assetId===id)).filter(Boolean);
+      const all=allangoItemsForPages(book,book.items.map(it=>it[0]))
+        .filter(it=>it.type!=="audio"&&it.type!=="video");
+      const exact=ids.map(id=>all.find(it=>it.assetId===id)).filter(Boolean);
       if(exact.length) return exact;}
-    return kind==="exercise"?items:[];
+    // Empty spec = printed icon whose Aufgabe has no exercise
+    // media: practice panel, never another Aufgabe's item.
+    return [];
   }
   const items=allangoItemsForPages(book,[bookPage]).filter(it=>it.type===kind);
   // Exact printed track label read from the page (e.g. "Audio 1.12",
@@ -2616,7 +2624,13 @@ export function hotspotItems(book, bookPage, kind, kindIndex, kindCount, spec) {
   // plays directly, chooser only for a true printed range.
   if(spec){
     const titles=spec.split("|");
-    const exact=titles.map(t=>items.find(it=>it.title===t)).filter(Boolean);
+    let exact=titles.map(t=>items.find(it=>it.title===t)).filter(Boolean);
+    if(exact.length) return exact;
+    // Scan page drift can put the printed page off the media page;
+    // exact printed label anywhere in the book still wins.
+    const all=allangoItemsForPages(book,book.items.map(it=>it[0]))
+      .filter(it=>it.type===kind);
+    exact=titles.map(t=>all.find(it=>it.title===t)).filter(Boolean);
     if(exact.length) return exact;
   }
   const groups=[]; const seen=new Map();
@@ -2800,8 +2814,9 @@ function addBildwoerterbuchHotspots(slot, pdfPage) {
 function addHotspots(slot, pdfPage) {
   if (addBildwoerterbuchHotspots(slot, pdfPage)) return;
   const book=allangoBookForTitle(reader.title); if(!book||!pdfPage) return;
-  const bookPage=pdfPage-book.pdfPageOffset;
-  const spots=(ALLANGO_HOTSPOTS[book.key]||{})[bookPage]; if(!spots) return;
+  const bookPage=allangoBookPages(book,[pdfPage])[0] ?? pdfPage-book.pdfPageOffset;
+  const hotspotKey=pdfPage-book.pdfPageOffset;
+  const spots=(ALLANGO_HOTSPOTS[book.key]||{})[hotspotKey]; if(!spots) return;
   const counts={},seen={};
   for(const sp of spots) counts[sp[0]]=(counts[sp[0]]||0)+1;
   for(const [kind,x,y,w,h,spec] of spots){

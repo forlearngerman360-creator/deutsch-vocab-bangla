@@ -16,6 +16,17 @@ Offset: PDF page = book page + offset. --offset auto scores candidate
 offsets by agreement between detected icon counts and Allango
 audio/video exercise-group counts per page; verify the winner against
 one printed page number before shipping (script prints top scores).
+
+AUDIT 2026-12-25 (all 4 books, visual): this detector alone is NOT
+sufficient. False positives: exercise-number digits ("1" of 10a at
+x~0.09-0.10), person/project icons, photo/map blobs. Misses:
+right-column icons (x~0.25/0.51/0.55), light-grey Plattform/R
+speakers, speaker+bubble, and ALL exercise/speaking/writing icons
+(book/screen/pencil/hatched bubbles, A1 Kursbuch). Always overlay
+on rendered pages and visually audit miss/extra pages vs Allango
+groups before shipping; hand-measured additions live in
+js/allango-hotspots.js. A2 Übungsbuch scan duplicates printed
+p.117, so offset drifts -5 -> -3 from PDF 114 (pdfPageDrift).
 """
 import argparse, json, re, subprocess, sys, tempfile
 from collections import defaultdict
