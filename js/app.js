@@ -4383,6 +4383,117 @@ function expandedSearch(value) {
     .replaceAll("ü", "ue").replaceAll("Ä", "Ae")
     .replaceAll("Ö", "Oe").replaceAll("Ü", "Ue"));
 }
+// Banglish search: students often type the Bengali meaning in Roman
+// letters ("cha" for চা, "boi" for বই, "pani" for পানি). We romanize
+// each Bengali meaning once and fold both sides to one canonical key,
+// so spelling variants people actually type all land on the same key:
+// ph/f (phol = fol, ফল), j/z (zol = jol, জল), sh/s (shanti = santi,
+// শান্তি), ch/c (cha = ca, চা), bh/b/v, double vowels (paani = pani,
+// boi = boy). Ranking stays German exact > English/Bengali exact >
+// Banglish, so "cha" finds der Tee without burying a real German or
+// English match, and "tee"/"buch" still put Tee/Buch first.
+const BN_CONSONANT = {
+  "ক": "k", "খ": "kh", "গ": "g", "ঘ": "gh", "ঙ": "ng",
+  "চ": "ch", "ছ": "chh", "জ": "j", "ঝ": "jh", "ঞ": "n",
+  "ট": "t", "ঠ": "th", "ড": "d", "ঢ": "dh", "ণ": "n",
+  "ত": "t", "থ": "th", "দ": "d", "ধ": "dh", "ন": "n",
+  "প": "p", "ফ": "f", "ব": "b", "ভ": "bh", "ম": "m",
+  "য": "j", "র": "r", "ল": "l", "শ": "sh", "ষ": "sh",
+  "স": "s", "হ": "h", "ড়": "r", "ঢ়": "rh", "য়": "y", "ৎ": "t",
+};
+const BN_VOWEL = {
+  "অ": "o", "আ": "a", "ই": "i", "ঈ": "i", "উ": "u", "ঊ": "u",
+  "ঋ": "ri", "এ": "e", "ঐ": "oi", "ও": "o", "ঔ": "ou",
+};
+const BN_VOWEL_SIGN = {
+  "া": "a", "ি": "i", "ী": "i", "ু": "u", "ূ": "u", "ৃ": "ri",
+  "ে": "e", "ৈ": "oi", "ো": "o", "ৌ": "ou",
+};
+function romanizeBengaliToken(token) {
+  // NFC decomposes precomposed য়/ড়/ঢ় into consonant + nukta.
+  const chars = [...String(token || "").normalize("NFC")];
+  let out = "";
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    // Nukta forms written decomposed: ড + ় = ড়, য + ় = য়.
+    const pair = chars[i + 1] === "়" ? ch + "়" : "";
+    const cons = BN_CONSONANT[pair] || BN_CONSONANT[ch];
+    if (cons) {
+      if (pair && BN_CONSONANT[pair]) i++;
+      const next = chars[i + 1] || "";
+      if (next === "্") { // virama: no inherent vowel (স্কুল -> skul)
+        out += cons;
+        i++;
+        // য-ফলা / ব-ফলা glide: ব্যাংক -> byank, স্বাগত -> shagoto.
+        if (chars[i + 1] === "য") { out += "y"; i++; }
+        else if (chars[i + 1] === "ব") i++;
+        else continue;
+        if (BN_VOWEL_SIGN[chars[i + 1] || ""]) {
+          out += BN_VOWEL_SIGN[chars[i + 1]];
+          i++;
+        }
+      } else if (BN_VOWEL_SIGN[next]) {
+        out += cons + BN_VOWEL_SIGN[next];
+        i++;
+      } else if (i === chars.length - 1 && out) {
+        out += cons; // final consonant drops the inherent vowel
+      } else if (out && BN_CONSONANT[next] &&
+          BN_VOWEL_SIGN[chars[i + 2] || ""]) {
+        // Inherent vowel drops before a signed syllable:
+        // মুরগি -> murgi, সরকার -> sorkar, সবজি -> sobji.
+        // (কেমন -> kemon and কলম -> kolom keep it: no sign follows.)
+        out += cons;
+      } else {
+        out += cons + "o";
+      }
+    } else if (BN_VOWEL[ch]) {
+      out += BN_VOWEL[ch];
+    } else if (ch === "ং") out += "ng";
+    else if (ch === "ঃ") out += "h";
+    else if (/[a-z0-9]/i.test(ch)) out += ch.toLowerCase();
+    // ঁ, ় and anything else: no sound of its own here.
+  }
+  return out;
+}
+function banglishFold(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/chh/g, "c").replace(/ch/g, "c")
+    .replace(/(^| )ks/g, "$1k") // ক্ষমা: kshoma = khoma
+    .replace(/sh/g, "s").replace(/zh/g, "j").replace(/jh/g, "j")
+    .replace(/ph/g, "f").replace(/bh/g, "b").replace(/v/g, "b")
+    .replace(/kh/g, "k").replace(/gh/g, "g")
+    .replace(/th/g, "t").replace(/dh/g, "d")
+    .replace(/z/g, "j")
+    .replace(/aa+/g, "a").replace(/ee+/g, "i").replace(/ii+/g, "i")
+    .replace(/oo+/g, "u").replace(/uu+/g, "u")
+    .replace(/ng(?=[bcdfgjklmnpqrstvwxz])/g, "n")
+    .replace(/oy/g, "oi").replace(/ay/g, "ai").replace(/ey/g, "ei")
+    .replace(/ou/g, "o")
+    .trim();
+}
+function banglishForms(meaning) {
+  // Folded romanization of every meaning token ("চা" -> "ca",
+  // "বই" -> "boi") plus the whole phrase for multi-word queries.
+  const raw = String(meaning || "")
+    .split(/[;,/()[\]{}:।!?'"“”‘’\-–—]+/)
+    .flatMap((part) => part.trim().split(/\s+/))
+    .map(romanizeBengaliToken)
+    .filter(Boolean);
+  const tokens = raw.map(banglishFold).filter(Boolean);
+  // Spelling variants of the same token: final -o people add
+  // (বড় bor -> boro, ছোট chhot -> choto) and ন্য pronounced nno
+  // (ধন্যবাদ dhonybad -> dhonnobad).
+  const variants = raw.flatMap((t) => [
+    /[^aeiou]$/.test(t) && t.length >= 2 ? t + "o" : "",
+    t.includes("ny") ? t.replace(/ny/g, "nno") : "",
+  ]).map(banglishFold).filter(Boolean);
+  return {
+    tokens: [...new Set([...tokens, ...variants])],
+    phrase: tokens.join(" "),
+  };
+}
 // Search ranking (Alamin): searching a conjugated form ("steht", "ging",
 // "aufgestanden") must put the base verb FIRST, then the words whose
 // examples merely use that form. So we build a form -> word index from
@@ -4580,6 +4691,7 @@ function searchFields(w) {
     variantExp: variants.map(expandedSearch),
     senses: String(w.meaning || "").split(/[;,/]/)
       .map(normalizeSearch).filter(Boolean),
+    banglish: banglishForms(w.meaning),
     meaningNorm: normalizeSearch(w.meaning),
     english, englishTokens: english.split(" ").filter(Boolean),
     exNorm: examples.map((ex) => normalizeSearch(ex.de)),
@@ -4596,12 +4708,20 @@ function searchWords(query, pool = WORDS) {
   const q = normalizeSearch(query);
   const qExpanded = expandedSearch(query);
   if (!q) return [];
+  // Banglish only for Roman-letter queries; a Bengali query already
+  // matches the meaning directly at the higher Bengali tier.
+  const qBanglish = /^[a-z0-9 ]+$/.test(q) ? banglishFold(q) : "";
   const formHits = searchFormHits(query, q, qExpanded);
   const scored = [];
   for (const w of pool) {
     const f = searchFields(w);
     const formStrength = formHits.get(w.id) || 0;
-    if (!formStrength && !f.hay.includes(q) &&
+    const banglishHit = qBanglish && (f.banglish.tokens.includes(qBanglish) ||
+      f.banglish.phrase === qBanglish ||
+      (qBanglish.length >= 3 &&
+        f.banglish.tokens.some((t) => t.startsWith(qBanglish))) ||
+      (qBanglish.length >= 4 && f.banglish.phrase.includes(qBanglish)));
+    if (!formStrength && !banglishHit && !f.hay.includes(q) &&
         !f.hayExpanded.includes(qExpanded)) continue;
     let tier = 400; // some other field merely contains the query
     // Exact spelling beats umlaut-folded: "wäre" -> sein before die
@@ -4623,6 +4743,18 @@ function searchWords(query, pool = WORDS) {
     else if (f.englishTokens.some((t) => t.startsWith(q)))
       tier = Math.max(tier, 820);
     else if (f.english.includes(q)) tier = Math.max(tier, 720);
+    // Banglish meaning ("cha" -> der Tee, "boi" -> das Buch): below
+    // German exact (1000), conjugated forms (950) and English/Bengali
+    // exact (925/930), above headword prefix/contains collisions.
+    if (banglishHit) {
+      if (f.banglish.tokens.includes(qBanglish) ||
+          f.banglish.phrase === qBanglish)
+        tier = Math.max(tier, 900);
+      else if (qBanglish.length >= 3 &&
+          f.banglish.tokens.some((t) => t.startsWith(qBanglish)))
+        tier = Math.max(tier, 800);
+      else tier = Math.max(tier, 680);
+    }
     // Example sentences: whole-word use of the query, then substring.
     if (f.exExp.some((ex) => ` ${ex} `.includes(` ${qExpanded} `)))
       tier = Math.max(tier, 640);
@@ -5332,7 +5464,7 @@ function renderLibrary() {
         : `<div class="search-empty">
              <div class="search-empty-icon" aria-hidden="true">🦜</div>
              <h3>পাওয়া যায়নি</h3>
-             <p class="muted">বানানটা একটু বদলে দেখো — umlaut ছাড়াও চলবে (universitat), অথবা বাংলা অর্থ লিখে খুঁজো।</p>
+             <p class="muted">বানানটা একটু বদলে দেখো — umlaut ছাড়াও চলবে (universitat), বাংলা অর্থ বা Banglish-এও চলবে (cha, boi, pani)।</p>
            </div>`}
       ${aiDictHtml(libraryQuery.trim())}`;
     wireLibraryTypeChips(box);
