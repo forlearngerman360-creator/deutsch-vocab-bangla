@@ -6,7 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf hosting
 mkdir -p hosting/css hosting/js hosting/icons
-cp index.html admin.html manifest.webmanifest sw.js firebase-config.js logo.svg hosting/
+cp index.html admin.html manifest.webmanifest sw.js firebase-config.js logo.svg robots.txt sitemap.xml hosting/
+# Public SEO landing pages (static, readable without JS)
+cp -r learn hosting/
 cp css/styles.css hosting/css/
 # Frontend JS only: no .bak backups, no dead drive.js
 for f in js/*.js; do
