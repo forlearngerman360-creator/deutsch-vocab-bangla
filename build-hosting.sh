@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf hosting
 mkdir -p hosting/css hosting/js hosting/icons
-cp index.html admin.html manifest.webmanifest sw.js firebase-config.js logo.svg robots.txt sitemap.xml hosting/
+cp index.html admin.html manifest.webmanifest sw.js firebase-config.js logo.svg robots.txt sitemap.xml googleff64c6b3f068e879.html hosting/
 # Public SEO landing pages (static, readable without JS)
 cp -r learn hosting/
 cp css/styles.css hosting/css/
