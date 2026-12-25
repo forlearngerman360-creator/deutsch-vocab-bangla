@@ -35,3 +35,8 @@ footer{max-width:880px;margin:0 auto;padding:10px 18px 46px;text-align:center;co
 .vocab li{break-inside:avoid}
 @media (max-width:560px){.vocab{columns:1}}
 @media (max-width:560px){.card{padding:20px 18px}.hero{padding-top:22px}}
+.trans-toggle{display:inline-block;min-height:44px;padding:10px 20px;margin:2px 0 16px;border:2px solid #12a150;border-radius:999px;background:#fff;color:#0b8a4b;font-family:inherit;font-weight:700;font-size:1rem;cursor:pointer}
+.trans-toggle:hover{background:#e9f9ee}
+.trans-toggle[aria-expanded="true"]{background:#12a150;color:#fff}
+.trans-toggle.all{margin-bottom:4px}
+.story .trans[hidden]{display:none}
