@@ -3596,25 +3596,42 @@ audio.book-media-av{height:0;min-height:0;background:transparent}
 .bw-ask{border:0;border-radius:999px;padding:9px 18px;font-weight:700;cursor:pointer;background:#22c55e;color:#062b16}
 
 /* ---------- Premium SVG icons (js/icons.js) ---------- */
+/* Icons inherit the surrounding text colour so active/dark states
+   always match their label; only decorative spots set a colour. */
 .ui-icon { width: 1.12em; height: 1.12em; flex: none; display: inline-block;
-  vertical-align: -.18em; color: var(--primary-ink); }
-button .ui-icon, label .ui-icon { margin-right: .38em; }
-button .ui-icon:last-child { margin-right: 0; margin-left: .38em; }
+  vertical-align: -.2em; color: inherit; }
 h1 .ui-icon, h2 .ui-icon, h3 .ui-icon, h4 .ui-icon { margin-right: .35em; }
-.tab-icon .ui-icon { width: 1.25em; height: 1.25em; margin: 0; vertical-align: middle; }
-.bottom-tab .tab-icon .ui-icon { width: 1.35em; height: 1.35em; }
-.theme-toggle .ui-icon { width: 20px; height: 20px; margin: 0; }
-.dash-stat-icon .ui-icon { width: 1.15em; height: 1.15em; }
-.goal-icon .ui-icon { width: 1em; height: 1em; }
-.vocab-search-icon .ui-icon { width: 1.05em; height: 1.05em; color: var(--muted); }
-.point-icon .ui-icon { width: .95em; height: .95em; color: inherit; }
+/* Icon+label controls: flex centring, no margin hacks (margins shifted
+   icon-only buttons off-centre — the crooked look). */
+.btn, .ask-badge, .library-mode-btn, .books-tab, .book-menu button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45em; }
+.book-menu button { display: flex; justify-content: flex-start; }
+.btn .ui-icon, .ask-badge .ui-icon, .library-mode-btn .ui-icon,
+.books-tab .ui-icon, .book-menu button .ui-icon { margin: 0; }
 .library-mode-btn .ui-icon { width: 1.2em; height: 1.2em; }
-.library-mode-btn.active .ui-icon { color: #fff; }
-.ask-badge .ui-icon { color: inherit; }
-.btn-primary .ui-icon, .game-chip.active .ui-icon, .tab.active .ui-icon { color: inherit; }
-html[data-theme="dark"] .ui-icon { color: #7ee2a8; }
-html[data-theme="dark"] .library-mode-btn.active .ui-icon,
-html[data-theme="dark"] .btn-primary .ui-icon { color: #fff; }
+/* Icon-only round buttons: wrapper span must not add line-height drift */
+.theme-toggle > span, .speak-btn > span, .bw-speak > span {
+  display: grid; place-items: center; line-height: 0; }
+.theme-toggle .ui-icon { width: 20px; height: 20px; margin: 0; display: block; }
+.speak-btn .ui-icon { width: 1.05em; height: 1.05em; margin: 0; display: block; }
+.speak-btn-sentence .ui-icon { width: 1em; height: 1em; }
+.bw-speak .ui-icon { width: 18px; height: 18px; margin: 0; display: block; }
+/* Nav / tab icons sit on their own line, centred over the label */
+.tab-icon { display: grid; place-items: center; line-height: 0; }
+.tab-icon .ui-icon { width: 1.25em; height: 1.25em; margin: 0; display: block; }
+.bottom-tab .tab-icon .ui-icon { width: 1.35em; height: 1.35em; }
+/* Decorative stat / goal / search / point icons */
+.dash-stat-icon { display: block; line-height: 0; color: var(--primary-ink); }
+.dash-stat-icon .ui-icon { width: 1.15em; height: 1.15em; display: block; }
+.goal-icon { display: grid; place-items: center; line-height: 0; color: var(--primary-ink); }
+.goal-icon .ui-icon { width: 1em; height: 1em; display: block; }
+.vocab-search-icon { display: grid; place-items: center; line-height: 0; }
+.vocab-search-icon .ui-icon { width: 1.05em; height: 1.05em; color: var(--muted); display: block; }
+.point-icon .ui-icon { width: .95em; height: .95em; display: block; }
+.streak-pill .ui-icon { color: #f59e0b; margin: 0; }
+.goal-gift .ui-icon { margin-right: .3em; }
+html[data-theme="dark"] .dash-stat-icon,
+html[data-theme="dark"] .goal-icon { color: #7ee2a8; }
 /* Header profile: premium glass pill, ringed avatar, chevron */
 .header-profile-btn { background: var(--glass-strong); border: 1px solid var(--glass-border);
   border-radius: 999px; padding: 4px 10px 4px 4px; box-shadow: var(--glass-highlight), var(--shadow-sm);
@@ -3629,8 +3646,6 @@ html[data-theme="dark"] .btn-primary .ui-icon { color: #fff; }
   .header-profile-btn { padding: 3px 7px 3px 3px; gap: 5px; }
   .header-profile-chevron { display: none; }
 }
-.streak-pill .ui-icon { color: #f59e0b; }
-
 /* Nav fit: all 7 items inside bar, never cut */
 .tabs{overflow:hidden}
 .tab .tab-icon{flex:none}
