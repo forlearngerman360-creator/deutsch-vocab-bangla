@@ -475,36 +475,111 @@ function score(w,q){
  if(n.startsWith(q))return 850; if(eng.includes(q))return 720; if(normalizeSearch(w.meaning).includes(q))return 700;
  if(normalizeSearch(w.example||"").includes(q))return 500; return 0;}
 function search(q){q=normalizeSearch(q);if(!q)return[];return WORDS.map(w=>[score(w,q),w]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,30).map(x=>x[1]);}
+// ---------- AI fallback: B2/C1/C2 + any word outside A1–B1 list ----------
+// Same card structure as dataset words; shared cache with the app
+// (dw-ai-dict-v3) + same per-user daily cap, so quota is not wasted.
+let aiState=null; // {query,status:loading|done|error,result,error}
+let aiTimer=null;
+function aiCache(){try{return JSON.parse(localStorage.getItem("dw-ai-dict-v3")||"{}");}catch(e){return{};}}
+function aiCount(){try{const s=JSON.parse(localStorage.getItem("dw-ai-count:"+(user?user.uid:"guest"))||"null");
+ return s&&s.date===new Date().toISOString().slice(0,10)?s.count:0;}catch(e){return 0;}}
+function bumpAi(){try{localStorage.setItem("dw-ai-count:"+(user?user.uid:"guest"),
+ JSON.stringify({date:new Date().toISOString().slice(0,10),count:aiCount()+1}));}catch(e){}}
+function aiWord(d){
+ const level=["A1","A2","B1","B2","C1","C2"].includes(d.level)?d.level:"B2";
+ const examples=(Array.isArray(d.examples)&&d.examples.length?d.examples:
+   [{de:d.example,bn:d.exampleBn}]).filter(e=>e&&e.de).slice(0,3);
+ return {id:"ai-"+normalizeSearch(d.word).replace(/ /g,"-"),ai:true,level,
+  topic:"AI dictionary",type:d.label||"noun",label:d.label||"noun",
+  word:d.word,article:d.article||"",plural:d.plural||"",meaning:d.meaning||"",
+  english:d.english||"",example:examples[0]?.de||"",exampleBn:examples[0]?.bn||"",
+  examples,verbForms:d.verbForms||null,declension:d.declension||null,
+  genitive:d.genitive||"",comparative:d.comparative||"",superlative:d.superlative||"",
+  separable:(d.verbForms&&d.verbForms.separable)||""};}
+async function runAi(query){
+ const key=normalizeSearch(query), cached=aiCache()[key];
+ if(cached&&cached.found){aiState={query,status:"done",result:cached};render();return;}
+ if(aiCount()>=30){aiState={query,status:"error",error:"আজ অনেক খোঁজা হয়ে গেছে। কাল আবার খুঁজো।"};render();return;}
+ aiState={query,status:"loading"};render();
+ try{
+  const res=await fetch(window.dwApi?window.dwApi("/api/ai"):"/api/ai",{method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({action:"dictionary",message:query,
+    context:{level:"B2",source:"ortho",answered:true}})});
+  const data=await res.json().catch(()=>({}));
+  if(normalizeSearch($("#q").value)!==key)return; // stale query
+  if(res.ok&&data.dictionary){bumpAi();
+   aiState={query,status:"done",result:data.dictionary};
+   if(data.dictionary.found){const all=aiCache();all[key]=data.dictionary;
+    const keys=Object.keys(all); if(keys.length>200)keys.slice(0,keys.length-200).forEach(k=>delete all[k]);
+    try{localStorage.setItem("dw-ai-dict-v3",JSON.stringify(all));}catch(e){}}
+  }else aiState={query,status:"error",
+   error:data.error==="quota"||data.error==="rate_limited"
+    ?"আজ অনেক খোঁজা হয়ে গেছে, একটু পরে আবার চেষ্টা করো।":"খুঁজতে সমস্যা হলো। আবার চেষ্টা করো।"};
+ }catch(e){aiState={query,status:"error",error:"Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!"};}
+ render();}
+function aiBox(q){
+ if(aiState&&normalizeSearch(aiState.query)===normalizeSearch(q)){
+  if(aiState.status==="loading")return `<p class="card ortho-empty">🦜 Tia AI dictionary-তে খুঁজছে…</p>`;
+  if(aiState.status==="error")return `<div class="card ortho-empty"><p>${esc(aiState.error)}</p>
+   <button class="btn btn-secondary" data-ai type="button">আবার AI দিয়ে খোঁজো</button></div>`;
+  if(aiState.result&&aiState.result.found)return card(aiWord(aiState.result));
+  return `<p class="card ortho-empty">AI-ও এই শব্দটা খুঁজে পেল না। বানানটা দেখে আবার লিখো।</p>`;}
+ return `<div class="card ortho-empty"><p>আমাদের A1–B1 list-এ না থাকলেও (B2/C1/C2 শব্দও) Tia AI দিয়ে খুঁজে দিতে পারে।</p>
+  <button class="btn btn-primary" data-ai type="button">🤖 AI দিয়ে খোঁজো</button></div>`;}
 async function saveWord(w){
  if(!user){pendingSave=w;$("#loginBox").hidden=false;$("#loginBox").scrollIntoView({behavior:"smooth"});return;}
- const p=await loadProgress(user.uid)||{}; p.learned=[...new Set([...(p.learned||[]),w.id])];
- p.learnedAt={...(p.learnedAt||{}),[w.id]:new Date().toISOString().slice(0,10)};
+ const p=await loadProgress(user.uid)||{};
+ if(w.ai){ // outside dataset: keep the whole card in the profile
+  const saved=Array.isArray(p.savedAiWords)?p.savedAiWords:[];
+  p.savedAiWords=[...saved.filter(x=>x.id!==w.id),{...w,savedAt:new Date().toISOString().slice(0,10)}].slice(-300);
+ }else{
+  p.learned=[...new Set([...(p.learned||[]),w.id])];
+  p.learnedAt={...(p.learnedAt||{}),[w.id]:new Date().toISOString().slice(0,10)};}
  await saveProgress(user.uid,p); const b=document.querySelector(`[data-save="${w.id}"]`); if(b){b.textContent="✓ আমার শব্দে save হয়েছে";b.disabled=true;}}
 function card(w){
- const conj=w.type==="verb"?conjugateVerb(w):null; const vf=conj&&conj.verbForms;
+ const conj=w.type==="verb"?(w.verbForms?{verbForms:w.verbForms}:conjugateVerb(w)):null;
+ const vf=conj&&conj.verbForms;
  const ex=(w.examples&&w.examples.length?w.examples:[{de:w.example,bn:w.exampleBn}]).filter(e=>e.de);
- const kap=kapitelOf(w), type=w.label||w.type;
+ const kap=w.ai?null:kapitelOf(w), type=w.label||w.type;
+ const decl=w.declension;
  return `<article class="word-card ortho-card"><div class="word-main">
  <div class="word-title">${w.article?`<span class="art ${esc(w.article)}">${esc(w.article)}</span>`:""}<span lang="de">${esc(displayWord(w))}</span>
  <button class="speak-btn" data-speak="${esc((w.article?w.article+" ":"")+w.word)}" aria-label="উচ্চারণ শোনো" title="উচ্চারণ শোনো">🔊</button></div>
- <div class="ortho-meta"><span class="level-pill">${esc(w.level)}</span>
+ <div class="ortho-meta"><span class="level-pill">${esc(w.level)}${w.ai?" (আনুমানিক)":""}</span>
  ${kap?`<span class="kapitel-chip">Kapitel ${kap}</span>`:""}
  <span class="type-pill type-${esc(String(type).replace(" ","-"))}">${esc(TYPE_LABELS_DE[type]||type)}</span>
  ${w.separable?`<span class="type-pill type-separable" title="Trennbares Verb">trennbar</span>`:""}
- ${w.topic?`<span class="topic-pill">${esc(w.topic)}</span>`:""}</div>
+ ${w.topic?`<span class="topic-pill">${esc(w.topic)}</span>`:""}
+ ${w.ai?`<span class="topic-pill">AI উত্তর</span>`:""}</div>
  <p class="word-meaning">${esc(w.meaning)}${w.english?`<span class="word-english">${esc(w.english)}</span>`:""}</p>
- ${w.plural&&w.plural!=="—"?`<p class="ortho-plural">Plural: <b lang="de">${esc(w.plural)}</b></p>`:""}
+ ${w.plural&&w.plural!=="—"?`<p class="ortho-plural">Plural: <b lang="de">${esc(w.plural)}</b>${w.genitive?` · Genitiv: <b lang="de">${esc(w.genitive)}</b>`:""}</p>`:""}
  ${ex.map(e=>`<div class="word-example"><span class="de" lang="de">${esc(e.de)}</span><br><span class="bn">${esc(e.bn||"")}</span></div>`).join("")}
- ${vf?`<h3 class="conj-title">Verb conjugation</h3><div class="conj-grid">${["ich","du","er","wir","ihr","sie"].map(p=>`<span>${p} <b lang="de">${esc(vf[p]||"")}</b></span>`).join("")}</div><p class="conj-extra">Präteritum: <b lang="de">${esc(vf.preterite||"")}</b> · Perfekt: <b lang="de">${esc(vf.perfect||"")}</b></p>`:""}
+ ${vf?`<h3 class="conj-title">Verb conjugation</h3><div class="conj-grid">${["ich","du","er","wir","ihr","sie"].map(p=>`<span>${p==="er"?"er/sie/es":p==="sie"?"sie/Sie":p} <b lang="de">${esc(vf[p]||"")}</b></span>`).join("")}</div><p class="conj-extra">Präteritum: <b lang="de">${esc(vf.preterite||"")}</b> · Perfekt: <b lang="de">${esc(vf.perfect||"")}</b>${vf.imperative?`<br>Imperativ: <b lang="de">${esc([vf.imperative.du,vf.imperative.ihr,vf.imperative.sie].filter(Boolean).join(" · "))}</b>`:""}</p>`:""}
+ ${decl?`<h3 class="conj-title">Declension</h3><div class="conj-grid">${[["Nominativ",decl.nomSg,decl.nomPl],["Genitiv",decl.genSg,decl.genPl],["Dativ",decl.datSg,decl.datPl],["Akkusativ",decl.akkSg,decl.akkPl]].map(([k,sg,pl])=>`<span>${k}<br><b lang="de">${esc(sg||"—")}</b>${pl&&pl!=="—"?`<br><b lang="de">${esc(pl)}</b>`:""}</span>`).join("")}</div>`:""}
+ ${w.comparative||w.superlative?`<p class="conj-extra">Komparativ: <b lang="de">${esc(w.comparative||"—")}</b> · Superlativ: <b lang="de">${esc(w.superlative||"—")}</b></p>`:""}
  <button class="btn btn-primary ortho-save" data-save="${w.id}">＋ Save word — আমার শব্দে রাখো</button>
  </div></article>`;}
 function render(){const q=$("#q").value.trim();const r=search(q);
- $("#results").innerHTML=q?(r.length?r.map(card).join(""):`<p class="card ortho-empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`):"";
- document.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>saveWord(WORDS.find(w=>w.id===b.dataset.save)));
- document.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>window.DeutschPronounce&&DeutschPronounce.play(b.dataset.speak));}
+ const exact=r.some(w=>normalizeSearch(w.word)===normalizeSearch(q)||
+  normalizeSearch((w.article?w.article+" ":"")+w.word)===normalizeSearch(q));
+ const showAi=q.length>=2&&!exact;
+ $("#results").innerHTML=q?((r.length?r.map(card).join(""):"")+(showAi?aiBox(q):"")+
+  (!r.length&&!showAi?`<p class="card ortho-empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`:"")):"";
+ document.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>{
+  const w=WORDS.find(x=>x.id===b.dataset.save)||
+   (aiState&&aiState.result&&aiState.result.found?aiWord(aiState.result):null);
+  if(w)saveWord(w);});
+ document.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>window.DeutschPronounce&&DeutschPronounce.play(b.dataset.speak));
+ document.querySelectorAll("[data-ai]").forEach(b=>b.onclick=()=>runAi(q));
+ // Zero dataset hits: fetch AI automatically (debounced, cached) so a
+ // B2/C1/C2 word just appears; partial hits wait for the button (quota).
+ clearTimeout(aiTimer);
+ if(q&&!r.length&&showAi&&!(aiState&&normalizeSearch(aiState.query)===normalizeSearch(q)))
+  aiTimer=setTimeout(()=>{if($("#q").value.trim()===q)runAi(q);},600);}
 $("#q").addEventListener("input",render);
 const init=new URLSearchParams(location.search).get("q"); if(init){$("#q").value=init;render();}
 $("#googleBtn").onclick=()=>signInGoogle().catch(()=>alert("Login হয়নি, আবার চেষ্টা করো"));
 $("#emailForm").onsubmit=async e=>{e.preventDefault();const em=$("#email").value,pw=$("#password").value;
  try{await signIn(em,pw);}catch{try{await signUp(em,pw);}catch{alert("Login/signup হয়নি — password অন্তত 6 অক্ষর দাও");}}};
-window.__dictTest={search,conjugateVerb,kapitelOf,card};
+window.__dictTest={search,conjugateVerb,kapitelOf,card,aiWord,aiBox};

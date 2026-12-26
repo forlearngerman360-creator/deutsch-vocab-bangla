@@ -2040,6 +2040,7 @@ function defaultProgress() {
     bookPages: {}, // bookId (or public:<id>) -> last page read
     username: "", // unique @username friends find me by (never email)
     usernamePromptDismissed: false,
+    savedAiWords: [], // B2/C1/C2 words saved from the public অর্থ page
   };
 }
 
@@ -2064,6 +2065,25 @@ function sanitizeProgress(raw) {
         .map(([id, n]) => [id, Math.floor(Number(n))])) : {};
   // learnedAt: wordId -> "YYYY-MM-DD" (added 2026-12-21; older learned
   // words simply have no date and show without one).
+  // AI-saved words (outside the A1–B1 dataset): keep only well-formed
+  // cards, capped, so a corrupt doc can never blank My Words.
+  p.savedAiWords = Array.isArray(p.savedAiWords)
+    ? p.savedAiWords.filter((w) => w && typeof w.word === "string" && w.word &&
+        typeof w.meaning === "string").slice(-300).map((w) => ({
+        id: String(w.id || "ai-" + w.word.toLowerCase()), ai: true,
+        level: ["A1","A2","B1","B2","C1","C2"].includes(w.level) ? w.level : "B2",
+        topic: "AI dictionary", type: w.type || w.label || "noun",
+        label: w.label || w.type || "noun", word: w.word,
+        article: ["der","die","das"].includes(w.article) ? w.article : "",
+        plural: String(w.plural || ""), meaning: w.meaning,
+        english: String(w.english || ""), example: String(w.example || ""),
+        exampleBn: String(w.exampleBn || ""),
+        examples: Array.isArray(w.examples) ? w.examples.slice(0,3) : [],
+        verbForms: w.verbForms || null, declension: w.declension || null,
+        genitive: String(w.genitive || ""), comparative: String(w.comparative || ""),
+        superlative: String(w.superlative || ""), separable: String(w.separable || ""),
+        savedAt: typeof w.savedAt === "string" ? w.savedAt : "",
+      })) : [];
   p.learnedAt = p.learnedAt && typeof p.learnedAt === "object" && !Array.isArray(p.learnedAt)
     ? Object.fromEntries(Object.entries(p.learnedAt)
         .filter(([id, d]) => validIds.has(id) && p.learned.includes(id) &&
@@ -2726,7 +2746,8 @@ function todayState(level = progress.level) {
 // totals are the sum, shown separately.
 function levelStats(level) {
   const learned = progress.learned.filter(
-    (id) => wordById(id) && wordById(id).level === level).length;
+    (id) => wordById(id) && wordById(id).level === level).length +
+    (progress.savedAiWords || []).filter((w) => w.level === level).length;
   const weak = Object.keys(progress.weak).filter(
     (id) => wordById(id) && wordById(id).level === level).length;
   const total = WORDS.filter((w) => w.level === level).length;
@@ -3651,7 +3672,8 @@ function myWordsWeakPool(level = myWordsLevel()) {
 }
 
 function myWords() {
-  return progress.learned.map(wordById).filter(Boolean);
+  return [...progress.learned.map(wordById).filter(Boolean),
+    ...(progress.savedAiWords || [])];
 }
 
 function renderMyWords() {
@@ -3670,7 +3692,9 @@ function renderMyWords() {
   if (selector) {
     const allWeak = Object.keys(progress.weak)
       .filter((id) => wordById(id)).length;
-    const choices = ["A1", "A2", "B1"].map((lv) => {
+    const choices = ["A1", "A2", "B1", "B2", "C1", "C2"]
+      .filter((lv) => lv <= "B1" || words.some((w) => w.level === lv) || lv === mwLevel)
+      .map((lv) => {
       const st = levelStats(lv);
       return { id: lv, label: lv, learned: st.learned, weak: st.weak };
     });
@@ -3739,7 +3763,7 @@ function renderMyWords() {
         libraryWordCard(w, { myWords: true })).join("")}</div>`;
     return;
   }
-  for (const level of mwLevel === "ALL" ? ["A1", "A2", "B1"] : [mwLevel]) {
+  for (const level of mwLevel === "ALL" ? ["A1", "A2", "B1", "B2", "C1", "C2"] : [mwLevel]) {
     const inLevel = shown.filter((w) => w.level === level);
     if (!inLevel.length) continue;
     if (mwLevel === "ALL") {
