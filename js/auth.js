@@ -425,10 +425,14 @@ export async function loadProgress(uid) {
     // Candidates: this device's same-uid backup, and the rolling
     // server-side progressBackup saveProgress keeps in the user doc.
     const local = readLocalProgressBackup(uid);
-    const docBackup = data && data.progressBackup
-      ? data.progressBackup.progress || null : null;
+    const snapshots = Array.isArray(data && data.progressBackups)
+      ? data.progressBackups : [];
+    const docBackups = [...snapshots,
+      ...(data && data.progressBackup ? [data.progressBackup] : [])]
+      .map((b) => b && b.progress).filter(Boolean)
+      .sort((a,b)=>progressScore(b)-progressScore(a));
     let recovered = server;
-    for (const candidate of [docBackup, local])
+    for (const candidate of [...docBackups, local])
       if (needsRecovery(recovered, candidate))
         recovered = mergeProgress(recovered, candidate);
     if (recovered && recovered !== server) {
@@ -474,7 +478,13 @@ export async function listAllUsers(max = 1000) {
     return { uid: d.id, email: data.email || "",
       displayName: data.displayName || prog.name || "",
       username: prog.username || "", lastSeenAt: data.lastSeenAt || 0,
-      updatedAt: data.updatedAt || 0 };
+      updatedAt: data.updatedAt || 0,
+      learned: Array.isArray(prog.learned) ? prog.learned.length : 0,
+      backups: (Array.isArray(data.progressBackups)
+        ? data.progressBackups : []).map((b) => ({ at: b.at || 0,
+          learned: Array.isArray(b.progress && b.progress.learned)
+            ? b.progress.learned.length : 0,
+          score: progressScore(b.progress) })) };
   });
 }
 
@@ -525,11 +535,22 @@ export async function saveProgress(uid, progress) {
           oldScore + " with " + progressScore(progress));
       }
       const patch = { progress, updatedAt: Date.now() };
-      const backup = snap.exists() ? snap.data().progressBackup : null;
-      if (existing && oldScore > 0 &&
-          (!backup || Date.now() - (backup.at || 0) > 86400000) &&
-          JSON.stringify(existing) !== JSON.stringify(progress)) {
-        patch.progressBackup = { at: Date.now(), progress: existing };
+      const data = snap.exists() ? snap.data() : {};
+      const snaps = Array.isArray(data.progressBackups)
+        ? data.progressBackups.filter((b)=>b&&b.progress) : [];
+      if (data.progressBackup && data.progressBackup.progress &&
+          !snaps.some((b)=>b.at===data.progressBackup.at))
+        snaps.push(data.progressBackup);
+      const newest = snaps.reduce((m,b)=>Math.max(m,b.at||0),0);
+      const candidate = oldScore >= progressScore(progress) ? existing : progress;
+      if (candidate && progressScore(candidate) > 0 &&
+          Date.now() - newest > 86400000) {
+        const slim = cloneJson(candidate);
+        if (slim.tiaChats) slim.tiaChats = { chats: [] };
+        snaps.push({ at: Date.now(), progress: slim });
+        patch.progressBackups = snaps
+          .sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,7);
+        patch.progressBackup = patch.progressBackups[0];
       }
       tx.set(ref, patch, { merge: true });
     });
@@ -1068,4 +1089,26 @@ export async function sendChatMessage(pairId, message, deps) {
       { updatedAt: Date.now() }, { merge: true });
   } catch (e) { /* message itself already landed */ }
   return { id, ...message };
+}
+
+// Admin restore (fresh-admin rules): merge richest snapshot into progress.
+export async function restoreUserProgress(uid) {
+  const { db, fsMod } = await loadFirebase();
+  const ref = fsMod.doc(db, "users", uid);
+  let restored = null;
+  await fsMod.runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error("user-not-found");
+    const data = snap.data();
+    const candidates = [...(Array.isArray(data.progressBackups)
+      ? data.progressBackups : []),
+      ...(data.progressBackup ? [data.progressBackup] : [])]
+      .map((b) => b && b.progress).filter(Boolean);
+    if (!candidates.length) throw new Error("no-backup");
+    restored = data.progress || null;
+    for (const c of candidates) restored = mergeProgress(restored, c);
+    tx.set(ref, { progress: restored, updatedAt: Date.now() },
+      { merge: true });
+  });
+  return restored;
 }

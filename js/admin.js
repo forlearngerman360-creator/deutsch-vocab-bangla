@@ -29,7 +29,7 @@ import {
   createShelfBook, deleteShelfBook, listAllShelfEntries,
   listUsernames, putSharedBookMeta, renameSharedBook,
   deleteSharedBookMeta, deletePublicRequest, getFirebaseIdToken,
-  listAllUsers,
+  listAllUsers, restoreUserProgress,
 } from "./auth.js";
 
 export const ADMIN_EMAIL = "forlearngerman360@gmail.com";
@@ -110,12 +110,12 @@ export function mergeAdminUsers(users, usernames, board) {
   const byUid = new Map();
   const row = (uid) => {
     if (!byUid.has(uid)) byUid.set(uid, { uid, name: "", username: "",
-      email: "", level: "", weeklyXp: 0, totalXp: 0, lastSeenAt: 0 });
+      email: "", level: "", weeklyXp: 0, totalXp: 0, lastSeenAt: 0, learned: 0, backups: [] });
     return byUid.get(uid);
   };
   for (const u of users || []) if (u.uid) Object.assign(row(u.uid), {
     email: u.email || "", name: u.displayName || u.name || "",
-    username: u.username || "", lastSeenAt: u.lastSeenAt || u.updatedAt || 0 });
+    username: u.username || "", lastSeenAt: u.lastSeenAt || u.updatedAt || 0, learned: u.learned || 0, backups: u.backups || [] });
   for (const u of usernames || []) if (u.uid) {
     const r = row(u.uid);
     r.username = u.username || r.username;
@@ -491,6 +491,9 @@ if (app) {
               ? `<a href="mailto:${esc(u.email)}">${esc(u.email)}</a>`
               : "email এখনো নেই"} · ${bn(u.totalXp)} XP · শেষ login ${when(u.lastSeenAt)}</div>
           </div>
+          <div class="meta">${bn(u.learned)} শব্দ · backup ${bn((u.backups||[]).length)}টা</div>
+          ${(u.backups||[]).length ? `<button class="btn btn-small" type="button"
+            data-restore-user="${esc(u.uid)}">♻️ Restore</button>` : ""}
           ${u.email ? `<button class="btn btn-small" type="button"
             data-copy-email="${esc(u.email)}">Copy</button>` : ""}
         </div>`).join("") || `<p class="muted">কোনো user পাওয়া গেল না।</p>`}</div>`;
@@ -637,6 +640,14 @@ if (app) {
       a.click();
       URL.revokeObjectURL(a.href);
     });
+    app.querySelectorAll("[data-restore-user]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        try { await restoreUserProgress(b.dataset.restoreUser);
+          state.notice = "Backup থেকে restore হয়েছে।"; state.users = null;
+        } catch (e) { state.error = "Restore হয়নি: " + (e.message || e); }
+        render();
+      }));
     app.querySelectorAll("[data-copy-email]").forEach((b) =>
       b.addEventListener("click", async () => {
         try { await navigator.clipboard.writeText(b.dataset.copyEmail);
