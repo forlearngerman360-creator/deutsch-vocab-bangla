@@ -590,7 +590,7 @@ async function openPdfDocument(bytes) {
 // first chunks instead of after the whole file. Auto-fetch keeps
 // filling the rest in the background, which is what later lets us
 // cache the complete bytes without a second download.
-export const PDF_RANGE_CHUNK_BYTES = 256 * 1024;
+export const PDF_RANGE_CHUNK_BYTES = 1024 * 1024;
 async function openPdfDocumentUrl(url, onProgress) {
   const pdfjs = await loadPdfJs();
   const task = pdfjs.getDocument({
@@ -620,12 +620,14 @@ function bookCacheDb() {
   if (!bookCacheDbPromise) {
     bookCacheDbPromise = new Promise((resolve) => {
       let req;
-      try { req = indexedDB.open(BOOK_CACHE_DB, 1); }
+      try { req = indexedDB.open(BOOK_CACHE_DB, 2); }
       catch (e) { resolve(null); return; }
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(BOOK_CACHE_STORE))
           db.createObjectStore(BOOK_CACHE_STORE, { keyPath: "key" });
+        if (!db.objectStoreNames.contains("meta"))
+          db.createObjectStore("meta", { keyPath: "key" });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => { bookCacheDbPromise = null; resolve(null); };
@@ -634,14 +636,13 @@ function bookCacheDb() {
   }
   return bookCacheDbPromise;
 }
-function idbRequest(makeRequest) {
+function idbRequest(makeRequest, storeName = BOOK_CACHE_STORE) {
   return bookCacheDb().then((db) => {
     if (!db) return null;
     return new Promise((resolve) => {
       let req;
       try {
-        req = makeRequest(db.transaction(BOOK_CACHE_STORE, "readwrite")
-          .objectStore(BOOK_CACHE_STORE));
+        req = makeRequest(db.transaction(storeName, "readwrite").objectStore(storeName));
       } catch (e) { resolve(null); return; }
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);
@@ -656,11 +657,23 @@ const idbBookCacheStore = {
     idbRequest((store) => store.put({ ...row, lastUsed: Date.now() }));
     return row;
   },
-  async put(row) { await idbRequest((store) => store.put(row)); },
-  async delete(key) { await idbRequest((store) => store.delete(key)); },
+  async put(row) {
+    await idbRequest((store) => store.put(row));
+    await idbRequest((store) => store.put({
+      key: row.key, size: row.size || 0, lastUsed: row.lastUsed || 0,
+    }), "meta");
+  },
+  async delete(key) {
+    await idbRequest((store) => store.delete(key));
+    await idbRequest((store) => store.delete(key), "meta");
+  },
   async list() {
-    const rows = await idbRequest((store) => store.getAll());
-    return Array.isArray(rows) ? rows : [];
+    // Meta only: never load every cached PDF's bytes into memory
+    // just to plan eviction (that was hundreds of MB per open).
+    const rows = await idbRequest((store) => store.getAll(), "meta");
+    if (Array.isArray(rows) && rows.length) return rows;
+    const keys = await idbRequest((store) => store.getAllKeys());
+    return (Array.isArray(keys) ? keys : []).map((key) => ({ key, size: 0, lastUsed: 0 }));
   },
 };
 function bookCacheStore() {
@@ -1050,6 +1063,7 @@ export function resetBooks() {
 }
 
 export function renderBooks() {
+  loadPdfJs().catch(() => {}); // warm PDF.js while shelf is browsed
   const box = $("books-content");
   if (!box || !deps) return;
   const user = deps.getUser();
@@ -3188,8 +3202,7 @@ function scheduleCacheStreamedBook(identity, doc) {
     } catch (e) { /* cache is best-effort */ }
   };
   if (typeof requestIdleCallback === "function")
-    requestIdleCallback(run, { timeout: 4000 });
-  else setTimeout(run, 800);
+    setTimeout(() => { if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 10000 }); else run(); }, 20000);
 }
 
 async function openReader({ key, legacyKey = "", title, loadBytes,
