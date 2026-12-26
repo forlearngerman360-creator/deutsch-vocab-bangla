@@ -7682,7 +7682,18 @@ initAuth(async (u) => {
     return;
   }
   $("verify-box").classList.add("hidden");
-  const loaded = sanitizeProgress(await loadProgress(u.uid));
+  let rawProgress;
+  try {
+    rawProgress = await loadProgress(u.uid);
+  } catch (err) {
+    // Load failed (offline/rules): NEVER fall through to default
+    // progress + persist, that would reset the account. Ask retry.
+    if (seq !== authSeq) return;
+    show("auth-view");
+    authMsg("তোমার progress load হয়নি — internet check করে page refresh করো। তোমার data মুছেনি।");
+    return;
+  }
+  const loaded = sanitizeProgress(rawProgress);
   if (seq !== authSeq || !user || user.uid !== u.uid) return; // stale load
   progress = loaded;
   progressOwner = u.uid;

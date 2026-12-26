@@ -272,10 +272,41 @@ export async function listAllUsers(max = 1000) {
   });
 }
 
+function progressScore(p) {
+  if (!p || typeof p !== "object") return 0;
+  const learned = Array.isArray(p.learned) ? p.learned.length : 0;
+  const path = p.path && p.path.done ? Object.keys(p.path.done).length : 0;
+  const chests = Array.isArray(p.chests) ? p.chests.length : 0;
+  const grammar = p.grammar && Array.isArray(p.grammar.done) ? p.grammar.done.length : 0;
+  return learned * 10 + path * 15 + chests * 50 + grammar * 5 +
+    (p.setupDone ? 1 : 0) + (p.username ? 1 : 0);
+}
 export async function saveProgress(uid, progress) {
   if (FIREBASE_MODE) {
     const { db, fsMod } = await loadFirebase();
-    await fsMod.setDoc(fsMod.doc(db, "users", uid), { progress, updatedAt: Date.now() }, { merge: true });
+    const ref = fsMod.doc(db, "users", uid);
+    // Anti-reset guard: a failed/empty load must never overwrite a
+    // real account with default progress. Read-then-write in a
+    // transaction; refuse a drastic score drop (learned/path/XP
+    // vanishing) and keep a rolling backup of the previous progress.
+    await fsMod.runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const existing = snap.exists() ? snap.data().progress : null;
+      const oldScore = progressScore(existing);
+      const newScore = progressScore(progress);
+      if (oldScore > 20 && newScore < oldScore * 0.5) {
+        throw new Error("progress-reset-guard: refusing to overwrite " +
+          oldScore + " with " + newScore);
+      }
+      const patch = { progress, updatedAt: Date.now() };
+      const backup = snap.exists() ? snap.data().progressBackup : null;
+      if (existing && oldScore > 0 &&
+          (!backup || Date.now() - (backup.at || 0) > 86400000) &&
+          JSON.stringify(existing) !== JSON.stringify(progress)) {
+        patch.progressBackup = { at: Date.now(), progress: existing };
+      }
+      tx.set(ref, patch, { merge: true });
+    });
     return;
   }
   localStorage.setItem("dvb_progress_" + uid, JSON.stringify(progress));
@@ -293,8 +324,18 @@ let leaderboardIndexMissing = false;
 export async function publishLeaderboard(uid, entry) {
   if (!FIREBASE_MODE) return false;
   const { db, fsMod } = await loadFirebase();
-  // Full replace (no merge) so a removed profile picture really goes away.
-  await fsMod.setDoc(fsMod.doc(db, "leaderboard", uid), entry);
+  const ref = fsMod.doc(db, "leaderboard", uid);
+  // Anti-reset: never overwrite a real totalXp/photo with 0/empty
+  // from a default-progress load; that entry is recovery evidence.
+  await fsMod.runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const old = snap.exists() ? snap.data() : null;
+    if (old && Number(old.totalXp) > 20 &&
+        Number(entry.totalXp || 0) < Number(old.totalXp) * 0.5) {
+      throw new Error("leaderboard-reset-guard");
+    }
+    tx.set(ref, entry);
+  });
   return true;
 }
 export async function fetchLeaderboard(weekKey, max = 50) {

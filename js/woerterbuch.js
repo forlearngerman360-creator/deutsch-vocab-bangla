@@ -691,7 +691,9 @@ function aiBox(q){
   <button class="btn btn-primary" data-ai type="button">🤖 AI দিয়ে খোঁজো</button></div>`;}
 async function saveWord(w){
  if(!user){pendingSave=w;openLogin();return;}
- const p=await loadProgress(user.uid)||{};
+ let p;
+ try{p=await loadProgress(user.uid);}catch(e){alert("Progress load হয়নি, save করা হয়নি। Refresh করে আবার চেষ্টা করো।");return;}
+ if(!p){alert("তোমার account-এর progress পাওয়া যায়নি, তাই save করা হয়নি। আগে app-এ login করে দেখো।");return;}
  if(w.ai){ // outside dataset: keep the whole card in the profile
   const saved=Array.isArray(p.savedAiWords)?p.savedAiWords:[];
   p.savedAiWords=[...saved.filter(x=>x.id!==w.id),{...w,savedAt:new Date().toISOString().slice(0,10)}].slice(-300);
