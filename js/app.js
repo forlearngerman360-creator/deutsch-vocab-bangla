@@ -6,6 +6,7 @@ import { GRAMMAR, GRAMMAR_LEVELS, GRAMMAR_COMING_SOON } from "./grammar.js";
 import {
   FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle, linkPassword,
   resetPassword, signOutUser, loadProgress, saveProgress,
+  resendVerification, checkEmailVerified, needsEmailVerification,
   publishLeaderboard, fetchLeaderboard,
   lookupUsername, claimUsername, releaseUsername,
 } from "./auth.js";
@@ -7009,14 +7010,62 @@ function friendlyError(err) {
   return "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করো।";
 }
 
+function setAuthMode(signup) {
+  $("auth-tab-login").classList.toggle("selected", !signup);
+  $("auth-tab-signup").classList.toggle("selected", signup);
+  $("auth-tab-login").setAttribute("aria-selected", String(!signup));
+  $("auth-tab-signup").setAttribute("aria-selected", String(signup));
+  $("auth-confirm-wrap").classList.toggle("hidden", !signup);
+  $("login-btn").classList.toggle("hidden", signup);
+  $("signup-btn").classList.toggle("hidden", !signup);
+  $("forgot-btn").classList.toggle("hidden", signup);
+  $("auth-password").autocomplete = signup ? "new-password" : "current-password";
+}
+function showVerifyBox(email) {
+  $("verify-box").classList.remove("hidden");
+  if (email) $("verify-text").textContent =
+    `${email} — এই email-এ verification link পাঠানো হয়েছে। Link-টায় click করলেই account চালু হবে। Inbox না পেলে spam folder দেখো।`;
+}
 function wireAuth() {
-  const email = () => $("auth-email").value;
+  const email = () => $("auth-email").value.trim();
   const password = () => $("auth-password").value;
+  $("auth-tab-login").addEventListener("click", () => setAuthMode(false));
+  $("auth-tab-signup").addEventListener("click", () => setAuthMode(true));
   $("login-btn").addEventListener("click", async () => {
-    try { await signIn(email(), password()); } catch (e) { authMsg(friendlyError(e)); }
+    try {
+      const r = await signIn(email(), password());
+      if (r && r.needsVerification) {
+        showVerifyBox(r.email);
+        authMsg("আগে email verify করো — verification link তোমার email-এ আছে। না পেলে নিচে থেকে আবার পাঠাও।");
+      }
+    } catch (e) { authMsg(friendlyError(e)); }
   });
   $("signup-btn").addEventListener("click", async () => {
-    try { await signUp(email(), password()); } catch (e) { authMsg(friendlyError(e)); }
+    if (password().length < 6) { authMsg("Password কমপক্ষে ৬ অক্ষরের হতে হবে।"); return; }
+    if (password() !== $("auth-confirm").value) {
+      authMsg("দুইটা password মিলছে না। আবার লেখো।"); return;
+    }
+    try {
+      const r = await signUp(email(), password());
+      if (r && r.needsVerification) {
+        showVerifyBox(r.email);
+        authMsg("Account তৈরি হয়েছে! এখন email-এর verification link-এ click করলেই account চালু হবে।", true);
+      }
+    } catch (e) { authMsg(friendlyError(e)); }
+  });
+  $("verify-resend-btn").addEventListener("click", async () => {
+    try { authMsg(await resendVerification(), true); }
+    catch (e) { authMsg(friendlyError(e)); }
+  });
+  $("verify-check-btn").addEventListener("click", async () => {
+    try {
+      if (await checkEmailVerified()) location.reload();
+      else authMsg("এখনো verify হয়নি। Email-এর link-টায় click করে আবার চেষ্টা করো।");
+    } catch (e) { authMsg(friendlyError(e)); }
+  });
+  $("verify-signout-btn").addEventListener("click", async () => {
+    $("verify-box").classList.add("hidden");
+    try { await signOutUser(); } catch (e) {}
   });
   $("google-btn").addEventListener("click", async () => {
     try { await signInGoogle(); } catch (e) { authMsg(friendlyError(e)); }
@@ -7550,6 +7599,16 @@ initAuth(async (u) => {
     show("auth-view");
     return;
   }
+  if (needsEmailVerification(u)) {
+    // Password account not verified yet: account not usable until the
+    // emailed verification link is clicked.
+    $("user-box").classList.add("hidden");
+    show("auth-view");
+    showVerifyBox(u.email);
+    authMsg("আগে email verify করো — verification link তোমার email-এ পাঠানো হয়েছে।");
+    return;
+  }
+  $("verify-box").classList.add("hidden");
   const loaded = sanitizeProgress(await loadProgress(u.uid));
   if (seq !== authSeq || !user || user.uid !== u.uid) return; // stale load
   progress = loaded;

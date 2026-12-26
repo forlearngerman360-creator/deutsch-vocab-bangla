@@ -231,10 +231,15 @@
       <h2>শুরু করো</h2>
       <p class="muted auth-sub">Account থাকলে login করো, না থাকলে নতুন account খোলো।</p>
 
-      <button id="google-btn" class="btn btn-google">
-        <span class="google-g" aria-hidden="true">G</span> Google দিয়ে login করো
+      <button id="google-btn" class="btn btn-google" type="button">
+        <span class="google-g" aria-hidden="true">G</span> Google দিয়ে connect করো
       </button>
       <div class="divider"><span>অথবা email দিয়ে</span></div>
+
+      <div class="auth-tabs" role="tablist" aria-label="Login বা Sign up">
+        <button id="auth-tab-login" class="auth-tab selected" type="button" role="tab" aria-selected="true">Login</button>
+        <button id="auth-tab-signup" class="auth-tab" type="button" role="tab" aria-selected="false">Sign up</button>
+      </div>
 
       <label>Email
         <input id="auth-email" type="email" autocomplete="email" placeholder="tomar@email.com">
@@ -242,12 +247,23 @@
       <label>Password
         <input id="auth-password" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৬ অক্ষর">
       </label>
+      <label id="auth-confirm-wrap" class="hidden">Confirm password
+        <input id="auth-confirm" type="password" autocomplete="new-password" placeholder="আবার একই password লেখো">
+      </label>
 
-      <div class="row">
-        <button id="login-btn" class="btn btn-primary">Login</button>
-        <button id="signup-btn" class="btn btn-secondary">নতুন account খোলো</button>
+      <button id="login-btn" class="btn btn-primary btn-wide" type="button">Login</button>
+      <button id="signup-btn" class="btn btn-primary btn-wide hidden" type="button">Sign up</button>
+      <button id="forgot-btn" class="link-btn" type="button">Password ভুলে গেছো?</button>
+
+      <div id="verify-box" class="verify-box hidden">
+        <h3>Email verify করো</h3>
+        <p id="verify-text">তোমার email-এ একটা verification link পাঠানো হয়েছে। Link-টায় click করলেই account চালু হবে। Inbox না পেলে spam folder দেখো।</p>
+        <div class="row">
+          <button id="verify-check-btn" class="btn btn-primary" type="button">Verify করেছি</button>
+          <button id="verify-resend-btn" class="btn btn-secondary" type="button">Link আবার পাঠাও</button>
+        </div>
+        <button id="verify-signout-btn" class="link-btn" type="button">অন্য account দিয়ে login করো</button>
       </div>
-      <button id="forgot-btn" class="link-btn">Password ভুলে গেছো?</button>
       <p id="auth-msg" class="msg" role="status"></p>
     </div>
   </section>

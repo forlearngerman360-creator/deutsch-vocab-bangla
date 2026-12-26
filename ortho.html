@@ -163,6 +163,13 @@
     border-radius: 14px; font: inherit; font-weight: 600; color: var(--ink);
     background: var(--glass-strong); outline: none; }
   #loginBox input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px var(--accent-ring); }
+  .auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:5px; margin-top:14px;
+    background:var(--surface-soft); border-radius:16px; }
+  .auth-tab { border:0; background:transparent; color:var(--muted); font:inherit; font-weight:800;
+    padding:11px; border-radius:12px; cursor:pointer; }
+  .auth-tab.selected { background:var(--surface); color:var(--primary-ink); }
+  #authMsg { min-height:1.2em; } #verifyBox { margin-top:16px; padding:16px; border-radius:18px; background:var(--primary-soft); }
+  #verifyBox .row { display:flex; gap:10px; flex-wrap:wrap; }
   .ortho-footer { text-align: center; color: var(--muted); font-weight: 700; margin-top: 26px; }
   .ortho-footer a { color: var(--primary-ink); }
   @media (max-width: 640px) {
@@ -230,12 +237,27 @@
   <section id="loginBox" class="card" hidden>
     <h2 id="loginTitle">শব্দটা save করতে login করো</h2>
     <p id="loginText">Account খুললেই শব্দটা profile-এর আমার শব্দে save হবে।</p>
-    <button id="googleBtn" class="btn btn-primary" type="button">Google দিয়ে login</button>
+    <button id="googleBtn" class="btn btn-primary" type="button">Google দিয়ে connect করো</button>
+    <div class="auth-tabs" role="tablist" aria-label="Login বা Sign up">
+      <button id="tabLogin" class="auth-tab selected" type="button" role="tab" aria-selected="true">Login</button>
+      <button id="tabSignup" class="auth-tab" type="button" role="tab" aria-selected="false">Sign up</button>
+    </div>
     <form id="emailForm">
       <input id="email" type="email" required placeholder="Email" autocomplete="email">
-      <input id="password" type="password" required minlength="6" placeholder="Password" autocomplete="current-password">
-      <button class="btn btn-primary" type="submit">Login / Account খোলো</button>
+      <input id="password" type="password" required minlength="6" placeholder="Password (কমপক্ষে ৬ অক্ষর)" autocomplete="current-password">
+      <input id="confirm" type="password" placeholder="Confirm password" autocomplete="new-password" hidden>
+      <button class="btn btn-primary" id="emailSubmit" type="submit">Login</button>
     </form>
+    <div id="verifyBox" hidden>
+      <h3>Email verify করো</h3>
+      <p id="verifyText">তোমার email-এ verification link পাঠানো হয়েছে। Link-টায় click করলেই account চালু হবে। Inbox না পেলে spam folder দেখো।</p>
+      <div class="row">
+        <button id="verifyCheck" class="btn btn-primary" type="button">Verify করেছি</button>
+        <button id="verifyResend" class="btn btn-secondary" type="button">Link আবার পাঠাও</button>
+        <button id="verifySignOut" class="btn btn-ghost" type="button">অন্য account</button>
+      </div>
+    </div>
+    <p id="authMsg" role="status"></p>
   </section>
 
   <section class="card ortho-info">

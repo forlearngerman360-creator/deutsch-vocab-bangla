@@ -61,12 +61,13 @@ export async function initAuth(onUser, onError) {
       onUser(u ? {
         uid: u.uid, email: u.email, displayName: u.displayName || "",
         providers: (u.providerData || []).map((p) => p.providerId),
+        emailVerified: Boolean(u.emailVerified),
       } : null);
     });
   } else {
     const email = localStorage.getItem(LS_SESSION);
     const users = demoUsers();
-    onUser(email && users[email] ? { uid: users[email].uid, email, displayName: "" } : null);
+    onUser(email && users[email] ? { uid: users[email].uid, email, displayName: "", providers: ["password"], emailVerified: true } : null);
   }
 }
 
@@ -74,8 +75,15 @@ export async function signUp(email, password) {
   email = email.trim().toLowerCase();
   if (FIREBASE_MODE) {
     const { auth, authMod } = await loadFirebase();
-    await authMod.createUserWithEmailAndPassword(auth, email, password);
-    return;
+    const cred = await authMod.createUserWithEmailAndPassword(auth, email, password);
+    // Firebase sends a verification LINK (no 6-digit code without a mail
+    // sender): clicking it proves inbox control. Account stays gated
+    // in the UI until emailVerified is true.
+    await authMod.sendEmailVerification(cred.user, {
+      url: location.origin + location.pathname + "?verified=1",
+      handleCodeInApp: false,
+    });
+    return { needsVerification: true, email };
   }
   const users = demoUsers();
   if (users[email]) throw new Error("এই email দিয়ে আগেই account আছে। Login করো।");
@@ -90,8 +98,12 @@ export async function signIn(email, password) {
   email = email.trim().toLowerCase();
   if (FIREBASE_MODE) {
     const { auth, authMod } = await loadFirebase();
-    await authMod.signInWithEmailAndPassword(auth, email, password);
-    return;
+    const cred = await authMod.signInWithEmailAndPassword(auth, email, password);
+    const providers = (cred.user.providerData || []).map((x) => x.providerId);
+    if (!cred.user.emailVerified && providers.includes("password") &&
+        !providers.includes("google.com"))
+      return { needsVerification: true, email };
+    return { needsVerification: false, email };
   }
   const users = demoUsers();
   const u = users[email];
@@ -102,6 +114,33 @@ export async function signIn(email, password) {
   location.reload();
 }
 
+export async function resendVerification() {
+  if (!FIREBASE_MODE) throw new Error("Demo mode-এ verification email যায় না।");
+  const { auth, authMod } = await loadFirebase();
+  const u = auth.currentUser;
+  if (!u) throw new Error("আগে login করো, তারপর verification link আবার পাঠাও।");
+  if (u.emailVerified) return "তোমার email আগেই verify করা আছে।";
+  await authMod.sendEmailVerification(u, {
+    url: location.origin + location.pathname + "?verified=1",
+    handleCodeInApp: false,
+  });
+  return "Verification link আবার তোমার email-এ পাঠানো হয়েছে। Inbox (আর spam folder) দেখো।";
+}
+export async function checkEmailVerified() {
+  if (!FIREBASE_MODE) return true;
+  const { auth } = await loadFirebase();
+  const u = auth.currentUser;
+  if (!u) return false;
+  await u.reload();
+  if (u.emailVerified) { try { await u.getIdToken(true); } catch {} }
+  return Boolean(u.emailVerified);
+}
+// Password account not yet verified = account not usable yet.
+export function needsEmailVerification(u) {
+  if (!u || u.emailVerified) return false;
+  const providers = u.providers || [];
+  return providers.includes("password") && !providers.includes("google.com");
+}
 export async function signInGoogle() {
   if (FIREBASE_MODE) {
     const { auth, authMod } = await loadFirebase();

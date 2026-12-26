@@ -281,6 +281,13 @@ button { font-family: inherit; }
 .legend-note { color: #e9fff0; font-size: .94rem; margin-left: 4px; font-weight: 600; }
 .auth-card { max-width: 460px; width: 100%; justify-self: end; align-self: center; }
 .auth-card h2 { font-size: 1.55rem; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; margin-top: 14px;
+  background: var(--surface-soft); border-radius: 16px; }
+.auth-tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 800;
+  padding: 11px; border-radius: 12px; cursor: pointer; }
+.auth-tab.selected { background: var(--surface); color: var(--primary-ink); box-shadow: 0 6px 16px -10px var(--accent-shadow); }
+.verify-box { margin-top: 20px; padding: 18px; border-radius: 20px; background: var(--primary-soft); }
+.verify-box h3 { margin: 0 0 6px; } .verify-box p { margin: 0 0 6px; color: var(--muted); font-weight: 600; }
 .auth-sub { margin: 6px 0 22px; }
 .divider {
   display: flex; align-items: center; gap: 14px; margin: 20px 0 6px;

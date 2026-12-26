@@ -2,7 +2,7 @@ import {WORDS} from "./data.js";
 import {COURSE} from "./course.js";
 import {COURSE_A2} from "./course-a2.js";
 import {COURSE_B1} from "./course-b1.js";
-import {initAuth,signIn,signUp,signInGoogle,signOutUser,loadProgress,saveProgress} from "./auth.js";
+import {initAuth,signIn,signUp,signInGoogle,signOutUser,loadProgress,saveProgress,resendVerification,checkEmailVerified,needsEmailVerification} from "./auth.js";
 const $=s=>document.querySelector(s); const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function normalizeSearch(value) {
   return String(value || "")
@@ -604,7 +604,12 @@ function renderAuthArea(profile){
   <button class="ortho-signout" id="topSignOutBtn" type="button">Sign out</button>`;
  $("#topSignOutBtn").onclick=async()=>{pendingSave=null;$("#loginBox").hidden=true;
   try{await signOutUser();}catch(e){alert("Sign out হয়নি, আবার চেষ্টা করো");}};}
-initAuth(async u=>{user=u;renderAuthArea(null);
+initAuth(async u=>{user=u;
+ if(u&&needsEmailVerification(u)){renderAuthArea(null);user=null;
+  $("#loginBox").hidden=false;$("#verifyBox").hidden=false;
+  $("#verifyText").textContent=(u.email||"")+" — এই email-এ verification link পাঠানো হয়েছে। Link-টায় click করলেই account চালু হবে। Spam folder-ও দেখো।";
+  return;}
+ renderAuthArea(null);
  if(u){const uid=u.uid;
   try{const p=await loadProgress(uid);
    if(user&&user.uid===uid)renderAuthArea(p||{});}catch(e){}
@@ -763,7 +768,49 @@ $("#q").addEventListener("keydown",e=>{
 $("#q").addEventListener("focus",renderSuggestions);
 document.addEventListener("click",e=>{if(!e.target.closest(".ortho-search"))hideSuggestions();});
 const init=new URLSearchParams(location.search).get("q"); if(init){$("#q").value=init;render();}
-$("#googleBtn").onclick=()=>signInGoogle().catch(()=>alert("Login হয়নি, আবার চেষ্টা করো"));
-$("#emailForm").onsubmit=async e=>{e.preventDefault();const em=$("#email").value,pw=$("#password").value;
- try{await signIn(em,pw);}catch{try{await signUp(em,pw);}catch{alert("Login/signup হয়নি — password অন্তত 6 অক্ষর দাও");}}};
+let authMode="login";
+function setAuthMode(m){authMode=m;
+ $("#tabLogin").classList.toggle("selected",m==="login");
+ $("#tabSignup").classList.toggle("selected",m==="signup");
+ $("#tabLogin").setAttribute("aria-selected",String(m==="login"));
+ $("#tabSignup").setAttribute("aria-selected",String(m==="signup"));
+ $("#confirm").hidden=m!=="signup";$("#confirm").required=m==="signup";
+ $("#password").autocomplete=m==="signup"?"new-password":"current-password";
+ $("#emailSubmit").textContent=m==="signup"?"Sign up":"Login";}
+$("#tabLogin").onclick=()=>setAuthMode("login");
+$("#tabSignup").onclick=()=>setAuthMode("signup");
+function authMsg(t){$("#authMsg").textContent=t;}
+function friendlyAuth(e){const c=e&&e.code||"";const map={
+ "auth/email-already-in-use":"এই email দিয়ে আগেই account আছে। Login করো।",
+ "auth/invalid-email":"Email টা ঠিকমতো লেখো।","auth/weak-password":"Password কমপক্ষে ৬ অক্ষরের হতে হবে।",
+ "auth/user-not-found":"এই email-এ কোনো account নেই। Sign up করো।",
+ "auth/wrong-password":"Password ভুল। আবার চেষ্টা করো।",
+ "auth/invalid-credential":"Email বা password ভুল। আবার চেষ্টা করো।",
+ "auth/invalid-login-credentials":"Email বা password ভুল। আবার চেষ্টা করো।",
+ "auth/too-many-requests":"অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করো।",
+ "auth/network-request-failed":"Internet connection-এ সমস্যা হচ্ছে।"};
+ return map[c]||(e&&/[\u0980-\u09FF]/.test(e.message||"")?e.message:"কিছু একটা ভুল হয়েছে। আবার চেষ্টা করো।");}
+$("#googleBtn").onclick=()=>signInGoogle().catch(e=>authMsg(friendlyAuth(e)));
+$("#emailForm").onsubmit=async e=>{e.preventDefault();
+ const em=$("#email").value.trim(),pw=$("#password").value;
+ if(authMode==="signup"){
+  if(pw.length<6){authMsg("Password কমপক্ষে ৬ অক্ষরের হতে হবে।");return;}
+  if(pw!==$("#confirm").value){authMsg("দুইটা password মিলছে না। আবার লেখো।");return;}
+  try{const r=await signUp(em,pw);
+   if(r&&r.needsVerification){$("#verifyBox").hidden=false;
+    $("#verifyText").textContent=r.email+" — এই email-এ verification link পাঠানো হয়েছে। Link-টায় click করলেই account চালু হবে। Spam folder-ও দেখো।";
+    authMsg("Account তৈরি হয়েছে! Email verify করলেই চালু হবে।");}
+  }catch(err){authMsg(friendlyAuth(err));}
+ }else{
+  try{const r=await signIn(em,pw);
+   if(r&&r.needsVerification){$("#verifyBox").hidden=false;
+    authMsg("আগে email verify করো — verification link তোমার email-এ আছে।");}
+  }catch(err){authMsg(friendlyAuth(err));}}};
+$("#verifyResend").onclick=async()=>{try{authMsg(await resendVerification());}catch(e){authMsg(friendlyAuth(e));}};
+$("#verifyCheck").onclick=async()=>{try{
+ if(await checkEmailVerified())location.reload();
+ else authMsg("এখনো verify হয়নি। Email-এর link-টায় click করে আবার চেষ্টা করো।");
+ }catch(e){authMsg(friendlyAuth(e));}};
+$("#verifySignOut").onclick=async()=>{$("#verifyBox").hidden=true;pendingSave=null;
+ try{await signOutUser();}catch(e){}};
 window.__dictTest={search,conjugateVerb,kapitelOf,card,aiWord,aiBox,renderSuggestions,selectWord,buildChart,chartFromAi,conjChartHtml,pretParadigm};
