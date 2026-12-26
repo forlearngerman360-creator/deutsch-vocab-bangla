@@ -468,13 +468,28 @@ function displayWord(w){
 
 let user=null,pendingSave=null;
 initAuth(u=>{user=u;$("#authState").textContent=u?"✓ Login করা আছে":"Login ছাড়াই search করো";if(u&&pendingSave){saveWord(pendingSave);pendingSave=null;$("#loginBox").hidden=true;}});
+const banglishCache=new Map();
+function banglishOf(w){if(!banglishCache.has(w.id))banglishCache.set(w.id,banglishForms(w.meaning));return banglishCache.get(w.id);}
+function isSubseq(q,n){let i=0;for(const c of n)if(c===q[i])i++;return i===q.length;}
+function edit1(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;
+ while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;}else{if(++d>1)return false;
+  if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}}
+ return d+(a.length-i)+(b.length-j)<=1;}
 function score(w,q){
  const n=normalizeSearch(w.word), senses=w.meaning.split(";").map(s=>normalizeSearch(s.trim())), eng=normalizeSearch(w.english||"");
  if(n===q)return 1000; if(senses.includes(q))return 930; if(eng.split(/[,; ]+/).includes(q))return 925;
- const bq=/^[a-z0-9 ]+$/.test(q)?banglishFold(q):""; if(bq&&banglishForms(w.meaning).tokens.includes(bq))return 900;
- if(n.startsWith(q))return 850; if(eng.includes(q))return 720; if(normalizeSearch(w.meaning).includes(q))return 700;
+ const bq=/^[a-z0-9 ]+$/.test(q)?banglishFold(q):"";
+ if(bq&&banglishOf(w).tokens.includes(bq))return 900;
+ if(n.startsWith(q))return 850;
+ if(bq&&banglishOf(w).tokens.some(t=>t.startsWith(bq)))return 800;
+ if(senses.some(x=>x.startsWith(q)))return 780;
+ if(eng.split(/[,; ]+/).some(x=>x.startsWith(q)))return 760;
+ if(n.includes(q))return 680;
+ if(q.length>=4&&edit1(q,n))return 650;
+ if(q.length>=3&&isSubseq(q,n))return 600;
+ if(eng.includes(q))return 560; if(normalizeSearch(w.meaning).includes(q))return 540;
  if(normalizeSearch(w.example||"").includes(q))return 500; return 0;}
-function search(q){q=normalizeSearch(q);if(!q)return[];return WORDS.map(w=>[score(w,q),w]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,30).map(x=>x[1]);}
+function search(q){q=normalizeSearch(q);if(!q)return[];return WORDS.map(w=>[score(w,q),w]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]||a[1].word.length-b[1].word.length).slice(0,30).map(x=>x[1]);}
 // ---------- AI fallback: B2/C1/C2 + any word outside A1–B1 list ----------
 // Same card structure as dataset words; shared cache with the app
 // (dw-ai-dict-v3) + same per-user daily cap, so quota is not wasted.
@@ -560,26 +575,53 @@ function card(w){
  ${w.comparative||w.superlative?`<p class="conj-extra">Komparativ: <b lang="de">${esc(w.comparative||"—")}</b> · Superlativ: <b lang="de">${esc(w.superlative||"—")}</b></p>`:""}
  <button class="btn btn-primary ortho-save" data-save="${w.id}">＋ Save word — আমার শব্দে রাখো</button>
  </div></article>`;}
+let suggestItems=[],activeIdx=-1;
+function hideSuggestions(){$("#suggestions").hidden=true;$("#q").setAttribute("aria-expanded","false");activeIdx=-1;}
+function bindResults(q){
+ document.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>{
+  const w=WORDS.find(x=>x.id===b.dataset.save)||
+   (aiState&&aiState.result&&aiState.result.found?aiWord(aiState.result):null);
+  if(w)saveWord(w);});
+ document.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>window.DeutschPronounce&&DeutschPronounce.play(b.dataset.speak));
+ document.querySelectorAll("[data-ai]").forEach(b=>b.onclick=()=>runAi(q));}
+function selectWord(w){hideSuggestions();$("#q").value=(w.article?w.article+" ":"")+w.word;
+ $("#results").innerHTML=card(w);bindResults(w.word);
+ $("#results").scrollIntoView({behavior:"smooth",block:"nearest"});}
+function renderSuggestions(){const q=$("#q").value.trim();
+ suggestItems=q?search(q).slice(0,8):[];activeIdx=-1;
+ const box=$("#suggestions");
+ if(!q||!suggestItems.length){hideSuggestions();return;}
+ box.innerHTML=suggestItems.map((w,i)=>`<button type="button" role="option" class="suggest-item" data-suggest="${i}">
+  ${w.article?`<span class="art ${esc(w.article)}">${esc(w.article)}</span>`:""}
+  <span class="suggest-word" lang="de">${esc(displayWord(w))}</span>
+  <span class="suggest-meaning">${esc(w.meaning.split(";")[0])}</span>
+  <span class="suggest-level">${esc(w.level)}</span></button>`).join("");
+ box.hidden=false;$("#q").setAttribute("aria-expanded","true");
+ box.querySelectorAll("[data-suggest]").forEach(b=>b.onmousedown=e=>{e.preventDefault();selectWord(suggestItems[+b.dataset.suggest]);});}
 function render(){const q=$("#q").value.trim();const r=search(q);
  const exact=r.some(w=>normalizeSearch(w.word)===normalizeSearch(q)||
   normalizeSearch((w.article?w.article+" ":"")+w.word)===normalizeSearch(q));
  const showAi=q.length>=2&&!exact;
  $("#results").innerHTML=q?((r.length?r.map(card).join(""):"")+(showAi?aiBox(q):"")+
   (!r.length&&!showAi?`<p class="card ortho-empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`:"")):"";
- document.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>{
-  const w=WORDS.find(x=>x.id===b.dataset.save)||
-   (aiState&&aiState.result&&aiState.result.found?aiWord(aiState.result):null);
-  if(w)saveWord(w);});
- document.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>window.DeutschPronounce&&DeutschPronounce.play(b.dataset.speak));
- document.querySelectorAll("[data-ai]").forEach(b=>b.onclick=()=>runAi(q));
- // Zero dataset hits: fetch AI automatically (debounced, cached) so a
- // B2/C1/C2 word just appears; partial hits wait for the button (quota).
+ bindResults(q);
  clearTimeout(aiTimer);
  if(q&&!r.length&&showAi&&!(aiState&&normalizeSearch(aiState.query)===normalizeSearch(q)))
   aiTimer=setTimeout(()=>{if($("#q").value.trim()===q)runAi(q);},600);}
-$("#q").addEventListener("input",render);
+$("#q").addEventListener("input",()=>{clearTimeout(aiTimer);$("#results").innerHTML="";renderSuggestions();});
+$("#q").addEventListener("keydown",e=>{
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();
+  if(!suggestItems.length)return;
+  activeIdx=(activeIdx+(e.key==="ArrowDown"?1:-1)+suggestItems.length)%suggestItems.length;
+  document.querySelectorAll(".suggest-item").forEach((el,i)=>el.classList.toggle("active",i===activeIdx));}
+ else if(e.key==="Enter"){e.preventDefault();
+  if(activeIdx>=0&&suggestItems[activeIdx])selectWord(suggestItems[activeIdx]);
+  else{hideSuggestions();render();}}
+ else if(e.key==="Escape")hideSuggestions();});
+$("#q").addEventListener("focus",renderSuggestions);
+document.addEventListener("click",e=>{if(!e.target.closest(".ortho-search"))hideSuggestions();});
 const init=new URLSearchParams(location.search).get("q"); if(init){$("#q").value=init;render();}
 $("#googleBtn").onclick=()=>signInGoogle().catch(()=>alert("Login হয়নি, আবার চেষ্টা করো"));
 $("#emailForm").onsubmit=async e=>{e.preventDefault();const em=$("#email").value,pw=$("#password").value;
  try{await signIn(em,pw);}catch{try{await signUp(em,pw);}catch{alert("Login/signup হয়নি — password অন্তত 6 অক্ষর দাও");}}};
-window.__dictTest={search,conjugateVerb,kapitelOf,card,aiWord,aiBox};
+window.__dictTest={search,conjugateVerb,kapitelOf,card,aiWord,aiBox,renderSuggestions,selectWord};

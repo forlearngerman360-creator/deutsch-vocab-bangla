@@ -31,20 +31,20 @@
 <link rel="stylesheet" href="css/styles.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Deutsch Tia অর্থ — জার্মান শব্দের অর্থ","alternateName":["German Translate বাংলা","Deutsch Tia Wörterbuch"],"url":"https://deutschtia.web.app/ortho.html","applicationCategory":"EducationalApplication","inLanguage":"bn","offers":{"@type":"Offer","price":"0","priceCurrency":"BDT"},"publisher":{"@type":"Organization","name":"Alamin's Deutsch Studio","logo":"https://deutschtia.web.app/icons/icon-512.png"}}</script>
 <style>
-  .ortho-wrap { max-width: 860px; margin: 0 auto; padding: 26px 20px 90px; }
+  .ortho-wrap { max-width: 860px; margin: 0 auto; padding: 16px 20px 90px; }
   .ortho-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .ortho-nav a { color: var(--primary-ink); font-weight: 800; text-decoration: none;
-    padding: 8px 14px; border-radius: 999px; background: var(--glass);
+  .ortho-nav a { color: var(--primary-ink); font-weight: 700; font-size:.92rem; text-decoration: none;
+    padding: 6px 12px; border-radius: 999px; background: var(--glass);
     border: 1px solid var(--glass-border); box-shadow: var(--glass-highlight), var(--shadow-sm);
     backdrop-filter: blur(6px) saturate(1.7); -webkit-backdrop-filter: blur(6px) saturate(1.7); }
   .ortho-nav a:hover { background: var(--glass-strong); }
   #authState { color: var(--muted); font-weight: 700; font-size: .9rem; }
-  .ortho-hero { margin-top: 22px; padding: 30px 30px 26px; border-radius: 30px;
+  .ortho-hero { margin-top: 16px; padding: 20px 24px 18px; border-radius: 24px;
     display: flex; gap: 22px; align-items: center; overflow: hidden; position: relative; }
   .ortho-hero::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px;
     background: var(--tricolor); }
   .ortho-hero-text { flex: 1; min-width: 0; }
-  .ortho-hero h1 { font-size: clamp(1.7rem, 5vw, 2.5rem); }
+  .ortho-hero h1 { font-size: clamp(1.35rem, 3.5vw, 1.8rem); }
   .ortho-hero p { color: var(--muted); font-weight: 600; margin-top: 10px; }
   .ortho-subhead { font-size: 1.22rem; font-weight: 800; color: var(--primary-ink) !important; margin-top: 6px !important; }
   .ortho-cta { display: inline-flex; margin-top: 18px; text-decoration: none; }
@@ -53,11 +53,20 @@
   .ortho-about ul { color: var(--muted); font-weight: 600; margin: 12px 0 0; padding-left: 20px; }
   .ortho-about li { margin-top: 5px; }
   .ortho-about a { color: var(--primary-ink); font-weight: 800; }
-  .ortho-tia { width: 132px; height: 132px; object-fit: contain; flex: none;
+  .ortho-tia { width: 84px; height: 84px; object-fit: contain; flex: none;
     filter: drop-shadow(0 18px 22px rgba(7,110,56,.35)); }
   .article-legend { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
   .article-legend .legend-note { color: var(--muted); font-weight: 700; font-size: .9rem; }
-  .ortho-search { margin-top: 18px; padding: 18px; border-radius: 26px; }
+  .ortho-search { margin-top: 14px; padding: 16px; border-radius: 24px; position: relative; z-index: 30; }
+  .ortho-search-box { position: relative; }
+  #suggestions { position: absolute; left:0; right:0; top: calc(100% + 8px); background: var(--surface);
+    border:1px solid var(--glass-border); border-radius:18px; box-shadow: var(--shadow); overflow:hidden; z-index:40; }
+  #suggestions[hidden]{display:none}
+  .suggest-item { display:flex; gap:10px; align-items:center; width:100%; text-align:left; border:0;
+    background:transparent; color:var(--ink); font:inherit; padding:11px 16px; cursor:pointer; }
+  .suggest-item:hover,.suggest-item.active{background:var(--primary-soft)}
+  .suggest-word{font-weight:800}.suggest-meaning{color:var(--muted);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .suggest-level{margin-left:auto;font-size:.72rem;font-weight:800;color:var(--primary-ink)}
   .ortho-search label { font-weight: 800; display: block; margin-bottom: 10px; }
   .ortho-search input { width: 100%; box-sizing: border-box; padding: 16px 18px;
     border: 2px solid var(--line-strong); border-radius: 18px; font: inherit;
@@ -139,37 +148,27 @@
     <a href="/learn/german-grammar-bangla/">Grammar</a>
   </nav>
 
+  <section class="card ortho-search">
+    <label for="q">শব্দ খুঁজো — German, বাংলা, English বা Banglish</label>
+    <div class="ortho-search-box">
+      <input id="q" type="search" placeholder="gehen, চা, cha, book…" aria-label="শব্দ খুঁজো" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggestions">
+      <div id="suggestions" role="listbox" hidden></div>
+    </div>
+  </section>
+
+  <section id="results" aria-live="polite"></section>
+
   <section class="card ortho-hero">
     <div class="ortho-hero-text">
       <p class="eyebrow">German Translate বাংলা · login লাগবে না</p>
       <h1>বাংলায় জার্মান শিখুন</h1>
       <p class="ortho-subhead">জার্মান শব্দের অর্থ — এক search-এই</p>
-      <p>যেকোনো জার্মান শব্দ খুঁজো — বাংলা অর্থ, article, plural, উদাহরণ, উচ্চারণ আর <b>verb conjugation</b>। Banglish-এও লিখতে পারো: <i>cha, boi, pani</i>। পছন্দের শব্দ Save করলে তোমার account-এর আমার শব্দে থাকবে।</p>
-      <div class="article-legend">
-        <span class="art der">der</span>
-        <span class="art die">die</span>
-        <span class="art das">das</span>
-        <span class="legend-note">প্রতিটা article-এর নিজের রঙ</span>
-      </div>
+      <p>বাংলা অর্থ, article, plural, উদাহরণ, উচ্চারণ আর verb conjugation — Banglish-এও: <i>cha, boi, pani</i>।</p>
       <a class="btn btn-primary ortho-cta" href="/">App খুলে ফ্রি শেখা শুরু করো →</a>
     </div>
     <img class="ortho-tia" id="ortho-tia" src="/icons/icon-512.png" alt="Tia, Deutsch Tia-র mascot" width="132" height="132">
   </section>
 
-  <section class="card ortho-search">
-    <label for="q">শব্দ খুঁজো</label>
-    <input id="q" type="search" placeholder="gehen, চা, cha, book…" aria-label="শব্দ খুঁজো" autocomplete="off">
-    <div class="ortho-chips" aria-label="উদাহরণ search">
-      <button type="button" data-q="gehen">gehen</button>
-      <button type="button" data-q="cha">cha</button>
-      <button type="button" data-q="boi">boi</button>
-      <button type="button" data-q="pani">pani</button>
-      <button type="button" data-q="Beruf">Beruf</button>
-      <button type="button" data-q="aufstehen">aufstehen</button>
-    </div>
-  </section>
-
-  <section id="results" aria-live="polite"></section>
 
   <section id="loginBox" class="card" hidden>
     <h2>শব্দটা save করতে login করো</h2>
@@ -218,14 +217,6 @@
       document.documentElement.dataset.theme = next;
       try { localStorage.setItem("dw-theme", next); } catch (e) {}
       paint();
-    });
-    document.querySelectorAll("[data-q]").forEach(function (chip) {
-      chip.addEventListener("click", function () {
-        var input = document.getElementById("q");
-        input.value = chip.dataset.q;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.focus();
-      });
     });
   })();
 </script>
