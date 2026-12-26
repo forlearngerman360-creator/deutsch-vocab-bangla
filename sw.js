@@ -3,14 +3,13 @@
 // website update reaches the installed app on next launch; cache is only
 // an offline fallback. Images/fonts: stale-while-revalidate.
 // API calls, Firebase and auth are never cached.
-const VERSION = "dw-v59";
+const VERSION = "dw-v60";
 const SHELL_CACHE = VERSION + "-shell";
 const RUNTIME_CACHE = VERSION + "-runtime";
 
 const PRECACHE = [
   "/",
   "/index.html",
-  "/ortho",
   "/js/woerterbuch.js",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
@@ -58,7 +57,13 @@ self.addEventListener("activate", (event) => {
 });
 
 function isNeverCache(url) {
-  return url.pathname === "/admin.html" ||
+  return url.pathname === "/ortho" ||
+    url.pathname === "/ortho.html" ||
+    url.pathname === "/woerterbuch" ||
+    url.pathname === "/woerterbuch.html" ||
+    url.pathname === "/translate" ||
+    url.pathname === "/translate.html" ||
+    url.pathname === "/admin.html" ||
     url.pathname === "/js/admin.js" ||
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/__/") ||
@@ -75,7 +80,9 @@ async function networkFirst(request) {
     return response;
   } catch (err) {
     const cached = await cache.match(request, { ignoreSearch: true }) ||
-      (request.mode === "navigate" ? await cache.match("/index.html") : null);
+      (request.mode === "navigate" &&
+       ["/", "/index.html"].includes(new URL(request.url).pathname)
+        ? await cache.match("/index.html") : null);
     if (cached) return cached;
     throw err;
   }
