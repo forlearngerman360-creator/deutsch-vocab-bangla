@@ -235,6 +235,183 @@ export async function signOutUser() {
 }
 
 // ---------- Progress ----------
+// Local recovery backup (2026-12-26 incident): Firebase progress had
+// NO local copy, so a server-side reset / wrong-account login left
+// nothing to restore from. Every save now also writes a same-uid
+// local backup, and login restores+merges it when the server copy is
+// empty or drastically poorer. Keys audited: the only pre-existing
+// progress key was demo-mode "dvb_progress_<uid>"; there was no
+// "dw-progress" key. Canonical keys are uid-scoped so one account's
+// backup can never be restored into another account on a shared
+// device; a generic legacy "dw-progress" is accepted only when the
+// stored value itself carries this uid.
+const localProgressKey = (uid) => "dw-progress:" + uid;
+const localProgressRichKey = (uid) => "dw-progress-backup:" + uid;
+function cloneJson(x) {
+  try { return x == null ? x : JSON.parse(JSON.stringify(x)); }
+  catch { return null; }
+}
+function unwrapLocalProgress(raw, uid, uidScopedKey) {
+  if (!raw || typeof raw !== "object") return null;
+  // Wrapper written by backupLocalProgress: {uid, at, progress}.
+  if (raw.progress && typeof raw.progress === "object") {
+    return raw.uid === uid ? raw.progress : null;
+  }
+  const owner = raw.uid || raw.ownerUid || raw.progressOwner || "";
+  if (owner) return owner === uid ? raw : null;
+  // Bare progress with no owner proof: trust only uid-scoped keys.
+  return uidScopedKey ? raw : null;
+}
+export function readLocalProgressBackup(uid) {
+  if (!uid || typeof localStorage === "undefined") return null;
+  const specific = [localProgressRichKey(uid), localProgressKey(uid),
+    "dvb_progress_" + uid, "dw-progress-" + uid, "dw_progress_" + uid];
+  const keys = [...specific];
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && /progress/i.test(k) && (k.includes(uid) || k === "dw-progress") &&
+          !keys.includes(k)) keys.push(k);
+    }
+  } catch { /* storage unavailable: specific keys still tried */ }
+  let best = null;
+  for (const key of keys) {
+    let parsed = null;
+    try { parsed = JSON.parse(localStorage.getItem(key)); } catch { continue; }
+    const candidate = unwrapLocalProgress(parsed, uid, key !== "dw-progress");
+    if (candidate && progressScore(candidate) > progressScore(best))
+      best = candidate;
+  }
+  return best ? cloneJson(best) : null;
+}
+function writeLocalProgress(key, uid, progress) {
+  const value = JSON.stringify({ uid, at: Date.now(), progress });
+  try { localStorage.setItem(key, value); return true; } catch { /* quota */ }
+  // Quota (chats/photo are the big fields): keep a core backup so
+  // learned/XP/identity still recover even if the full copy cannot fit.
+  try {
+    const core = { ...progress, tiaChats: { activeId: "", chats: [] },
+      tiaTrash: [], profilePic: progress.profilePic || "" };
+    localStorage.setItem(key, JSON.stringify(
+      { uid, at: Date.now(), core: true, progress: core }));
+    return true;
+  } catch { return false; }
+}
+export function backupLocalProgress(uid, progress) {
+  if (!uid || !progress || typeof progress !== "object" ||
+      typeof localStorage === "undefined") return false;
+  const existing = readLocalProgressBackup(uid);
+  // Never let an empty/reset save erase a richer local backup: that
+  // backup is exactly what recovery needs after such an incident.
+  if (isResetAttempt(existing, progress)) return false;
+  let ok = writeLocalProgress(localProgressKey(uid), uid, progress);
+  // Richest-ever copy: only replaced by an equally rich or richer save,
+  // so normal unmarking cannot shrink the recovery snapshot.
+  if (progressScore(progress) >= progressScore(existing))
+    ok = writeLocalProgress(localProgressRichKey(uid), uid, progress) || ok;
+  return ok;
+}
+// Merge two progress copies without losing anything either side has:
+// union of learned/path/grammar/chests/chats, max of stars/weak/XP,
+// identity fields from whichever side has them. Base = richer copy.
+export function mergeProgress(a, b) {
+  if (!a || typeof a !== "object") return cloneJson(b) || null;
+  if (!b || typeof b !== "object") return cloneJson(a);
+  const [rich, other] = progressScore(a) >= progressScore(b) ? [a, b] : [b, a];
+  const out = cloneJson(rich);
+  const arr = (x) => Array.isArray(x) ? x : [];
+  const obj = (x) => x && typeof x === "object" && !Array.isArray(x) ? x : {};
+  const union = (x, y) => [...new Set([...arr(x), ...arr(y)])];
+  const maxObj = (x, y) => {
+    const r = { ...obj(x) };
+    for (const [k, v] of Object.entries(obj(y)))
+      r[k] = Math.max(Number(r[k]) || 0, Number(v) || 0);
+    return r;
+  };
+  out.setupDone = Boolean(a.setupDone || b.setupDone);
+  for (const f of ["name", "username", "profilePic"])
+    if (!out[f]) out[f] = other[f] || "";
+  const rank = { A1: 0, A2: 1, B1: 2 };
+  for (const f of ["level", "highestLevel"])
+    if ((rank[other[f]] || 0) > (rank[out[f]] || 0)) out[f] = other[f];
+  out.dailyTargets = { ...obj(other.dailyTargets), ...obj(rich.dailyTargets) };
+  out.learned = union(a.learned, b.learned);
+  out.learnedAt = { ...obj(other.learnedAt) };
+  for (const [k, v] of Object.entries(obj(rich.learnedAt)))
+    if (!out.learnedAt[k] || String(v) < String(out.learnedAt[k]))
+      out.learnedAt[k] = v;
+  out.weak = maxObj(a.weak, b.weak);
+  out.stars = maxObj(a.stars, b.stars);
+  out.bookPages = maxObj(a.bookPages, b.bookPages);
+  out.history = maxObj(a.history, b.history);
+  out.chests = union(a.chests, b.chests);
+  out.path = { done: { ...obj(other.path && other.path.done),
+      ...obj(rich.path && rich.path.done) },
+    scores: maxObj(a.path && a.path.scores, b.path && b.path.scores) };
+  out.grammar = { done: union(a.grammar && a.grammar.done,
+    b.grammar && b.grammar.done) };
+  out.dailyStars = {};
+  for (const d of new Set([...Object.keys(obj(a.dailyStars)),
+      ...Object.keys(obj(b.dailyStars))]))
+    out.dailyStars[d] = maxObj(a.dailyStars && a.dailyStars[d],
+      b.dailyStars && b.dailyStars[d]);
+  const savedById = new Map();
+  for (const w of [...arr(other.savedAiWords), ...arr(rich.savedAiWords)])
+    if (w && typeof w === "object") savedById.set(w.id || w.word, w);
+  out.savedAiWords = [...savedById.values()].slice(-300);
+  const chatById = new Map();
+  for (const c of [...arr(other.tiaChats && other.tiaChats.chats),
+      ...arr(rich.tiaChats && rich.tiaChats.chats)]) {
+    if (!c || !c.id) continue;
+    const prev = chatById.get(c.id);
+    const richerChat = !prev ||
+      arr(c.messages).length > arr(prev.messages).length ||
+      (arr(c.messages).length === arr(prev.messages).length &&
+        (c.updatedAt || 0) > (prev.updatedAt || 0));
+    if (richerChat) chatById.set(c.id, c);
+  }
+  out.tiaChats = { activeId: (rich.tiaChats && rich.tiaChats.activeId) ||
+      (other.tiaChats && other.tiaChats.activeId) || "",
+    chats: [...chatById.values()] };
+  const trashById = new Map();
+  for (const e of [...arr(other.tiaTrash), ...arr(rich.tiaTrash)])
+    if (e && e.chat && e.chat.id) trashById.set(e.chat.id, e);
+  out.tiaTrash = [...trashById.values()]
+    .filter((e) => !chatById.has(e.chat.id));
+  out.streak = Math.max(Number(a.streak) || 0, Number(b.streak) || 0);
+  out.lastActive = [a.lastActive, b.lastActive].filter(Boolean).sort().pop() || null;
+  const wxA = obj(a.weeklyXp), wxB = obj(b.weeklyXp);
+  out.weeklyXp = wxA.weekKey === wxB.weekKey
+    ? { weekKey: wxA.weekKey || "",
+        xp: Math.max(Number(wxA.xp) || 0, Number(wxB.xp) || 0),
+        lastTotal: Math.max(Number(wxA.lastTotal) || 0,
+          Number(wxB.lastTotal) || 0) }
+    : cloneJson(String(wxA.weekKey || "") > String(wxB.weekKey || "")
+        ? wxA : wxB);
+  out.todayByLevel = {};
+  for (const lvl of new Set([...Object.keys(obj(a.todayByLevel)),
+      ...Object.keys(obj(b.todayByLevel))])) {
+    const x = obj(a.todayByLevel)[lvl], y = obj(b.todayByLevel)[lvl];
+    if (!x || !y) { out.todayByLevel[lvl] = cloneJson(x || y); continue; }
+    if (x.date !== y.date) {
+      out.todayByLevel[lvl] = cloneJson(String(x.date) > String(y.date) ? x : y);
+      continue;
+    }
+    const ids = union(x.ids, y.ids);
+    out.todayByLevel[lvl] = { date: x.date, ids,
+      batches: [...arr(x.batches), ...arr(y.batches)
+        .filter((bt) => arr(bt && bt.ids).some((id) => !arr(x.ids).includes(id)))] };
+  }
+  return out;
+}
+// Recovery is warranted only when the server copy looks reset/empty
+// next to a richer same-uid copy — never merge a stale backup over a
+// healthy server progress (that would resurrect unmarked words).
+function needsRecovery(server, candidate) {
+  if (!candidate || progressScore(candidate) <= progressScore(server))
+    return false;
+  return !isEstablishedProgress(server) || isResetAttempt(candidate, server);
+}
 export async function loadProgress(uid) {
   if (FIREBASE_MODE) {
     const { db, fsMod } = await loadFirebase();
@@ -243,9 +420,30 @@ export async function loadProgress(uid) {
     // mistaken for a brand-new account and overwrite real progress.
     const snap = fsMod.getDocFromServer
       ? await fsMod.getDocFromServer(ref) : await fsMod.getDoc(ref);
-    return snap.exists() ? snap.data().progress || null : null;
+    const data = snap.exists() ? snap.data() : null;
+    const server = data ? data.progress || null : null;
+    // Candidates: this device's same-uid backup, and the rolling
+    // server-side progressBackup saveProgress keeps in the user doc.
+    const local = readLocalProgressBackup(uid);
+    const docBackup = data && data.progressBackup
+      ? data.progressBackup.progress || null : null;
+    let recovered = server;
+    for (const candidate of [docBackup, local])
+      if (needsRecovery(recovered, candidate))
+        recovered = mergeProgress(recovered, candidate);
+    if (recovered && recovered !== server) {
+      // Restore the merged progress as the main server copy so the
+      // next login (any device) goes straight to the old data.
+      backupLocalProgress(uid, recovered);
+      try { await saveProgress(uid, recovered); } catch { /* returned anyway */ }
+      return recovered;
+    }
+    // Healthy server copy: seed/refresh the local backup on login too,
+    // so recovery exists even before the next save.
+    if (server) backupLocalProgress(uid, server);
+    return server;
   }
-  try { return JSON.parse(localStorage.getItem("dvb_progress_" + uid)); } catch { return null; }
+  return readLocalProgressBackup(uid);
 }
 
 // Store the verified email on the owner's own user doc so the
@@ -307,6 +505,10 @@ export function isResetAttempt(existing, next) {
   return newScore < oldScore * 0.5;
 }
 export async function saveProgress(uid, progress) {
+  // Local backup on EVERY save, before the server write, so an
+  // offline/failed save still leaves a recoverable same-uid copy.
+  // backupLocalProgress itself refuses reset-shaped overwrites.
+  backupLocalProgress(uid, progress);
   if (FIREBASE_MODE) {
     const { db, fsMod } = await loadFirebase();
     const ref = fsMod.doc(db, "users", uid);
