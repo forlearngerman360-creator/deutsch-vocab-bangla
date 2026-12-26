@@ -32,9 +32,9 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Deutsch Tia অর্থ — জার্মান শব্দের অর্থ","alternateName":["German Translate বাংলা","Deutsch Tia Wörterbuch"],"url":"https://deutschtia.web.app/ortho","applicationCategory":"EducationalApplication","inLanguage":"bn","offers":{"@type":"Offer","price":"0","priceCurrency":"BDT"},"publisher":{"@type":"Organization","name":"Alamin's Deutsch Studio","logo":"https://deutschtia.web.app/icons/icon-512.png"}}</script>
 <style>
   .ortho-wrap { max-width: 860px; margin: 0 auto; padding: 16px 20px 90px; }
-  .ortho-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ortho-nav { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; flex:1; justify-content:center; min-width:0; overflow:hidden; }
   .ortho-nav a { color: var(--primary-ink); font-weight: 700; font-size:.92rem; text-decoration: none;
-    padding: 6px 12px; border-radius: 999px; background: var(--glass);
+    padding: 6px 11px; white-space:nowrap; border-radius: 999px; background: var(--glass);
     border: 1px solid var(--glass-border); box-shadow: var(--glass-highlight), var(--shadow-sm);
     backdrop-filter: blur(6px) saturate(1.7); -webkit-backdrop-filter: blur(6px) saturate(1.7); }
   .ortho-nav a:hover { background: var(--glass-strong); }
@@ -154,6 +154,8 @@
     .ortho-nav a { padding: 7px 11px; font-size: .92rem; }
     #authState { display: none; }
   }
+@media (max-width:900px){.ortho-nav a:nth-child(2),.ortho-nav a:nth-child(3),.ortho-nav a:nth-child(4){display:none}}
+  @media (max-width:640px){.ortho-nav{justify-content:flex-end}.ortho-nav a{padding:5px 9px;font-size:.85rem}.ortho-nav a:last-child{display:none}}
 </style>
 </head>
 <body>
@@ -165,6 +167,13 @@
         <span class="brand-sub">জার্মান শব্দের অর্থ</span>
       </span>
     </a>
+  <nav class="ortho-nav" aria-label="Deutsch Tia">
+    <a href="/">App খোলো</a>
+    <a href="/learn/german-a1-words-bangla/">A1 শব্দ</a>
+    <a href="/learn/german-a2-words-bangla/">A2 শব্দ</a>
+    <a href="/learn/german-b1-words-bangla/">B1 শব্দ</a>
+    <a href="/learn/german-grammar-bangla/">Grammar</a>
+  </nav>
     <div class="header-actions">
       <span id="authState"></span>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Dark / light mode" title="Dark / light mode"><span id="theme-icon" aria-hidden="true">🌙</span></button>
@@ -173,14 +182,6 @@
 </header>
 
 <main class="ortho-wrap">
-  <nav class="ortho-nav" aria-label="Deutsch Tia">
-    <a href="/">App খোলো</a>
-    <a href="/learn/german-a1-words-bangla/">A1 শব্দ</a>
-    <a href="/learn/german-a2-words-bangla/">A2 শব্দ</a>
-    <a href="/learn/german-b1-words-bangla/">B1 শব্দ</a>
-    <a href="/learn/german-grammar-bangla/">Grammar</a>
-  </nav>
-
   <section class="card ortho-search">
     <label for="q">শব্দ খুঁজো — German, বাংলা, English বা Banglish</label>
     <div class="ortho-search-box">
