@@ -38,7 +38,25 @@
     border: 1px solid var(--glass-border); box-shadow: var(--glass-highlight), var(--shadow-sm);
     backdrop-filter: blur(6px) saturate(1.7); -webkit-backdrop-filter: blur(6px) saturate(1.7); }
   .ortho-nav a:hover { background: var(--glass-strong); }
-  #authState { color: var(--muted); font-weight: 700; font-size: .9rem; }
+  #authArea { display: flex; gap: 7px; align-items: center; min-width: 0; flex: none; }
+  .ortho-auth-btn { border: 1px solid var(--glass-border); background: var(--primary-grad);
+    color: #fff; font: inherit; font-weight: 800; font-size: .9rem; cursor: pointer;
+    padding: 7px 16px; border-radius: 999px; white-space: nowrap; box-shadow: var(--shadow-sm); }
+  .ortho-auth-btn:hover { transform: translateY(-1px); }
+  .ortho-signout { border: 1px solid var(--glass-border); background: var(--glass);
+    color: var(--primary-ink); font: inherit; font-weight: 800; font-size: .88rem; cursor: pointer;
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap; box-shadow: var(--shadow-sm); }
+  .ortho-signout:hover { background: var(--glass-strong); }
+  .ortho-profile { display: flex; gap: 7px; align-items: center; min-width: 0; text-decoration: none;
+    background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 999px;
+    padding: 3px 12px 3px 3px; box-shadow: var(--shadow-sm); }
+  .ortho-profile:hover { background: var(--primary-soft); }
+  .ortho-avatar { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid;
+    place-items: center; overflow: hidden; background: var(--primary-grad); color: #fff;
+    font-weight: 800; font-size: .85rem; }
+  .ortho-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ortho-username { color: var(--ink); font-weight: 800; font-size: .9rem; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
   .ortho-hero { margin-top: 16px; padding: 20px 24px 18px; border-radius: 24px;
     display: flex; gap: 22px; align-items: center; overflow: hidden; position: relative; }
   .ortho-hero::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px;
@@ -154,10 +172,13 @@
     .ortho-tia { width: 88px; height: 88px; }
     .ortho-card { padding: 20px; }
     .ortho-nav a { padding: 7px 11px; font-size: .92rem; }
-    #authState { display: none; }
+    .ortho-username { max-width: 72px; font-size: .85rem; }
+    .ortho-profile { padding: 3px 9px 3px 3px; gap: 5px; }
+    .ortho-signout { padding: 6px 9px; font-size: .82rem; }
+    .ortho-auth-btn { padding: 7px 13px; font-size: .88rem; }
   }
 @media (max-width:900px){.ortho-nav a:nth-child(2),.ortho-nav a:nth-child(3),.ortho-nav a:nth-child(4){display:none}}
-  @media (max-width:640px){.ortho-nav{justify-content:flex-end}.ortho-nav a{padding:5px 9px;font-size:.85rem}.ortho-nav a:last-child{display:none}}
+  @media (max-width:640px){.ortho-nav{display:none}}
 </style>
 </head>
 <body>
@@ -177,7 +198,7 @@
     <a href="/learn/german-grammar-bangla/">Grammar</a>
   </nav>
     <div class="header-actions">
-      <span id="authState"></span>
+      <span id="authArea"><button class="ortho-auth-btn" id="topLoginBtn" type="button">Login</button></span>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Dark / light mode" title="Dark / light mode"><span id="theme-icon" aria-hidden="true">🌙</span></button>
     </div>
   </div>
@@ -207,8 +228,8 @@
 
 
   <section id="loginBox" class="card" hidden>
-    <h2>শব্দটা save করতে login করো</h2>
-    <p>Account খুললেই শব্দটা profile-এর আমার শব্দে save হবে।</p>
+    <h2 id="loginTitle">শব্দটা save করতে login করো</h2>
+    <p id="loginText">Account খুললেই শব্দটা profile-এর আমার শব্দে save হবে।</p>
     <button id="googleBtn" class="btn btn-primary" type="button">Google দিয়ে login</button>
     <form id="emailForm">
       <input id="email" type="email" required placeholder="Email" autocomplete="email">

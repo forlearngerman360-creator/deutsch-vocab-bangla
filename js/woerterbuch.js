@@ -2,7 +2,7 @@ import {WORDS} from "./data.js";
 import {COURSE} from "./course.js";
 import {COURSE_A2} from "./course-a2.js";
 import {COURSE_B1} from "./course-b1.js";
-import {initAuth,signIn,signUp,signInGoogle,loadProgress,saveProgress} from "./auth.js";
+import {initAuth,signIn,signUp,signInGoogle,signOutUser,loadProgress,saveProgress} from "./auth.js";
 const $=s=>document.querySelector(s); const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function normalizeSearch(value) {
   return String(value || "")
@@ -582,7 +582,33 @@ function displayWord(w){
 }
 
 let user=null,pendingSave=null;
-initAuth(u=>{user=u;$("#authState").textContent=u?"✓ Login করা আছে":"Login ছাড়াই search করো";if(u&&pendingSave){saveWord(pendingSave);pendingSave=null;$("#loginBox").hidden=true;}});
+function openLogin(){const box=$("#loginBox");
+ $("#loginTitle").textContent=pendingSave?"শব্দটা save করতে login করো":"Login করো";
+ $("#loginText").textContent=pendingSave
+  ?"Account খুললেই শব্দটা profile-এর আমার শব্দে save হবে।"
+  :"Login করলে save করা শব্দ তোমার profile-এর আমার শব্দে থাকবে।";
+ box.hidden=false;box.scrollIntoView({behavior:"smooth",block:"center"});
+ setTimeout(()=>$("#email").focus({preventScroll:true}),450);}
+function renderAuthArea(profile){
+ const area=$("#authArea"); if(!area)return;
+ if(!user){area.innerHTML=`<button class="ortho-auth-btn" id="topLoginBtn" type="button">Login</button>`;
+  $("#topLoginBtn").onclick=openLogin;return;}
+ const username=profile&&profile.username?"@"+profile.username:"";
+ const label=username||(profile&&profile.name)||user.displayName||"Profile";
+ const pic=profile&&typeof profile.profilePic==="string"&&
+  profile.profilePic.startsWith("data:image/")?profile.profilePic:"";
+ const initial=(label.replace(/^@/,"").trim()[0]||"P").toUpperCase();
+ area.innerHTML=`<a class="ortho-profile" href="/" aria-label="Profile — app খোলো" title="Profile">
+   <span class="ortho-avatar">${pic?`<img src="${esc(pic)}" alt="">`:esc(initial)}</span>
+   <span class="ortho-username">${esc(label)}</span></a>
+  <button class="ortho-signout" id="topSignOutBtn" type="button">Sign out</button>`;
+ $("#topSignOutBtn").onclick=async()=>{pendingSave=null;$("#loginBox").hidden=true;
+  try{await signOutUser();}catch(e){alert("Sign out হয়নি, আবার চেষ্টা করো");}};}
+initAuth(async u=>{user=u;renderAuthArea(null);
+ if(u){const uid=u.uid;
+  try{const p=await loadProgress(uid);
+   if(user&&user.uid===uid)renderAuthArea(p||{});}catch(e){}
+  if(pendingSave){saveWord(pendingSave);pendingSave=null;$("#loginBox").hidden=true;}}});
 const banglishCache=new Map();
 function banglishOf(w){if(!banglishCache.has(w.id))banglishCache.set(w.id,banglishForms(w.meaning));return banglishCache.get(w.id);}
 function isSubseq(q,n){let i=0;for(const c of n)if(c===q[i])i++;return i===q.length;}
@@ -659,7 +685,7 @@ function aiBox(q){
  return `<div class="card ortho-empty"><p>আমাদের A1–B1 list-এ না থাকলেও (B2/C1/C2 শব্দও) Tia AI দিয়ে খুঁজে দিতে পারে।</p>
   <button class="btn btn-primary" data-ai type="button">🤖 AI দিয়ে খোঁজো</button></div>`;}
 async function saveWord(w){
- if(!user){pendingSave=w;$("#loginBox").hidden=false;$("#loginBox").scrollIntoView({behavior:"smooth"});return;}
+ if(!user){pendingSave=w;openLogin();return;}
  const p=await loadProgress(user.uid)||{};
  if(w.ai){ // outside dataset: keep the whole card in the profile
   const saved=Array.isArray(p.savedAiWords)?p.savedAiWords:[];
