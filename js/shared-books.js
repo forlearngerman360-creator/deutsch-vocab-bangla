@@ -205,45 +205,53 @@ export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
     const uploadId = init && init.uploadId;
     if (!uploadId) throw new SharedBooksError("upload_failed");
     const partCount = Math.ceil(size / PART_BYTES);
-    const parts = [];
+    const parts = new Array(partCount);
     let done = 0;
     try {
-      for (let partNumber = 1; partNumber <= partCount; partNumber++) {
-        const partStart = (partNumber - 1) * PART_BYTES;
-        const partBytes = Math.min(PART_BYTES, size - partStart);
-        const subCount = Math.ceil(partBytes / CHUNK_BYTES);
-        let etag = null;
-        for (let subIndex = 0; subIndex < subCount; subIndex++) {
-          throwIfCancelled(shouldCancel);
-          const from = partStart + subIndex * CHUNK_BYTES;
-          const chunk = data.subarray(
-            from, Math.min(from + CHUNK_BYTES, partStart + partBytes));
-          const payload = {
-            hash, size, uploadId, partNumber, subIndex,
-            data: bytesToBase64(chunk),
-          };
-          let ack = null;
-          let lastError = null;
-          for (let attempt = 0; attempt < 3 && !ack; attempt++) {
-            try {
-              ack = await api("upload-chunk", payload);
-            } catch (e) {
-              lastError = e;
-              if (e && (e.code === "not_allowed" ||
-                        e.code === "not_configured")) throw e;
-              throwIfCancelled(shouldCancel);
-              if (attempt < 2)
-                await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      // 3 parts in parallel (sub-chunks of a part stay sequential:
+      // the server pairs them). ~3x upload throughput on BD links.
+      let nextPart = 1;
+      const uploadPart = async () => {
+        while (nextPart <= partCount) {
+          const partNumber = nextPart++;
+          const partStart = (partNumber - 1) * PART_BYTES;
+          const partBytes = Math.min(PART_BYTES, size - partStart);
+          const subCount = Math.ceil(partBytes / CHUNK_BYTES);
+          let etag = null;
+          for (let subIndex = 0; subIndex < subCount; subIndex++) {
+            throwIfCancelled(shouldCancel);
+            const from = partStart + subIndex * CHUNK_BYTES;
+            const chunk = data.subarray(
+              from, Math.min(from + CHUNK_BYTES, partStart + partBytes));
+            const payload = {
+              hash, size, uploadId, partNumber, subIndex,
+              data: bytesToBase64(chunk),
+            };
+            let ack = null;
+            let lastError = null;
+            for (let attempt = 0; attempt < 3 && !ack; attempt++) {
+              try {
+                ack = await api("upload-chunk", payload);
+              } catch (e) {
+                lastError = e;
+                if (e && (e.code === "not_allowed" ||
+                          e.code === "not_configured")) throw e;
+                throwIfCancelled(shouldCancel);
+                if (attempt < 2)
+                  await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+              }
             }
+            if (!ack) throw lastError || new SharedBooksError("upload_failed");
+            if (ack.etag) etag = ack.etag;
+            done += chunk.byteLength;
+            if (onProgress) onProgress(done, size);
           }
-          if (!ack) throw lastError || new SharedBooksError("upload_failed");
-          if (ack.etag) etag = ack.etag;
-          done += chunk.byteLength;
-          if (onProgress) onProgress(done, size);
+          if (!etag) throw new SharedBooksError("upload_failed");
+          parts[partNumber - 1] = { partNumber, etag };
         }
-        if (!etag) throw new SharedBooksError("upload_failed");
-        parts.push({ partNumber, etag });
-      }
+      };
+      await Promise.all(Array.from(
+        { length: Math.min(3, partCount) }, uploadPart));
       throwIfCancelled(shouldCancel);
       const confirmed = await api("upload-complete",
         { hash, size, uploadId, parts });
@@ -295,25 +303,47 @@ export function createSharedBooksClient({ getToken, fetchFn, xhrFactory,
       console.error("[shared-books] direct download failed, " +
         "using server range fallback:", e && e.code || e);
     }
+    // Parallel range fallback: first chunk learns total, rest fly
+    // 4-at-a-time with per-chunk retry (server-connect hiccups no
+    // longer kill the whole open).
     const RANGE = 3 * 1024 * 1024;
-    const chunks = [];
-    let offset = 0;
-    let total = 0;
-    for (;;) {
-      const { bytes, total: reported } = await apiBytes(
-        "download-range", { hash, offset, length: RANGE });
-      if (reported) total = reported;
-      if (!bytes.byteLength) break;
-      chunks.push(bytes);
-      offset += bytes.byteLength;
-      if (onProgress) onProgress(offset, total || offset);
-      if (total && offset >= total) break;
-      if (bytes.byteLength < RANGE) break;
-    }
-    if (!offset) throw new SharedBooksError("download_failed");
-    const out = new Uint8Array(offset);
-    let at = 0;
-    for (const c of chunks) { out.set(c, at); at += c.length; }
+    const fetchRange = async (offset) => {
+      let last = null;
+      for (let a = 0; a < 3; a++) {
+        try {
+          return await apiBytes("download-range",
+            { hash, offset, length: RANGE });
+        } catch (e) {
+          last = e;
+          if (e && e.code === "not_allowed") throw e;
+          if (a < 2) await new Promise((r) =>
+            setTimeout(r, 700 * (a + 1)));
+        }
+      }
+      throw last || new SharedBooksError("download_failed");
+    };
+    const first = await fetchRange(0);
+    const total = first.total || first.bytes.byteLength;
+    if (!first.bytes.byteLength)
+      throw new SharedBooksError("download_failed");
+    const out = new Uint8Array(total);
+    out.set(first.bytes.subarray(0, total), 0);
+    let got = Math.min(first.bytes.byteLength, total);
+    if (onProgress) onProgress(got, total);
+    const offsets = [];
+    for (let o = RANGE; o < total; o += RANGE) offsets.push(o);
+    let next = 0;
+    const worker = async () => {
+      while (next < offsets.length) {
+        const offset = offsets[next++];
+        const { bytes } = await fetchRange(offset);
+        out.set(bytes.subarray(0, total - offset), offset);
+        got += Math.min(bytes.byteLength, total - offset);
+        if (onProgress) onProgress(got, total);
+      }
+    };
+    await Promise.all(Array.from(
+      { length: Math.min(4, offsets.length) }, worker));
     return out;
   }
 

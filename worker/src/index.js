@@ -2052,13 +2052,6 @@ async function booksHandler(req, res) {
       if (upstream.status !== 200 && upstream.status !== 206) {
         return res.status(502).json({ error: "storage_error" });
       }
-      let buf = Buffer.from(await upstream.arrayBuffer());
-      // Upstream ignored Range: slice the window ourselves.
-      if (upstream.status === 200 && offset > 0) {
-        buf = buf.subarray(offset, offset + length);
-      } else if (buf.length > length) {
-        buf = buf.subarray(0, length);
-      }
       const contentRange = upstream.headers &&
         upstream.headers.get
         ? upstream.headers.get("content-range") : null;
@@ -2066,9 +2059,22 @@ async function booksHandler(req, res) {
         /\/(\d+)$/.exec(contentRange);
       if (res.setHeader) {
         res.setHeader("Content-Type", "application/pdf");
-        res.setHeader("Content-Length", String(buf.length));
         if (totalMatch) res.setHeader("X-Book-Total", totalMatch[1]);
       }
+      // Stream 206 straight through (no whole-chunk buffering);
+      // only slice when upstream ignored Range.
+      if (upstream.status === 206 && upstream.body) {
+        const len = upstream.headers.get &&
+          upstream.headers.get("content-length");
+        if (len && res.setHeader)
+          res.setHeader("Content-Length", len);
+        return res.status(200).send(upstream.body);
+      }
+      let buf = Buffer.from(await upstream.arrayBuffer());
+      if (offset > 0) buf = buf.subarray(offset, offset + length);
+      else if (buf.length > length) buf = buf.subarray(0, length);
+      if (res.setHeader)
+        res.setHeader("Content-Length", String(buf.length));
       return res.status(200).send(buf);
     }
 

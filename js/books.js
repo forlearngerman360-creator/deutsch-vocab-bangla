@@ -590,7 +590,7 @@ async function openPdfDocument(bytes) {
 // first chunks instead of after the whole file. Auto-fetch keeps
 // filling the rest in the background, which is what later lets us
 // cache the complete bytes without a second download.
-export const PDF_RANGE_CHUNK_BYTES = 1024 * 1024;
+export const PDF_RANGE_CHUNK_BYTES = 512 * 1024; // smaller first chunk = first page sooner
 async function openPdfDocumentUrl(url, onProgress) {
   const pdfjs = await loadPdfJs();
   const task = pdfjs.getDocument({
@@ -3248,6 +3248,10 @@ async function openReader({ key, legacyKey = "", title, loadBytes,
       let bytes = entry && entry.bytes ? entry.bytes : null;
       let doc = null;
       let streamed = false;
+      // Presign in parallel with the cache check: first open does
+      // not pay cache-lookup + presign serially.
+      const urlPromise = (!bytes && loadUrl)
+        ? loadUrl().catch((e) => ({ error: e })) : null;
       if (!bytes) {
         // IndexedDB first: a reopened book needs no network.
         bytes = await cachedBookBytes(identity);
@@ -3269,9 +3273,20 @@ async function openReader({ key, legacyKey = "", title, loadBytes,
       }
       if (!doc && loadUrl) {
         try {
-          const url = await loadUrl();
+          let url = urlPromise ? await urlPromise : null;
+          if (url && url.error) throw url.error;
+          if (!url) url = await loadUrl();
           if (!readerStillCurrent(session, identity)) return;
-          doc = await openPdfDocumentUrl(url, progress);
+          try {
+            doc = await openPdfDocumentUrl(url, progress);
+          } catch (e1) {
+            // One fresh-presign retry before full-bytes fallback:
+            // transient server-connect errors recover here.
+            if (!readerStillCurrent(session, identity)) return;
+            setReaderStatus("আবার connect হচ্ছে…", 5);
+            const url2 = await loadUrl();
+            doc = await openPdfDocumentUrl(url2, progress);
+          }
           streamed = true;
         } catch (e) {
           if (!readerStillCurrent(session, identity)) return;
@@ -3284,7 +3299,13 @@ async function openReader({ key, legacyKey = "", title, loadBytes,
         }
       }
       if (!doc) {
-        bytes = await loadBytes(progress);
+        try {
+          bytes = await loadBytes(progress);
+        } catch (e) {
+          if (e && e.code === "not_allowed") throw e;
+          setReaderStatus("আবার connect হচ্ছে…", 5);
+          bytes = await loadBytes(progress);
+        }
         if (!readerStillCurrent(session, identity)) return;
         doc = await openPdfDocument(bytes);
         if (!readerStillCurrent(session, identity)) {
