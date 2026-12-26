@@ -3681,3 +3681,23 @@ html[data-theme="dark"] .goal-icon { color: #7ee2a8; }
 .tab .tab-icon{flex:none}
 .bottom-tab>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:900px){.tab{gap:3px}.tab-icon .ui-icon{width:1.05em;height:1.05em}}
+
+/* Home announcement banner (admin publish -> Deutsch Tia) */
+.announce-banner {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 14px 16px; margin-bottom: 16px; border-radius: 20px;
+  background: var(--banner-bg); color: var(--banner-ink);
+  border: 1px solid var(--banner-line);
+  box-shadow: 0 14px 30px -18px var(--accent-shadow);
+}
+.announce-icon { font-size: 1.25rem; line-height: 1.3; flex: none; }
+.announce-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.announce-from { font-size: .82rem; letter-spacing: .02em; opacity: .85; }
+.announce-text { font-weight: 700; overflow-wrap: break-word; }
+.announce-text a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.announce-close {
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  border: 1px solid var(--banner-line); background: transparent;
+  color: inherit; font-size: .9rem; cursor: pointer; line-height: 1;
+}
+.announce-close:hover { background: rgba(127, 127, 127, .14); }

@@ -8,7 +8,7 @@ import {
   resetPassword, signOutUser, loadProgress, saveProgress,
   resendVerification, checkEmailVerified, needsEmailVerification,
   publishLeaderboard, fetchLeaderboard,
-  lookupUsername, claimUsername, releaseUsername,
+  lookupUsername, claimUsername, releaseUsername, listAnnouncements,
 } from "./auth.js";
 import {
   normalizeUsername, usernameProblem, suggestUsername,
@@ -3493,8 +3493,80 @@ function renderLeague() {
     <p class="muted league-note">সোমবার থেকে রবিবার — প্রতি সপ্তাহে নতুন করে শুরু। XP বাড়লেই rank উপরে উঠবে!</p>`;
 }
 
+
+// ---------- Home announcement banner (admin -> Deutsch Tia) ----------
+// Admin publishes in admin.html; active announcements show at the top
+// of Home as a Deutsch Tia announcement. Dismiss is per user (uid +
+// announcement id in localStorage), so a new announcement shows again
+// and another account on the same device still sees it. A URL written
+// in the text becomes a clickable link (no schema change needed).
+let homeAnnouncements = null; // null = not loaded for current user
+let homeAnnouncementsUid = "";
+function dismissedAnnouncements(uid) {
+  try {
+    return new Set(JSON.parse(
+      localStorage.getItem(`dw-ann-dismissed:${uid}`) || "[]"));
+  } catch (e) { return new Set(); }
+}
+function announcementTextHtml(text) {
+  return esc(text).replace(
+    /(https?:\/\/[^\s<]+|deutschtia\.web\.app[^\s<]*)/g,
+    (m) => {
+      const href = m.startsWith("http") ? m : `https://${m}`;
+      return `<a href="${href}" target="_blank" rel="noopener">${m}</a>`;
+    });
+}
+function renderHomeAnnouncements() {
+  const box = $("home-announcements");
+  if (!box) return;
+  if (!user || !homeAnnouncements) { box.innerHTML = ""; return; }
+  const dismissed = dismissedAnnouncements(user.uid);
+  const rows = homeAnnouncements.filter((a) => a.active && a.text
+    && !dismissed.has(a.id));
+  box.innerHTML = rows.map((a) => `
+    <div class="announce-banner" role="status">
+      <span class="announce-icon" aria-hidden="true">📣</span>
+      <div class="announce-body">
+        <strong class="announce-from">Deutsch Tia</strong>
+        <span class="announce-text">${announcementTextHtml(a.text)}</span>
+      </div>
+      <button class="announce-close" type="button"
+        data-announce-dismiss="${esc(a.id)}"
+        aria-label="Announcement বন্ধ করো">✕</button>
+    </div>`).join("");
+}
+async function loadHomeAnnouncements() {
+  if (!user) { homeAnnouncements = null; homeAnnouncementsUid = ""; renderHomeAnnouncements(); return; }
+  if (homeAnnouncementsUid === user.uid && homeAnnouncements) {
+    renderHomeAnnouncements(); return;
+  }
+  const uid = user.uid;
+  homeAnnouncementsUid = uid;
+  try {
+    const rows = await listAnnouncements();
+    if (!user || user.uid !== uid) return; // account switched mid-load
+    homeAnnouncements = rows;
+  } catch (e) {
+    if (!user || user.uid !== uid) return;
+    homeAnnouncements = [];
+  }
+  renderHomeAnnouncements();
+}
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-announce-dismiss]");
+  if (!btn || !user) return;
+  const dismissed = dismissedAnnouncements(user.uid);
+  dismissed.add(btn.dataset.announceDismiss);
+  try {
+    localStorage.setItem(`dw-ann-dismissed:${user.uid}`,
+      JSON.stringify([...dismissed].slice(-50)));
+  } catch (err) { /* private mode: banner just reappears next load */ }
+  renderHomeAnnouncements();
+});
+
 function renderHome() {
   ensureTodaySet();
+  loadHomeAnnouncements();
   if (!$("tab-home").classList.contains("hidden")) setContext(null, "home", true);
   const dayIndex = Math.floor(Date.now() / 86400000);
   const hour = new Date().getHours();
@@ -7590,6 +7662,7 @@ initAuth(async (u) => {
   progressOwner = "";
   resetLeagueState();
   resetBooks(); // previous account's private books leave the screen
+  homeAnnouncements = null; homeAnnouncementsUid = ""; renderHomeAnnouncements();
   document.querySelectorAll(".name-overlay, .pw-overlay, .username-overlay")
     .forEach((el) => el.remove());
   resetAskChats();

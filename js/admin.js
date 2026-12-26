@@ -524,7 +524,7 @@ if (app) {
     return `
       <div class="row" style="margin-bottom:14px">
         <input type="text" id="announce-input" maxlength="300"
-          placeholder="সবার জন্য announcement লেখো…"
+          placeholder="সবার জন্য announcement লেখো… (link দিতে চাইলে URL-টা লেখার ভেতরেই দাও)"
           value="${esc(state.announcementDraft)}" aria-label="Announcement">
         <button class="btn btn-primary" type="button" id="announce-add">
           📣 Publish করো</button>
@@ -974,7 +974,7 @@ if (app) {
           createdBy: state.user.uid });
       state.announcementDraft = "";
       state.announcements = null;
-      state.notice = "📣 Announcement publish হয়েছে।";
+      state.notice = "📣 Announcement publish হয়েছে — Home page-এর উপরে Deutsch Tia-র announcement হিসেবে দেখাবে।";
     } catch (e) {
       state.error = "Announcement publish করা গেল না।";
     }
