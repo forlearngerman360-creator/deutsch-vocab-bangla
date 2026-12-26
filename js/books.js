@@ -2393,7 +2393,10 @@ async function openMediaPlayer(item, opts = {}) {
   }
   const seq = ++mediaPlayerSeq;
   const isAv = item.type === "audio" || item.type === "video";
-  box.classList.remove("hidden");
+  // Reset any leftover word-card (light surface) classes: audio is a
+  // compact bottom bar, video a centred modal, frames a full sheet.
+  box.className = "book-media-player is-" +
+    (item.type === "audio" ? "audio" : item.type === "video" ? "video" : "frame");
   box.innerHTML = `
     <div class="book-media-player-head">
       <strong>${allangoTypeMeta(item.type).icon} ${esc(item.title)}
@@ -2624,13 +2627,19 @@ async function openMediaPlayer(item, opts = {}) {
       openMediaPlayer(variant, { startAt: media.currentTime,
         rate: media.playbackRate, ccOn: true });
     });
-    fsBtn.addEventListener("click", () => {
-      const target = box;
-      if (document.fullscreenElement) { document.exitFullscreen(); return; }
-      if (target.requestFullscreen) target.requestFullscreen().catch(() => {
+    fsBtn.addEventListener("click", async () => {
+      if (document.fullscreenElement) {
+        try { screen.orientation?.unlock?.(); } catch {}
+        document.exitFullscreen(); return;
+      }
+      try {
+        if (box.requestFullscreen) await box.requestFullscreen();
+        else if (media.webkitEnterFullscreen) media.webkitEnterFullscreen();
+        // Phone held sideways = true full screen; lock where allowed.
+        try { await screen.orientation?.lock?.("landscape"); } catch {}
+      } catch {
         if (media.webkitEnterFullscreen) media.webkitEnterFullscreen();
-      });
-      else if (media.webkitEnterFullscreen) media.webkitEnterFullscreen();
+      }
     });
   }
   if (opts.startAt) media.addEventListener("loadedmetadata", () => {
@@ -2650,7 +2659,7 @@ function openMediaChooser(items, label) {
   let box = $("book-media-player");
   if (!box) { box=document.createElement("div"); box.id="book-media-player";
     box.className="book-media-player hidden"; overlay.appendChild(box); }
-  mediaPlayerSeq++; box.classList.remove("hidden");
+  mediaPlayerSeq++; box.className = "book-media-player is-chooser";
 
   box.innerHTML=`<div class="book-media-player-head"><strong>${esc(label)}</strong>
     <button class="book-media-close" type="button" aria-label="বন্ধ করো">✕</button></div>
@@ -2711,7 +2720,7 @@ function openPracticePanel(kind, bookPage) {
   let box=$("book-media-player");
   if(!box){box=document.createElement("div");box.id="book-media-player";
     box.className="book-media-player hidden";overlay.appendChild(box);}
-  mediaPlayerSeq++; box.classList.remove("hidden");
+  mediaPlayerSeq++; box.className = "book-media-player is-practice";
   const speak=kind==="speaking";
   const key=`dw-book-practice-${reader.title}-${bookPage}-${kind}`;
   box.innerHTML=`<div class="book-media-player-head"><strong>${speak?"🗣️ Speaking":"✏️ Writing"} · পৃষ্ঠা ${bn(bookPage)}</strong>

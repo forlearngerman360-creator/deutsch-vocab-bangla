@@ -3554,7 +3554,8 @@ audio.book-media-av{height:0;min-height:0;background:transparent}
 .book-media-cc,.book-media-fs{padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#eafff1;cursor:pointer;font-size:.82rem;font-weight:700;min-width:44px;min-height:36px}
 .book-media-cc.on{background:#fbbf24;color:#231a00;border-color:#fbbf24}
 .book-media-player:fullscreen{background:#0a1f12;display:flex;flex-direction:column;justify-content:center}
-.book-media-player:fullscreen video.book-media-av{max-height:78vh}
+.book-media-player:fullscreen video.book-media-av{max-height:82vh;object-fit:contain}
+@media (orientation:landscape){.book-media-player:fullscreen video.book-media-av{max-height:86vh}}
 .book-media-open{display:inline-block;padding:12px 22px;border-radius:999px;background:#22c55e;color:#062b16;font-weight:800;text-decoration:none}
 .book-media-frame-wrap{position:relative;overflow:auto;height:min(62vh,560px);border-radius:12px;background:#fff;-webkit-overflow-scrolling:touch}
 .book-media-frame{display:block;border:0;background:#fff;transform-origin:top left}
@@ -3565,9 +3566,20 @@ audio.book-media-av{height:0;min-height:0;background:transparent}
 .book-media-item span:nth-child(2){min-width:0}
 .book-media-item strong,.book-media-item small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:700px){
-  /* Full-width sheet above the reader toolbar, below the title:
-     close stays reachable, toolbar never covered. */
-  .book-media-player{left:8px;right:8px;width:auto;transform:none;top:48px;bottom:calc(88px + env(safe-area-inset-bottom));padding:10px;display:flex;flex-direction:column}
+  /* Frames/exercises: full-width sheet above the toolbar.
+     Audio: compact bottom bar so the book page stays visible.
+     Video: centred modal. Player is always dark (light theme too). */
+  .book-media-player{left:8px;right:8px;width:auto;transform:none;top:48px;bottom:calc(88px + env(safe-area-inset-bottom));padding:10px;display:flex;flex-direction:column;color-scheme:dark}
+  .book-media-player.is-audio{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));padding:10px 12px;border-radius:16px;background:rgba(10,26,17,.97);color:#eafff1}
+  .book-media-player.is-audio .book-media-player-body{flex:none}
+  .book-media-player.is-audio .book-media-controls{margin-top:2px;gap:6px}
+  .book-media-player.is-audio .book-media-volume-slider{display:none}
+  .book-media-player.is-audio .book-media-seek{order:0;flex:1;min-width:70px}
+  .book-media-player.is-audio .book-media-speeds{order:4;flex-basis:100%;justify-content:flex-end}
+  .book-media-player.is-video{top:50%;bottom:auto;transform:translateY(-50%);max-height:86dvh;background:rgba(10,26,17,.97);color:#eafff1}
+  .book-media-player.is-video .book-media-player-body{flex:none}
+  .book-media-player.is-video video.book-media-av{max-height:52dvh;object-fit:contain}
+  .book-media-player.is-chooser,.book-media-player.is-practice{top:auto;max-height:70dvh}
   .book-media-player-head{margin-bottom:8px}
   .book-media-player-head strong{font-size:.95rem}
   .book-media-player-body{flex:1;min-height:0;display:flex;flex-direction:column}
