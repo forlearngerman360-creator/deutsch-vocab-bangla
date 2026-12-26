@@ -335,6 +335,90 @@ function parseIrregular(inf) {
   if (override) [wir, ihr] = override.split(",");
   return { pres: [ich, du, er, wir, ihr, wir], pret, aux, part, impDu };
 }
+
+// ---------- Full conjugation chart (Ortho professional table) ----------
+const PRONOUNS=["ich","du","er/sie/es","wir","ihr","sie/Sie"];
+const REFL=["mich","dich","sich","uns","euch","sich"];
+const AUX_PRES={haben:["habe","hast","hat","haben","habt","haben"],
+ sein:["bin","bist","ist","sind","seid","sind"]};
+const WERDEN_PRES=["werde","wirst","wird","werden","werdet","werden"];
+const WUERDE=["würde","würdest","würde","würden","würdet","würden"];
+const K2_SPECIAL={sein:"wäre",haben:"hätte",können:"könnte",müssen:"müsste",
+ dürfen:"dürfte",sollen:"sollte",wollen:"wollte",mögen:"möchte",
+ möchten:"möchte",wissen:"wüsste",tun:"täte",werden:"würde"};
+function pretParadigm(er){
+ if(er==="war")return["war","warst","war","waren","wart","waren"];
+ if(er.endsWith("e")){const st=er.slice(0,-1);
+  return[er,st+"est",er,st+"en",st+"et",st+"en"];}
+ const du=er+(/[sßzx]$/.test(er)?"est":"st");
+ const ihr=er+(/[dt]$/.test(er)?"et":"t");
+ return[er,du,er,er+"en",ihr,er+"en"];
+}
+function k2Paradigm(form){const st=form.slice(0,-1);
+ return[form,st+"est",form,st+"en",st+"et",st+"en"];}
+// Build all tense paradigms from the verified core forms. Dataset and
+// AI verbs share this, so both render the identical professional chart.
+function buildChart(o){
+ const refl=i=>o.reflexive?REFL[i]:"";
+ const joinP=(form,i)=>[form,refl(i),o.prefix].filter(Boolean).join(" ");
+ const praeteritum=pretParadigm(o.pret).map((f,i)=>joinP(f,i));
+ const perfekt=(AUX_PRES[o.aux]||AUX_PRES.haben).map((a,i)=>
+  [a,refl(i),o.part].filter(Boolean).join(" "));
+ const futur=WERDEN_PRES.map((a,i)=>[a,refl(i),o.infinitive].filter(Boolean).join(" "));
+ const special=K2_SPECIAL[o.base]||K2_SPECIAL[o.infinitive];
+ const konjunktiv2=special&&!o.prefix&&!o.reflexive?k2Paradigm(special)
+  :WUERDE.map((a,i)=>[a,refl(i),o.infinitive].filter(Boolean).join(" "));
+ return{praesens:o.pres,praeteritum,perfekt,futur,konjunktiv2,
+  infinitive:o.infinitive,auxiliary:o.aux,participle:o.part,
+  separable:o.prefix||"",reflexive:!!o.reflexive,k2Special:!!special};
+}
+function chartFromAi(w,vf){
+ let inf=String(w.word||"").trim(),reflexive=false;
+ if(inf.startsWith("(sich) ")){reflexive=true;inf=inf.slice(7);}
+ if(inf.startsWith("sich ")){reflexive=true;inf=inf.slice(5);}
+ const prefix=vf.separable||"";
+ let pret=String(vf.preterite||"").replace(/^er\/sie\s+/,"").trim();
+ if(prefix&&pret.endsWith(" "+prefix))pret=pret.slice(0,-prefix.length-1);
+ pret=pret.replace(/\s+sich$/,"");
+ if(!pret||!vf.participle)return null;
+ return buildChart({pres:[vf.ich,vf.du,vf.er,vf.wir,vf.ihr,vf.sie],
+  pret,aux:vf.auxiliary||"haben",part:vf.participle,prefix,reflexive,
+  infinitive:inf,base:prefix&&inf.startsWith(prefix)?inf.slice(prefix.length):inf});
+}
+function conjChartHtml(w,vf){
+ const chart=vf.chart||chartFromAi(w,vf); if(!chart)return"";
+ const section=(title,sub,forms)=>`<section class="conj-section">
+  <h4>${title} <span>${sub}</span></h4><table class="conj-table"><tbody>
+  ${forms.map((f,i)=>`<tr><th scope="row">${PRONOUNS[i]}</th>
+   <td lang="de">${esc(f||"—")}</td>
+   <td class="conj-say"><button class="speak-btn conj-speak" data-speak="${esc(PRONOUNS[i].split("/")[0]+" "+(f||""))}" aria-label="উচ্চারণ শোনো" title="উচ্চারণ শোনো">🔊</button></td></tr>`).join("")}
+  </tbody></table></section>`;
+ return `<div class="conj-chart">
+  <div class="conj-head"><h3 class="conj-title">Verb conjugation — পুরো chart</h3>
+  <div class="conj-facts">
+   <span>Infinitiv <b lang="de">${esc(chart.infinitive)}</b></span>
+   <span>Partizip II <b lang="de">${esc(chart.participle)}</b></span>
+   <span>Hilfsverb <b lang="de">${esc(chart.auxiliary)}</b></span>
+   ${chart.separable?`<span>trennbar · prefix <b lang="de">${esc(chart.separable)}-</b></span>`:""}
+   ${chart.reflexive?`<span>reflexiv · <b lang="de">sich</b></span>`:""}
+  </div></div>
+  <div class="conj-sections">
+  ${section("Präsens","এখন",chart.praesens)}
+  ${section("Präteritum","লেখার অতীত",chart.praeteritum)}
+  ${section("Perfekt","কথার অতীত",chart.perfekt)}
+  ${section("Futur I","ভবিষ্যৎ",chart.futur)}
+  ${section("Konjunktiv II","হলে / হতো",chart.konjunktiv2)}
+  ${vf.imperative?`<section class="conj-section"><h4>Imperativ <span>আদেশ / অনুরোধ</span></h4>
+   <table class="conj-table"><tbody>
+   ${[["du",vf.imperative.du],["ihr",vf.imperative.ihr],["Sie",vf.imperative.sie]]
+     .filter(x=>x[1]).map(([p,f])=>`<tr><th scope="row">${p}</th><td lang="de">${esc(f)}</td>
+     <td class="conj-say"><button class="speak-btn conj-speak" data-speak="${esc(f)}" aria-label="উচ্চারণ শোনো">🔊</button></td></tr>`).join("")}
+   </tbody></table></section>`:""}
+  </div>
+  <p class="conj-note">Perfekt = <b lang="de">${esc(chart.auxiliary)}</b> + Partizip II · Futur I = <b lang="de">werden</b> + Infinitiv · Konjunktiv II = ${chart.k2Special?"নিজস্ব রূপ":"<b lang=\"de\">würde</b> + Infinitiv"}${chart.separable?` · trennbar prefix বাক্যের শেষে যায়: <b lang="de">${esc(chart.praesens[0]||"")}</b>`:""}</p>
+ </div>`;
+}
+
 // Conjugate one dataset verb. Returns {verbForms, source} or null when
 // the form cannot be derived safely (caller may then ask AI).
 function conjugateVerb(w) {
@@ -421,6 +505,8 @@ function conjugateVerb(w) {
       preterite: pretOut,
       perfect: `er/sie ${perfectAux} ${part}`,
       auxiliary: aux, participle: part, separable: prefix,
+      chart: buildChart({pres:presOut,pret,aux,part,prefix,reflexive,
+        infinitive:inf,base}),
       imperative: impDu || source === "engine" ? {
         du: cap(join(impDu, 1)) + "!",
         ihr: cap(impIhr) + "!",
@@ -570,7 +656,7 @@ function card(w){
  <p class="word-meaning">${esc(w.meaning)}${w.english?`<span class="word-english">${esc(w.english)}</span>`:""}</p>
  ${w.plural&&w.plural!=="—"?`<p class="ortho-plural">Plural: <b lang="de">${esc(w.plural)}</b>${w.genitive?` · Genitiv: <b lang="de">${esc(w.genitive)}</b>`:""}</p>`:""}
  ${ex.map(e=>`<div class="word-example"><span class="de" lang="de">${esc(e.de)}</span><br><span class="bn">${esc(e.bn||"")}</span></div>`).join("")}
- ${vf?`<h3 class="conj-title">Verb conjugation</h3><div class="conj-grid">${["ich","du","er","wir","ihr","sie"].map(p=>`<span>${p==="er"?"er/sie/es":p==="sie"?"sie/Sie":p} <b lang="de">${esc(vf[p]||"")}</b></span>`).join("")}</div><p class="conj-extra">Präteritum: <b lang="de">${esc(vf.preterite||"")}</b> · Perfekt: <b lang="de">${esc(vf.perfect||"")}</b>${vf.imperative?`<br>Imperativ: <b lang="de">${esc([vf.imperative.du,vf.imperative.ihr,vf.imperative.sie].filter(Boolean).join(" · "))}</b>`:""}</p>`:""}
+ ${vf?conjChartHtml(w,vf):""}
  ${decl?`<h3 class="conj-title">Declension</h3><div class="conj-grid">${[["Nominativ",decl.nomSg,decl.nomPl],["Genitiv",decl.genSg,decl.genPl],["Dativ",decl.datSg,decl.datPl],["Akkusativ",decl.akkSg,decl.akkPl]].map(([k,sg,pl])=>`<span>${k}<br><b lang="de">${esc(sg||"—")}</b>${pl&&pl!=="—"?`<br><b lang="de">${esc(pl)}</b>`:""}</span>`).join("")}</div>`:""}
  ${w.comparative||w.superlative?`<p class="conj-extra">Komparativ: <b lang="de">${esc(w.comparative||"—")}</b> · Superlativ: <b lang="de">${esc(w.superlative||"—")}</b></p>`:""}
  <button class="btn btn-primary ortho-save" data-save="${w.id}">＋ Save word — আমার শব্দে রাখো</button>
@@ -624,4 +710,4 @@ const init=new URLSearchParams(location.search).get("q"); if(init){$("#q").value
 $("#googleBtn").onclick=()=>signInGoogle().catch(()=>alert("Login হয়নি, আবার চেষ্টা করো"));
 $("#emailForm").onsubmit=async e=>{e.preventDefault();const em=$("#email").value,pw=$("#password").value;
  try{await signIn(em,pw);}catch{try{await signUp(em,pw);}catch{alert("Login/signup হয়নি — password অন্তত 6 অক্ষর দাও");}}};
-window.__dictTest={search,conjugateVerb,kapitelOf,card,aiWord,aiBox,renderSuggestions,selectWord};
+window.__dictTest={search,conjugateVerb,kapitelOf,card,aiWord,aiBox,renderSuggestions,selectWord,buildChart,chartFromAi,conjChartHtml,pretParadigm};

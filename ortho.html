@@ -99,6 +99,39 @@
   .conj-grid b { color: var(--ink); }
   .conj-extra { margin-top: 10px; color: var(--muted); font-weight: 700; }
   .conj-extra b { color: var(--ink); }
+
+  .conj-chart { margin-top: 20px; border: 1px solid var(--glass-line);
+    border-radius: 20px; padding: 18px; background: var(--surface-soft); }
+  .conj-head .conj-title { margin-top: 0; font-size: 1.12rem; }
+  .conj-facts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .conj-facts span { font-size: .8rem; font-weight: 700; color: var(--muted);
+    border: 1px solid var(--glass-line); border-radius: 999px; padding: 4px 11px;
+    background: var(--glass-strong); }
+  .conj-facts b { color: var(--primary-ink); }
+  .conj-sections { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+  .conj-section { border: 1px solid var(--glass-line); border-radius: 16px;
+    overflow: hidden; background: var(--glass-strong); }
+  .conj-section h4 { margin: 0; padding: 10px 14px; font-size: .98rem;
+    background: linear-gradient(90deg, var(--primary-soft), transparent);
+    border-bottom: 1px solid var(--glass-line); }
+  .conj-section h4 span { color: var(--muted); font-size: .8rem; font-weight: 700; }
+  .conj-table { width: 100%; border-collapse: collapse; font-weight: 700; }
+  .conj-table th, .conj-table td { padding: 7px 12px; text-align: left;
+    border-bottom: 1px solid var(--glass-line); }
+  .conj-table tr:last-child th, .conj-table tr:last-child td { border-bottom: 0; }
+  .conj-table th { color: var(--muted); font-size: .85rem; width: 86px; white-space: nowrap; }
+  .conj-table td { color: var(--ink); }
+  .conj-table tbody tr:hover { background: var(--primary-soft); }
+  .conj-say { width: 38px; text-align: right !important; padding-right: 8px !important; }
+  .conj-speak { font-size: .85rem; padding: 2px 5px; opacity: .75; }
+  .conj-speak:hover { opacity: 1; }
+  .conj-note { margin-top: 14px; color: var(--muted); font-weight: 700; font-size: .9rem; }
+  .conj-note b { color: var(--ink); }
+  @media (max-width: 640px) {
+    .conj-sections { grid-template-columns: 1fr; }
+    .conj-chart { padding: 14px; }
+    .conj-table th { width: 74px; }
+  }
   .ortho-save { margin-top: 18px; }
   .ortho-empty, .ortho-info { padding: 22px 26px; border-radius: 26px; }
   .ortho-info { margin-top: 18px; }
