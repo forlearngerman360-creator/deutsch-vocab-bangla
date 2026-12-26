@@ -97,6 +97,12 @@ function banglishFold(value) {
   return String(value || "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
+    // Glide spellings of ওয়া/য়া: khawa = khaoa = khaua = khaoya (খাওয়া),
+    // jawa/jaoya (যাওয়া), dewa/deoya (দেওয়া), howa/hoya (হওয়া).
+    .replace(/aoya|aowa|awa|aua/g, "aoa")
+    .replace(/([aeiou])w([aeiou])/g, "$1o$2")
+    .replace(/([aeiou])y([aeiou])/g, "$1o$2")
+    .replace(/au(?= |$)/g, "ao")
     .replace(/chh/g, "c").replace(/ch/g, "c")
     .replace(/(^| )ks/g, "$1k") // ক্ষমা: kshoma = khoma
     .replace(/sh/g, "s").replace(/zh/g, "j").replace(/jh/g, "j")
@@ -106,8 +112,10 @@ function banglishFold(value) {
     .replace(/z/g, "j")
     .replace(/aa+/g, "a").replace(/ee+/g, "i").replace(/ii+/g, "i")
     .replace(/oo+/g, "u").replace(/uu+/g, "u")
+    .replace(/([bcdfgjklmnpqrst])\1+/g, "$1") // double letters: amma, khubbb
     .replace(/ng(?=[bcdfgjklmnpqrstvwxz])/g, "n")
     .replace(/oy/g, "oi").replace(/ay/g, "ai").replace(/ey/g, "ei")
+    .replace(/y(?= |$)/g, "i") // bari = bary, khai = khay
     .replace(/ou/g, "o")
     .trim();
 }
@@ -123,10 +131,31 @@ function banglishForms(meaning) {
   // Spelling variants of the same token: final -o people add
   // (বড় bor -> boro, ছোট chhot -> choto) and ন্য pronounced nno
   // (ধন্যবাদ dhonybad -> dhonnobad).
-  const variants = raw.flatMap((t) => [
-    /[^aeiou]$/.test(t) && t.length >= 2 ? t + "o" : "",
-    t.includes("ny") ? t.replace(/ny/g, "nno") : "",
-  ]).map(banglishFold).filter(Boolean);
+  const variants = raw.flatMap((t) => {
+    const out = [
+      /[^aeiou]$/.test(t) && t.length >= 2 ? t + "o" : "",
+      t.includes("ny") ? t.replace(/ny/g, "nno") : "",
+      // Inherent vowel written or dropped: kolom = klom, kemon = kmon,
+      // manush = mansh, shohor = shhor.
+      t.replace(/([bcdfgjklmnpqrst])o(?=[bcdfgjklmnpqrst])/, "$1"),
+      t.replace(/([bcdfgjklmnpqrst])y/, "$1"), // byank = bank
+      t.replace(/([bcdfgjklmnpqrst])r/, "$1"), // brishti = bisti
+      t.replace(/u(?=[bcdfgjklmnpqrst]+$)/, ""), // manush = mansh
+      /^s[bcdfgjklmnpqrst]/.test(t) ? "i" + t : "", // skul = iskul
+      t.replace(/e$/, "a"), // biye = biya
+      // Verb suffixes people type instead of the dictionary -আ form:
+      // khawa -> khaite/khete/khai, kora -> korte, pora -> porte,
+      // lekha -> lekhte, dekha -> dekhte, shona -> shunte, ghumano.
+      t.replace(/oya$|owa$|wa$|ya$/, "ite"),
+      t.replace(/oya$|owa$|wa$|ya$/, "ete").replace(/aete$/, "ete"), // khete
+      t.replace(/oya$|owa$|wa$|ya$/, "i"),
+      t.replace(/a$/, "te"),
+      t.replace(/a$/, "te").replace(/o(?=[bcdfgjklmnpqrst]te$)/, "u"),
+      t.replace(/a$/, "ano"),
+      t.replace(/a$/, "e"),
+    ];
+    return out;
+  }).map(banglishFold).filter(Boolean);
   return {
     tokens: [...new Set([...tokens, ...variants])],
     phrase: tokens.join(" "),
@@ -568,6 +597,7 @@ function score(w,q){
  if(bq&&banglishOf(w).tokens.includes(bq))return 900;
  if(n.startsWith(q))return 850;
  if(bq&&banglishOf(w).tokens.some(t=>t.startsWith(bq)))return 800;
+ if(bq&&bq.length>=4&&banglishOf(w).tokens.some(t=>t.includes(bq)))return 780; // sobji in shaksobji
  if(senses.some(x=>x.startsWith(q)))return 780;
  if(eng.split(/[,; ]+/).some(x=>x.startsWith(q)))return 760;
  if(n.includes(q))return 680;

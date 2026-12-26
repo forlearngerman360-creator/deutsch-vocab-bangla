@@ -265,7 +265,7 @@ function buildPrompt({ action, message, context }) {
 
   if (action === "dictionary") {
     return [
-      "তুমি একটা জার্মান-বাংলা dictionary। শিক্ষার্থী একটা জার্মান শব্দ খুঁজছে।",
+      "তুমি একটা জার্মান-বাংলা dictionary। শিক্ষার্থী জার্মান শব্দ, বাংলা অর্থ, Banglish (Roman হরফে বাংলা, যেমন khawa=খাওয়া, boi=বই, pani=পানি, bhalo=ভালো) বা English অর্থ — যেকোনোটা লিখে খুঁজতে পারে। Banglish/বাংলা/English হলে আগে অর্থটা বুঝে সেই অর্থের সবচেয়ে পরিচিত জার্মান শব্দটা দাও (khawa হলে essen, অর্থ খাওয়া)।",
       "শুধু একটা JSON object উত্তর দাও, আর কিছু না। Format:",
       '{"found":true,"word":"Handtuch","label":"noun","article":"das","plural":"die Handtücher","verbForms":null,"meaning":"তোয়ালে","english":"towel","example":"Das Handtuch ist im Bad.","exampleBn":"তোয়ালেটা বাথরুমে আছে।","examples":[{"de":"Das Handtuch ist im Bad.","bn":"তোয়ালেটা বাথরুমে আছে।"},{"de":"Ich brauche ein Handtuch.","bn":"আমার একটা তোয়ালে লাগবে।"}],"level":"A1"}',
       "label হবে noun/verb/adjective/adverb/preposition/pronoun/question word/number/conjunction-এর একটা।",
@@ -274,7 +274,7 @@ function buildPrompt({ action, message, context }) {
       "Conjugation একদম শুদ্ধ হতে হবে, বিশেষ করে irregular verb: heißen (ich heiße, du heißt, er heißt, hieß, hat geheißen), sein/haben/werden, modal verb, vowel-change verb (fahren→fährt, lesen→liest, geben→gibt), আর trennbare Verb-এ Präsens/Imperativ-এ prefix শেষে যাবে (anfangen→ich fange an, Fang an!), Perfekt-এ Partizip II ঠিক রূপ (angefangen)। Imperativ না থাকলে (modal verb) খালি string।",
       "noun হলে genitive দাও (যেমন \"des Handtuchs\") আর declension: {\"nomSg\":\"das Handtuch\",\"genSg\":\"des Handtuchs\",\"datSg\":\"dem Handtuch\",\"akkSg\":\"das Handtuch\",\"nomPl\":\"die Handtücher\",\"genPl\":\"der Handtücher\",\"datPl\":\"den Handtüchern\",\"akkPl\":\"die Handtücher\"} (plural না থাকলে plural ঘরগুলো \"—\"); noun না হলে declension null। adjective হলে comparative আর superlative দাও (যেমন \"größer\", \"am größten\"), অন্য label-এ খালি string।",
       "meaning সহজ বাংলায়, english-এ সংক্ষিপ্ত সঠিক English অর্থ (একাধিক অর্থ থাকলে \"; \" দিয়ে, পরিচিত synonym/plural রূপসহ যেমন der Teil = \"part, parts, portion\"), example সহজ জার্মান sentence + বাংলা অনুবাদ, examples-এ ২-৩টা আলাদা real-life example {de,bn}, level আনুমানিক A1/A2/B1/B2/C1/C2 (শব্দটা যে level-এর, B2/C1/C2 হলে সেটাই দাও)।",
-      "শব্দটা জার্মান না হলে বা না থাকলে শুধু {\"found\":false} দাও। বানান ঠিক করে মূল রূপ (infinitive/singular) দাও।",
+      "কোনো ভাষাতেই অর্থ বোঝা না গেলে শুধু {\"found\":false} দাও। বানান ঠিক করে মূল রূপ (infinitive/singular) দাও।",
     ].join("\n");
   }
 
