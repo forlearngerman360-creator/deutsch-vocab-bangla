@@ -85,7 +85,17 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      // Owner reads own doc; fresh admin may list/read all user docs
+      // (Users tab: email list for announcements). Email field, when
+      // present, must be the owner's own verified token email.
+      allow read: if request.auth != null
+        && (request.auth.uid == uid || isFreshAdmin());
+      allow list: if isFreshAdmin();
+      allow write: if request.auth != null && request.auth.uid == uid
+        && (!('email' in request.resource.data)
+            || (request.auth.token.email_verified == true
+                && request.resource.data.email
+                   == request.auth.token.email));
 
       // Private books: metadata + base64 PDF chunks. Owner only.
       match /books/{bookId} {

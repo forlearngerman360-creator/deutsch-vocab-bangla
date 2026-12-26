@@ -58,6 +58,8 @@ export async function initAuth(onUser, onError) {
       if (onError) onError(err);
     }
     authMod.onAuthStateChanged(auth, (u) => {
+      if (u && u.email && u.emailVerified)
+        recordUserContact(u).catch(() => {});
       onUser(u ? {
         uid: u.uid, email: u.email, displayName: u.displayName || "",
         providers: (u.providerData || []).map((p) => p.providerId),
@@ -236,6 +238,38 @@ export async function loadProgress(uid) {
     return snap.exists() ? snap.data().progress || null : null;
   }
   try { return JSON.parse(localStorage.getItem("dvb_progress_" + uid)); } catch { return null; }
+}
+
+// Store the verified email on the owner's own user doc so the
+// admin panel (fresh-admin rules only) can list user emails for
+// announcements/marketing. Never published to leaderboard.
+let contactRecordedFor = "";
+export async function recordUserContact(u) {
+  if (!FIREBASE_MODE || !u || !u.uid || !u.email) return;
+  const key = u.uid + ":" + u.email;
+  if (contactRecordedFor === key) return;
+  contactRecordedFor = key;
+  const { db, fsMod } = await loadFirebase();
+  await fsMod.setDoc(fsMod.doc(db, "users", u.uid), {
+    email: String(u.email).trim().toLowerCase(),
+    displayName: String(u.displayName || "").slice(0, 80),
+    emailVerified: true, lastSeenAt: Date.now(),
+  }, { merge: true });
+}
+// Admin only (rules: fresh admin): every user doc, for the Users tab.
+export async function listAllUsers(max = 1000) {
+  if (!FIREBASE_MODE) return [];
+  const { db, fsMod } = await loadFirebase();
+  const snap = await fsMod.getDocs(
+    fsMod.query(fsMod.collection(db, "users"), fsMod.limit(max)));
+  return snap.docs.map((d) => {
+    const data = d.data() || {};
+    const prog = data.progress || {};
+    return { uid: d.id, email: data.email || "",
+      displayName: data.displayName || prog.name || "",
+      username: prog.username || "", lastSeenAt: data.lastSeenAt || 0,
+      updatedAt: data.updatedAt || 0 };
+  });
 }
 
 export async function saveProgress(uid, progress) {

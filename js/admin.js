@@ -28,6 +28,7 @@ import {
   createShelfBook, deleteShelfBook, listAllShelfEntries,
   listUsernames, putSharedBookMeta, renameSharedBook,
   deleteSharedBookMeta, deletePublicRequest, getFirebaseIdToken,
+  listAllUsers,
 } from "./auth.js";
 
 export const ADMIN_USERNAME = "alamin";
@@ -104,6 +105,38 @@ export function weekKeyOf(date = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+// Merge user docs (email) + usernames + leaderboard by uid.
+export function mergeAdminUsers(users, usernames, board) {
+  const byUid = new Map();
+  const row = (uid) => {
+    if (!byUid.has(uid)) byUid.set(uid, { uid, name: "", username: "",
+      email: "", level: "", weeklyXp: 0, totalXp: 0, lastSeenAt: 0 });
+    return byUid.get(uid);
+  };
+  for (const u of users || []) if (u.uid) Object.assign(row(u.uid), {
+    email: u.email || "", name: u.displayName || u.name || "",
+    username: u.username || "", lastSeenAt: u.lastSeenAt || u.updatedAt || 0 });
+  for (const u of usernames || []) if (u.uid) {
+    const r = row(u.uid);
+    r.username = u.username || r.username;
+    r.name = r.name || u.name || "";
+  }
+  for (const u of board || []) if (u.uid) {
+    const r = row(u.uid);
+    r.name = r.name || u.name || "";
+    r.level = u.level || ""; r.weeklyXp = u.weeklyXp || 0;
+    r.totalXp = u.totalXp || 0;
+  }
+  return [...byUid.values()].sort((a, b) =>
+    (b.lastSeenAt - a.lastSeenAt) || (b.totalXp - a.totalXp));
+}
+export function usersCsv(rows) {
+  const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  return ["name,username,email,level,weeklyXp,totalXp",
+    ...(rows || []).map((r) => [r.name, r.username ? "@" + r.username : "",
+      r.email, r.level, r.weeklyXp, r.totalXp].map(q).join(","))].join("\n");
+}
+
 // ---------- DOM panel (browser only) ----------
 const app = typeof document !== "undefined"
   ? document.getElementById("admin-app") : null;
@@ -131,7 +164,7 @@ if (app) {
     announcementDraft: "", justVerifiedUid: "",
     accessHash: "", accessDraft: "", shelfEntries: null,
     usernames: null, revokeConfirm: "", publishConfirm: "",
-    selectedRequests: new Set(), bulkBusy: false, bulkConfirm: "",
+    selectedRequests: new Set(), bulkBusy: false, bulkConfirm: "", userQuery: "",
     renameHash: "", renameDraft: "", deleteConfirm: "",
   };
 
@@ -419,22 +452,48 @@ if (app) {
   function usersHtml() {
     if (state.users === null) {
       state.users = [];
-      fetchLeaderboard(weekKeyOf(), 500).then((rows) => {
-        state.users = rows; render();
-      }).catch(() => {
-        state.error = "Users আনা গেল না।"; render();
-      });
+      Promise.all([listAllUsers().catch(() => []),
+        listUsernames().catch(() => []),
+        fetchLeaderboard(weekKeyOf(), 500).catch(() => [])])
+        .then(([users, names, board]) => {
+          state.users = mergeAdminUsers(users, names, board);
+          if (!users.length) state.error =
+            "User email আনা গেল না — নতুন firestore.rules publish " +
+            "করা আছে কিনা check করো।";
+          render();
+        });
       return `<p class="muted">Users আনা হচ্ছে…</p>`;
     }
-    if (!state.users.length)
-      return `<p class="muted">এই সপ্তাহে leaderboard-এ কেউ নেই।</p>`;
-    return `<div class="list">${state.users.map((u, i) => itemCard({
-      cover: "👤", title: `${bn(i + 1)}. ${u.name || "Student"}`,
-      meta: `${esc(u.level || "")} · এই সপ্তাহে ${bn(u.weeklyXp || 0)} XP` +
-        ` · মোট ${bn(u.totalXp || 0)} XP`,
-      actions: "",
-    })).join("")}</div>
-    <p class="muted">শুধু leaderboard-এ থাকা user-রা (নাম/XP); email এখানে থাকে না।</p>`;
+    const q = state.userQuery.trim().toLowerCase();
+    const rows = state.users.filter((u) => !q ||
+      [u.name, u.username, u.email].join(" ").toLowerCase().includes(q));
+    const emails = rows.map((u) => u.email).filter(Boolean);
+    const when = (t) => t ? new Date(t).toLocaleDateString("bn-BD") : "—";
+    return `<div class="toolbar">
+        <input type="text" id="user-search" placeholder="নাম, @username বা email খুঁজো…"
+          value="${esc(state.userQuery)}" aria-label="User খুঁজো">
+        <button class="btn btn-small" type="button" id="copy-emails"
+          ${emails.length ? "" : "disabled"}>📋 সব email copy (${bn(emails.length)})</button>
+        <button class="btn btn-small" type="button" id="export-csv"
+          ${rows.length ? "" : "disabled"}>⬇️ CSV export</button>
+      </div>
+      <p class="muted">মোট ${bn(state.users.length)} জন user · email আছে
+        ${bn(state.users.filter((u) => u.email).length)} জনের।
+        যাদের email নেই, তারা পরেরবার login করলেই email যোগ হবে।</p>
+      <div class="user-table">${rows.map((u) => `
+        <div class="user-row">
+          <div class="avatar">${esc((u.name || u.username || "?").slice(0, 1).toUpperCase())}</div>
+          <div class="user-main">
+            <strong>${esc(u.name || "Student")}</strong>
+            ${u.username ? `<span class="pill">@${esc(u.username)}</span>` : ""}
+            ${u.level ? `<span class="pill pill-level">${esc(u.level)}</span>` : ""}
+            <div class="meta">${u.email
+              ? `<a href="mailto:${esc(u.email)}">${esc(u.email)}</a>`
+              : "email এখনো নেই"} · ${bn(u.totalXp)} XP · শেষ login ${when(u.lastSeenAt)}</div>
+          </div>
+          ${u.email ? `<button class="btn btn-small" type="button"
+            data-copy-email="${esc(u.email)}">Copy</button>` : ""}
+        </div>`).join("") || `<p class="muted">কোনো user পাওয়া গেল না।</p>`}</div>`;
   }
   function statsHtml() {
     if (state.allBooks === null) return booksHtml();
@@ -552,6 +611,38 @@ if (app) {
     if (input) input.addEventListener("input", () => {
       state.announcementDraft = input.value;
     });
+    const userSearch = document.getElementById("user-search");
+    if (userSearch) userSearch.addEventListener("input", () => {
+      state.userQuery = userSearch.value;
+      const pos = userSearch.selectionStart;
+      render();
+      const again = document.getElementById("user-search");
+      if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+    });
+    const copyEmails = document.getElementById("copy-emails");
+    if (copyEmails) copyEmails.addEventListener("click", async () => {
+      const list = (state.users || []).map((u) => u.email).filter(Boolean);
+      try { await navigator.clipboard.writeText(list.join(", ")); 
+        state.notice = `📋 ${bn(list.length)}টা email copy হয়েছে।`;
+      } catch (e) { state.error = "Copy করা গেল না।"; }
+      render();
+    });
+    const exportCsv = document.getElementById("export-csv");
+    if (exportCsv) exportCsv.addEventListener("click", () => {
+      const blob = new Blob(["\ufeff" + usersCsv(state.users)],
+        { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "deutsch-tia-users.csv";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    app.querySelectorAll("[data-copy-email]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(b.dataset.copyEmail);
+          b.textContent = "✓ Copied";
+        } catch (e) { state.error = "Copy করা গেল না।"; render(); }
+      }));
     const add = document.getElementById("announce-add");
     if (add) add.addEventListener("click", addAnnouncement);
     const accessInput = document.getElementById("access-username");
