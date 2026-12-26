@@ -866,7 +866,9 @@ if ("MutationObserver" in window && document.body) {
     }));
   }).observe(document.body, { childList: true, subtree: true });
 }
-scanMascots();
+// Defer 3D Tia (4.7MB GLB) until idle so first paint is fast; static Tia shows meanwhile.
+if ("requestIdleCallback" in window) requestIdleCallback(() => scanMascots(), { timeout: 2500 });
+else setTimeout(scanMascots, 1200);
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
