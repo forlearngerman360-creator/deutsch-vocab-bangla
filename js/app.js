@@ -2042,6 +2042,7 @@ function defaultProgress() {
     username: "", // unique @username friends find me by (never email)
     usernamePromptDismissed: false,
     savedAiWords: [], // B2/C1/C2 words saved from the public অর্থ page
+    dismissedAnnouncements: [], // announcement ids read/dismissed forever
   };
 }
 
@@ -2085,6 +2086,8 @@ function sanitizeProgress(raw) {
         superlative: String(w.superlative || ""), separable: String(w.separable || ""),
         savedAt: typeof w.savedAt === "string" ? w.savedAt : "",
       })) : [];
+  p.dismissedAnnouncements = Array.isArray(p.dismissedAnnouncements)
+    ? [...new Set(p.dismissedAnnouncements.filter((id) => typeof id === "string" && id))].slice(-100) : [];
   p.learnedAt = p.learnedAt && typeof p.learnedAt === "object" && !Array.isArray(p.learnedAt)
     ? Object.fromEntries(Object.entries(p.learnedAt)
         .filter(([id, d]) => validIds.has(id) && p.learned.includes(id) &&
@@ -3499,16 +3502,20 @@ function renderLeague() {
 // ---------- Home announcement banner (admin -> Deutsch Tia) ----------
 // Admin publishes in admin.html; active announcements show at the top
 // of Home as a Deutsch Tia announcement. Dismiss is per user (uid +
-// announcement id in localStorage), so a new announcement shows again
+// announcement id in account progress + localStorage), so a new
+// announcement shows again but a dismissed one never returns,
 // and another account on the same device still sees it. A URL written
 // in the text becomes a clickable link (no schema change needed).
 let homeAnnouncements = null; // null = not loaded for current user
 let homeAnnouncementsUid = "";
 function dismissedAnnouncements(uid) {
+  const ids = new Set(Array.isArray(progress.dismissedAnnouncements)
+    ? progress.dismissedAnnouncements : []);
   try {
-    return new Set(JSON.parse(
-      localStorage.getItem(`dw-ann-dismissed:${uid}`) || "[]"));
-  } catch (e) { return new Set(); }
+    for (const id of JSON.parse(
+      localStorage.getItem(`dw-ann-dismissed:${uid}`) || "[]")) ids.add(id);
+  } catch (e) { /* progress copy still applies */ }
+  return ids;
 }
 function announcementTextHtml(text) {
   return esc(text).replace(
@@ -3559,10 +3566,14 @@ document.addEventListener("click", (e) => {
   if (!btn || !user) return;
   const dismissed = dismissedAnnouncements(user.uid);
   dismissed.add(btn.dataset.announceDismiss);
+  // Permanent per user: saved in account progress (every device),
+  // localStorage as instant backup.
+  progress.dismissedAnnouncements = [...dismissed].slice(-100);
+  persist();
   try {
     localStorage.setItem(`dw-ann-dismissed:${user.uid}`,
-      JSON.stringify([...dismissed].slice(-50)));
-  } catch (err) { /* private mode: banner just reappears next load */ }
+      JSON.stringify(progress.dismissedAnnouncements));
+  } catch (err) { /* account copy still applies */ }
   renderHomeAnnouncements();
 });
 

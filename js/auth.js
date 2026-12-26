@@ -359,6 +359,8 @@ export function mergeProgress(a, b) {
   for (const w of [...arr(other.savedAiWords), ...arr(rich.savedAiWords)])
     if (w && typeof w === "object") savedById.set(w.id || w.word, w);
   out.savedAiWords = [...savedById.values()].slice(-300);
+  out.dismissedAnnouncements = union(a.dismissedAnnouncements,
+    b.dismissedAnnouncements).slice(-100);
   const chatById = new Map();
   for (const c of [...arr(other.tiaChats && other.tiaChats.chats),
       ...arr(rich.tiaChats && rich.tiaChats.chats)]) {

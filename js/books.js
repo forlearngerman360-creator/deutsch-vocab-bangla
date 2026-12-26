@@ -40,7 +40,7 @@ import {
   updateBookShare, lookupUsername,
   putPublicRequest, renameSharedBook, updatePublicRequest,
   listMyPublicRequests,
-  listPublicSharedBooks, listAnnouncements,
+  listPublicSharedBooks,
 } from "./auth.js";
 import { normalizeUsername, usernameProblem } from "./social.js";
 import { createSharedBooksClient } from "./shared-books.js";
@@ -522,7 +522,6 @@ export const ADMIN_USERNAME = "alamin";
 let myPublicRequests = {}; // hash -> request doc
 let publicSharedBooks = null; // null = not loaded yet
 let publicSharedLoading = false;
-let announcementsCache = null; // active announcements for Books banner
 export function publicRequestMenuState(request) {
   const status = request && request.status;
   if (status === "pending")
@@ -1048,7 +1047,6 @@ export function resetBooks() {
   myPublicRequests = {};
   publicSharedBooks = null;
   publicSharedLoading = false;
-  announcementsCache = null;
 }
 
 export function renderBooks() {
@@ -1143,22 +1141,6 @@ async function loadPublicSharedBooks(user) {
   publicSharedLoading = false;
   if (shelfTab === "public") renderBooks();
 }
-async function loadAnnouncements(user) {
-  if (!user || announcementsCache !== null) return;
-  announcementsCache = [];
-  try {
-    announcementsCache = (await listAnnouncements())
-      .filter((a) => a.active);
-  } catch (e) { announcementsCache = []; }
-  if (announcementsCache.length) renderBooks();
-}
-function announcementsHtml() {
-  if (!announcementsCache || !announcementsCache.length) return "";
-  return announcementsCache.map((a) =>
-    `<div class="books-undo" role="status"><span>📣 ${esc(a.text)}</span></div>`
-  ).join("");
-}
-
 function renderPublicShelf(user) {
   const shelf = $("books-shelf");
   if (!shelf) return;
@@ -1168,7 +1150,6 @@ function renderPublicShelf(user) {
     return;
   }
   loadPublicSharedBooks(user);
-  loadAnnouncements(user);
   const approved = (publicSharedBooks || []).map((b) => bookCardHtml({
     cover: "📕",
     coverThumb: isValidCoverDataUrl(b.cover) ? b.cover : "",
@@ -1182,8 +1163,7 @@ function renderPublicShelf(user) {
           data-read-public-shared="${esc(b.hash)}">📖 পড়ো</button>`
       : `<span class="muted">পড়তে login করো</span>`,
   })).join("");
-  shelf.innerHTML = announcementsHtml() +
-    (approved ? `<div class="books-list" style="margin-bottom:12px">${approved}</div>` : "") +
+  shelf.innerHTML =     (approved ? `<div class="books-list" style="margin-bottom:12px">${approved}</div>` : "") +
     `<div class="books-list">${PUBLIC_BOOKS.map((b) => {
     const cached = coverCache.get(
       bookIdentityKey({ source: "public", id: b.id }));
