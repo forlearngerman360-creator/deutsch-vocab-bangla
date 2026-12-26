@@ -2,7 +2,7 @@ import {WORDS} from "./data.js";
 import {COURSE} from "./course.js";
 import {COURSE_A2} from "./course-a2.js";
 import {COURSE_B1} from "./course-b1.js";
-import {initAuth,signIn,signUp,signInGoogle,signOutUser,loadProgress,saveProgress,resendVerification,checkEmailVerified,needsEmailVerification} from "./auth.js";
+import {initAuth,signIn,signUp,signInGoogle,signOutUser,loadProgress,saveProgress,resendVerification,checkEmailVerified,needsEmailVerification,isEstablishedProgress} from "./auth.js";
 const $=s=>document.querySelector(s); const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function normalizeSearch(value) {
   return String(value || "")
@@ -605,10 +605,14 @@ function renderAuthArea(profile){
  $("#topSignOutBtn").onclick=async()=>{pendingSave=null;$("#loginBox").hidden=true;
   try{await signOutUser();}catch(e){alert("Sign out হয়নি, আবার চেষ্টা করো");}};}
 initAuth(async u=>{user=u;
- if(u&&needsEmailVerification(u)){renderAuthArea(null);user=null;
+ if(u&&needsEmailVerification(u)){
+  // Grandfather established pre-verification accounts (see app.js).
+  let established=false;
+  try{established=isEstablishedProgress(await loadProgress(u.uid));}catch(e){}
+  if(!established){renderAuthArea(null);user=null;
   $("#loginBox").hidden=false;$("#verifyBox").hidden=false;
   $("#verifyText").textContent=(u.email||"")+" — এই email-এ verification link পাঠানো হয়েছে। Link-টায় click করলেই account চালু হবে। Spam folder-ও দেখো।";
-  return;}
+  return;}}
  renderAuthArea(null);
  if(u){const uid=u.uid;
   try{const p=await loadProgress(uid);

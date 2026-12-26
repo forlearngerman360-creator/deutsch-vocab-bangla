@@ -147,6 +147,10 @@ export async function signInGoogle() {
   if (FIREBASE_MODE) {
     const { auth, authMod } = await loadFirebase();
     const provider = new authMod.GoogleAuthProvider();
+    // Always show account chooser: silently picking another signed-in
+    // Gmail creates a different uid with empty progress (2026-12-26
+    // incident: AL AMIN German account instead of @alamin account).
+    provider.setCustomParameters({ prompt: "select_account" });
     const startedAt = Date.now();
     try {
       await authMod.signInWithPopup(auth, provider);
@@ -234,7 +238,11 @@ export async function signOutUser() {
 export async function loadProgress(uid) {
   if (FIREBASE_MODE) {
     const { db, fsMod } = await loadFirebase();
-    const snap = await fsMod.getDoc(fsMod.doc(db, "users", uid));
+    const ref = fsMod.doc(db, "users", uid);
+    // Server read, never cache: a stale/empty cache null must not be
+    // mistaken for a brand-new account and overwrite real progress.
+    const snap = fsMod.getDocFromServer
+      ? await fsMod.getDocFromServer(ref) : await fsMod.getDoc(ref);
     return snap.exists() ? snap.data().progress || null : null;
   }
   try { return JSON.parse(localStorage.getItem("dvb_progress_" + uid)); } catch { return null; }
@@ -272,14 +280,31 @@ export async function listAllUsers(max = 1000) {
   });
 }
 
-function progressScore(p) {
+export function progressScore(p) {
   if (!p || typeof p !== "object") return 0;
-  const learned = Array.isArray(p.learned) ? p.learned.length : 0;
-  const path = p.path && p.path.done ? Object.keys(p.path.done).length : 0;
-  const chests = Array.isArray(p.chests) ? p.chests.length : 0;
-  const grammar = p.grammar && Array.isArray(p.grammar.done) ? p.grammar.done.length : 0;
-  return learned * 10 + path * 15 + chests * 50 + grammar * 5 +
-    (p.setupDone ? 1 : 0) + (p.username ? 1 : 0);
+  const n = (x) => Array.isArray(x) ? x.length : 0;
+  const keys = (x) => x && typeof x === "object" ? Object.keys(x).length : 0;
+  return n(p.learned) * 10 + keys(p.path && p.path.done) * 15 +
+    n(p.chests) * 50 + n(p.grammar && p.grammar.done) * 5 +
+    keys(p.stars) * 3 + keys(p.weak) + n(p.savedAiWords) * 5 +
+    n(p.tiaChats && p.tiaChats.chats) * 5 + keys(p.bookPages) +
+    (Number(p.streak) || 0) + (p.setupDone ? 5 : 0) +
+    (p.username ? 5 : 0) + (p.name ? 3 : 0) + (p.profilePic ? 3 : 0);
+}
+// An account that already finished setup / learned anything is
+// established: pre-verification-era password accounts are
+// grandfathered, and their progress can never be reset to default.
+export function isEstablishedProgress(p) {
+  return Boolean(p && typeof p === "object" &&
+    (p.setupDone || p.username || progressScore(p) > 5));
+}
+export function isResetAttempt(existing, next) {
+  if (!isEstablishedProgress(existing)) return false;
+  if (!next || typeof next !== "object") return true;
+  if (existing.setupDone && !next.setupDone) return true;
+  if (existing.username && !next.username) return true;
+  const oldScore = progressScore(existing), newScore = progressScore(next);
+  return newScore < oldScore * 0.5;
 }
 export async function saveProgress(uid, progress) {
   if (FIREBASE_MODE) {
@@ -293,10 +318,9 @@ export async function saveProgress(uid, progress) {
       const snap = await tx.get(ref);
       const existing = snap.exists() ? snap.data().progress : null;
       const oldScore = progressScore(existing);
-      const newScore = progressScore(progress);
-      if (oldScore > 20 && newScore < oldScore * 0.5) {
+      if (isResetAttempt(existing, progress)) {
         throw new Error("progress-reset-guard: refusing to overwrite " +
-          oldScore + " with " + newScore);
+          oldScore + " with " + progressScore(progress));
       }
       const patch = { progress, updatedAt: Date.now() };
       const backup = snap.exists() ? snap.data().progressBackup : null;

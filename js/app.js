@@ -6,7 +6,7 @@ import { GRAMMAR, GRAMMAR_LEVELS, GRAMMAR_COMING_SOON } from "./grammar.js";
 import {
   FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle, linkPassword,
   resetPassword, signOutUser, loadProgress, saveProgress,
-  resendVerification, checkEmailVerified, needsEmailVerification,
+  resendVerification, checkEmailVerified, needsEmailVerification, isEstablishedProgress,
   publishLeaderboard, fetchLeaderboard,
   lookupUsername, claimUsername, releaseUsername, listAnnouncements,
 } from "./auth.js";
@@ -3368,7 +3368,9 @@ function scheduleLeaderboardPublish(uid, snapshot) {
     photo: cleanProfilePic(snapshot.profilePic),
     weekKey: typeof wx.weekKey === "string" && wx.weekKey ? wx.weekKey : weekKeyOf(),
     weeklyXp: Math.max(0, Math.floor(Number(wx.xp) || 0)),
-    totalXp: totalXp(),
+    totalXp: (snapshot.learned || []).length * 10 +
+      Object.keys((snapshot.path && snapshot.path.done) || {}).length * 15 +
+      (snapshot.chests || []).length * 50,
     level: ["A1", "A2", "B1"].includes(snapshot.level) ? snapshot.level : "A1",
   };
   const sig = uid + "|" + JSON.stringify(entry);
@@ -7672,15 +7674,6 @@ initAuth(async (u) => {
     show("auth-view");
     return;
   }
-  if (needsEmailVerification(u)) {
-    // Password account not verified yet: account not usable until the
-    // emailed verification link is clicked.
-    $("user-box").classList.add("hidden");
-    show("auth-view");
-    showVerifyBox(u.email);
-    authMsg("আগে email verify করো — verification link তোমার email-এ পাঠানো হয়েছে।");
-    return;
-  }
   $("verify-box").classList.add("hidden");
   let rawProgress;
   try {
@@ -7693,12 +7686,26 @@ initAuth(async (u) => {
     authMsg("তোমার progress load হয়নি — internet check করে page refresh করো। তোমার data মুছেনি।");
     return;
   }
-  const loaded = sanitizeProgress(rawProgress);
   if (seq !== authSeq || !user || user.uid !== u.uid) return; // stale load
+  if (needsEmailVerification(u) && !isEstablishedProgress(rawProgress)) {
+    // NEW password account not verified yet: gated until link clicked.
+    // Established accounts from before verification existed are
+    // grandfathered — gating them forced users into a different
+    // Google account with empty progress (2026-12-26 incident).
+    $("user-box").classList.add("hidden");
+    show("auth-view");
+    showVerifyBox(u.email);
+    authMsg("আগে email verify করো — verification link তোমার email-এ পাঠানো হয়েছে।");
+    return;
+  }
+  const loaded = sanitizeProgress(rawProgress);
   progress = loaded;
   progressOwner = u.uid;
   resetAskChats();
-  persist(); // save migrated shape (per-level sets/targets) right away
+  // Only write back migrated shape when a doc already existed.
+  // Persisting default progress for a null load creates/overwrites
+  // an empty account before setup is even finished.
+  if (rawProgress) persist();
   renderHeaderName();
   if (!progress.setupDone) {
     show("setup-view");
