@@ -1591,8 +1591,8 @@ async function deleteBookObject(config, key) {
 const ADMIN_EMAIL = "forlearngerman360@gmail.com";
 // Fresh-admin gate for panel actions hitting the Worker: verified
 // admin Gmail + fresh sign-in (auth_time <= 20 min, the emailed
-// verification link refreshes it) + uid owns @alamin (Firestore
-// read with the caller's own token; rules allow signed-in read).
+// verification link refreshes it). Email alone: username/progress
+// play no part.
 async function isFreshAdminUser(config, idToken, user, nowSeconds) {
   const now = nowSeconds !== undefined
     ? nowSeconds : Math.floor(Date.now() / 1000);
@@ -1601,9 +1601,7 @@ async function isFreshAdminUser(config, idToken, user, nowSeconds) {
   if (typeof user.auth_time !== "number" ||
       now - user.auth_time > 1200 || user.auth_time - now > 300)
     return false;
-  const claim = await firestoreGet(config, idToken, "usernames/alamin");
-  return claim.status === 200 && claim.fields &&
-    claim.fields.uid === user.uid;
+  return true;
 }
 
 // ---------------------------------------------------------- Firestore REST

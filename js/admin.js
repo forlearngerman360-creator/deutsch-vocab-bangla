@@ -1,8 +1,9 @@
 // Hidden admin panel (admin.html) — NOT linked from the main site.
 //
 // Security, in order:
-// 1. Must be signed in as @alamin: uid must equal the uid that owns
-//    usernames/alamin AND the account email must be the admin Gmail.
+// 1. Must be signed in with the verified admin Gmail. Username and
+//    progress play no part, so a progress reset can never lock the
+//    admin out of his own panel.
 // 2. Every panel entry needs fresh Gmail verification: a one-time
 //    Firebase email sign-in link is sent to the admin Gmail; opening
 //    it (inbox control) unlocks the panel for 15 minutes
@@ -31,7 +32,6 @@ import {
   listAllUsers,
 } from "./auth.js";
 
-export const ADMIN_USERNAME = "alamin";
 export const ADMIN_EMAIL = "forlearngerman360@gmail.com";
 export const ADMIN_UNLOCK_MS = 15 * 60 * 1000;
 const UNLOCK_KEY = "dw-admin-unlock";
@@ -40,8 +40,8 @@ export function adminUnlockValid(unlock, uid, now = Date.now()) {
   return Boolean(unlock && uid && unlock.uid === uid &&
     Number(unlock.until) > now);
 }
-export function isAdminIdentity(user, adminUid) {
-  return Boolean(user && adminUid && user.uid === adminUid &&
+export function isAdminIdentity(user) {
+  return Boolean(user && user.emailVerified === true &&
     String(user.email || "").trim().toLowerCase() === ADMIN_EMAIL);
 }
 export function pendingRequestCount(requests) {
@@ -157,7 +157,7 @@ if (app) {
     v.length <= 90000;
 
   const state = {
-    user: null, adminUid: "", identityChecked: false,
+    user: null, identityChecked: false,
     section: "approvals", requests: null, allBooks: null,
     users: null, announcements: null, busy: "", error: "",
     notice: "", verifySent: false, sending: false,
@@ -190,7 +190,7 @@ if (app) {
   }
   // Re-lock automatically when the 15 minutes run out.
   setInterval(() => {
-    if (state.user && isAdminIdentity(state.user, state.adminUid) &&
+    if (state.user && isAdminIdentity(state.user) &&
         !unlocked() && state.section !== "locked") render();
   }, 20000);
 
@@ -198,7 +198,7 @@ if (app) {
     const el = document.getElementById("admin-top-actions");
     const head = document.getElementById("admin-head");
     const isAdmin = state.identityChecked &&
-      isAdminIdentity(state.user, state.adminUid);
+      isAdminIdentity(state.user);
     if (head) head.style.display = isAdmin ? "" : "none";
     if (!el) return;
     el.innerHTML = isAdmin && unlocked()
@@ -218,7 +218,7 @@ if (app) {
     topActions();
     if (!FIREBASE_MODE || !state.user || !state.identityChecked)
       return renderDenied();
-    if (!isAdminIdentity(state.user, state.adminUid))
+    if (!isAdminIdentity(state.user))
       return renderDenied();
     if (!unlocked()) { state.section = "locked"; return renderVerify(); }
     if (state.section === "locked") state.section = "approvals";
@@ -997,24 +997,17 @@ if (app) {
     }
     initAuth(async (user) => {
       state.user = user;
-      state.identityChecked = false;
-      state.adminUid = "";
-      if (!user) { render(); return; }
-      try {
-        const found = await lookupUsername(ADMIN_USERNAME);
-        state.adminUid = (found && found.uid) || "";
-      } catch (e) { state.adminUid = ""; }
-      if (!state.user || state.user.uid !== user.uid) return;
       state.identityChecked = true;
+      if (!user) { render(); return; }
       if (state.justVerifiedUid &&
           state.justVerifiedUid === user.uid &&
-          isAdminIdentity(user, state.adminUid)) {
+          isAdminIdentity(user)) {
         setUnlock(user.uid);
         state.justVerifiedUid = "";
         state.verifySent = false;
         loadAll();
       } else if (unlocked() &&
-          isAdminIdentity(user, state.adminUid) &&
+          isAdminIdentity(user) &&
           state.requests === null) {
         loadAll();
       }

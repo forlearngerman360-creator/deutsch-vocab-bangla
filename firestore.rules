@@ -49,21 +49,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Admin = the account that owns @alamin. Resolved live from
-    // usernames/alamin, never a hardcoded uid, so it follows the
-    // username claim. The hidden admin page additionally requires
-    // an emailed verification link to the admin Gmail before it
-    // unlocks; these rules are the real enforcement for writes.
+    // Admin = the verified admin Gmail alone. Username/progress
+    // play no part, so a progress reset can never lock the admin
+    // out. The hidden admin page additionally requires an emailed
+    // verification link before it unlocks; these rules are the
+    // real enforcement for writes.
     function isAdmin() {
-      // Bound to BOTH the @alamin claim and the admin Gmail, so
-      // claiming/releasing the username alone can never make
-      // another account admin.
       return request.auth != null
         && request.auth.token.email == 'forlearngerman360@gmail.com'
-        && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/usernames/alamin)
-        && get(/databases/$(database)/documents/usernames/alamin)
-             .data.uid == request.auth.uid;
+        && request.auth.token.email_verified == true;
     }
     // Privileged WRITES also need a fresh sign-in (the emailed
     // verification link refreshes auth_time; panel unlock is
