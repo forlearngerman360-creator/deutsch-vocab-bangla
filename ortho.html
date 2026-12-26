@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<script>
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("dw-theme"); } catch (e) {}
+    document.documentElement.dataset.theme =
+      saved === "dark" || saved === "light" ? saved
+      : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  })();
+</script>
+<title>জার্মান শব্দের অর্থ — German Translate বাংলা ও Verb Conjugation | Deutsch Tia</title>
+<meta name="description" content="Login ছাড়াই জার্মান শব্দের বাংলা অর্থ: 3,497 শব্দের article, plural, উদাহরণ, উচ্চারণ আর verb conjugation। Banglish-এও search হয় — cha, boi, pani। Deutsch Tia অর্থ।">
+<link rel="canonical" href="https://deutschtia.web.app/ortho.html">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="জার্মান শব্দের অর্থ — Deutsch Tia">
+<meta property="og:description" content="German translate বাংলা: শব্দের অর্থ, article, plural, verb conjugation — login ছাড়াই ফ্রি।">
+<meta property="og:url" content="https://deutschtia.web.app/ortho.html">
+<meta property="og:image" content="https://deutschtia.web.app/icons/icon-512.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Deutsch Tia অর্থ — জার্মান শব্দের অর্থ","alternateName":["German Translate বাংলা","Deutsch Tia Wörterbuch"],"url":"https://deutschtia.web.app/ortho.html","applicationCategory":"EducationalApplication","inLanguage":"bn","offers":{"@type":"Offer","price":"0","priceCurrency":"BDT"},"publisher":{"@type":"Organization","name":"Alamin's Deutsch Studio","logo":"https://deutschtia.web.app/icons/icon-512.png"}}</script>
+<style>
+  .ortho-wrap { max-width: 860px; margin: 0 auto; padding: 26px 20px 90px; }
+  .ortho-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ortho-nav a { color: var(--primary-ink); font-weight: 800; text-decoration: none;
+    padding: 8px 14px; border-radius: 999px; background: var(--glass);
+    border: 1px solid var(--glass-border); box-shadow: var(--glass-highlight), var(--shadow-sm);
+    backdrop-filter: blur(6px) saturate(1.7); -webkit-backdrop-filter: blur(6px) saturate(1.7); }
+  .ortho-nav a:hover { background: var(--glass-strong); }
+  #authState { color: var(--muted); font-weight: 700; font-size: .9rem; }
+  .ortho-hero { margin-top: 22px; padding: 30px 30px 26px; border-radius: 30px;
+    display: flex; gap: 22px; align-items: center; overflow: hidden; position: relative; }
+  .ortho-hero::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px;
+    background: var(--tricolor); }
+  .ortho-hero-text { flex: 1; min-width: 0; }
+  .ortho-hero h1 { font-size: clamp(1.7rem, 5vw, 2.5rem); }
+  .ortho-hero p { color: var(--muted); font-weight: 600; margin-top: 10px; }
+  .ortho-subhead { font-size: 1.22rem; font-weight: 800; color: var(--primary-ink) !important; margin-top: 6px !important; }
+  .ortho-cta { display: inline-flex; margin-top: 18px; text-decoration: none; }
+  .ortho-about { margin-top: 18px; padding: 24px 26px; border-radius: 26px; }
+  .ortho-about p { color: var(--muted); font-weight: 600; margin-top: 8px; }
+  .ortho-about ul { color: var(--muted); font-weight: 600; margin: 12px 0 0; padding-left: 20px; }
+  .ortho-about li { margin-top: 5px; }
+  .ortho-about a { color: var(--primary-ink); font-weight: 800; }
+  .ortho-tia { width: 132px; height: 132px; object-fit: contain; flex: none;
+    filter: drop-shadow(0 18px 22px rgba(7,110,56,.35)); }
+  .article-legend { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+  .article-legend .legend-note { color: var(--muted); font-weight: 700; font-size: .9rem; }
+  .ortho-search { margin-top: 18px; padding: 18px; border-radius: 26px; }
+  .ortho-search label { font-weight: 800; display: block; margin-bottom: 10px; }
+  .ortho-search input { width: 100%; box-sizing: border-box; padding: 16px 18px;
+    border: 2px solid var(--line-strong); border-radius: 18px; font: inherit;
+    font-size: 1.12rem; font-weight: 600; color: var(--ink);
+    background: var(--glass-strong); outline: none; }
+  .ortho-search input:focus { border-color: var(--primary);
+    box-shadow: 0 0 0 4px var(--accent-ring); }
+  .ortho-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .ortho-chips button { border: 1px solid var(--glass-border); background: var(--glass);
+    color: var(--primary-ink); font: inherit; font-weight: 800; cursor: pointer;
+    padding: 6px 14px; border-radius: 999px; box-shadow: var(--shadow-sm); }
+  .ortho-chips button:hover { background: var(--glass-strong); transform: translateY(-1px); }
+  #results { display: grid; gap: 14px; margin-top: 18px; }
+  .ortho-card { display: block; padding: 24px 26px; }
+  .ortho-card .word-title { padding-right: 0; display: flex; align-items: center;
+    gap: 10px; flex-wrap: wrap; }
+  .ortho-meta { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .ortho-meta .type-pill, .ortho-meta .kapitel-chip { margin: 0; font-size: .74rem; padding: 3px 10px; }
+  .level-pill { font-size: .74rem; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+    background: var(--primary-grad); color: #fff; letter-spacing: .03em; }
+  .topic-pill { font-size: .74rem; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+    background: var(--surface-soft); color: var(--muted); border: 1px solid var(--glass-line); }
+  .ortho-plural { margin-top: 8px; color: var(--muted); font-weight: 700; }
+  .ortho-plural b { color: var(--ink); }
+  .conj-title { margin-top: 18px; }
+  .conj-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 9px; margin-top: 10px; }
+  .conj-grid span { background: var(--surface-soft); border: 1px solid var(--glass-line);
+    border-radius: 14px; padding: 9px 13px; color: var(--muted); font-weight: 700; }
+  .conj-grid b { color: var(--ink); }
+  .conj-extra { margin-top: 10px; color: var(--muted); font-weight: 700; }
+  .conj-extra b { color: var(--ink); }
+  .ortho-save { margin-top: 18px; }
+  .ortho-empty, .ortho-info { padding: 22px 26px; border-radius: 26px; }
+  .ortho-info { margin-top: 18px; }
+  .ortho-info p { color: var(--muted); font-weight: 600; margin-top: 8px; }
+  #loginBox { margin-top: 18px; padding: 24px 26px; border-radius: 26px; }
+  #loginBox p { color: var(--muted); font-weight: 600; margin: 8px 0 14px; }
+  #loginBox form { display: grid; gap: 10px; margin-top: 12px; }
+  #loginBox input { padding: 13px 16px; border: 2px solid var(--line);
+    border-radius: 14px; font: inherit; font-weight: 600; color: var(--ink);
+    background: var(--glass-strong); outline: none; }
+  #loginBox input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px var(--accent-ring); }
+  .ortho-footer { text-align: center; color: var(--muted); font-weight: 700; margin-top: 26px; }
+  .ortho-footer a { color: var(--primary-ink); }
+  @media (max-width: 640px) {
+    .ortho-wrap { padding: 18px 14px 70px; }
+    .brand-sub { display: none; }
+    .ortho-hero { padding: 24px 20px 20px; gap: 12px; }
+    .ortho-tia { width: 88px; height: 88px; }
+    .ortho-card { padding: 20px; }
+    .ortho-nav a { padding: 7px 11px; font-size: .92rem; }
+    #authState { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" aria-label="Deutsch Tia home" style="text-decoration:none;color:inherit">
+      <img class="logo-img" id="ortho-logo" src="/icons/icon-192.png" alt="Deutsch Tia logo" width="44" height="44">
+      <span class="brand-text">Deutsch Tia
+        <span class="brand-sub">জার্মান শব্দের অর্থ</span>
+      </span>
+    </a>
+    <div class="header-actions">
+      <span id="authState"></span>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Dark / light mode" title="Dark / light mode"><span id="theme-icon" aria-hidden="true">🌙</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="ortho-wrap">
+  <nav class="ortho-nav" aria-label="Deutsch Tia">
+    <a href="/">App খোলো</a>
+    <a href="/learn/german-a1-words-bangla/">A1 শব্দ</a>
+    <a href="/learn/german-a2-words-bangla/">A2 শব্দ</a>
+    <a href="/learn/german-b1-words-bangla/">B1 শব্দ</a>
+    <a href="/learn/german-grammar-bangla/">Grammar</a>
+  </nav>
+
+  <section class="card ortho-hero">
+    <div class="ortho-hero-text">
+      <p class="eyebrow">German Translate বাংলা · login লাগবে না</p>
+      <h1>বাংলায় জার্মান শিখুন</h1>
+      <p class="ortho-subhead">জার্মান শব্দের অর্থ — এক search-এই</p>
+      <p>যেকোনো জার্মান শব্দ খুঁজো — বাংলা অর্থ, article, plural, উদাহরণ, উচ্চারণ আর <b>verb conjugation</b>। Banglish-এও লিখতে পারো: <i>cha, boi, pani</i>। পছন্দের শব্দ Save করলে তোমার account-এর আমার শব্দে থাকবে।</p>
+      <div class="article-legend">
+        <span class="art der">der</span>
+        <span class="art die">die</span>
+        <span class="art das">das</span>
+        <span class="legend-note">প্রতিটা article-এর নিজের রঙ</span>
+      </div>
+      <a class="btn btn-primary ortho-cta" href="/">App খুলে ফ্রি শেখা শুরু করো →</a>
+    </div>
+    <img class="ortho-tia" id="ortho-tia" src="/icons/icon-512.png" alt="Tia, Deutsch Tia-র mascot" width="132" height="132">
+  </section>
+
+  <section class="card ortho-search">
+    <label for="q">শব্দ খুঁজো</label>
+    <input id="q" type="search" placeholder="gehen, চা, cha, book…" aria-label="শব্দ খুঁজো" autocomplete="off">
+    <div class="ortho-chips" aria-label="উদাহরণ search">
+      <button type="button" data-q="gehen">gehen</button>
+      <button type="button" data-q="cha">cha</button>
+      <button type="button" data-q="boi">boi</button>
+      <button type="button" data-q="pani">pani</button>
+      <button type="button" data-q="Beruf">Beruf</button>
+      <button type="button" data-q="aufstehen">aufstehen</button>
+    </div>
+  </section>
+
+  <section id="results" aria-live="polite"></section>
+
+  <section id="loginBox" class="card" hidden>
+    <h2>শব্দটা save করতে login করো</h2>
+    <p>Account খুললেই শব্দটা profile-এর আমার শব্দে save হবে।</p>
+    <button id="googleBtn" class="btn btn-primary" type="button">Google দিয়ে login</button>
+    <form id="emailForm">
+      <input id="email" type="email" required placeholder="Email" autocomplete="email">
+      <input id="password" type="password" required minlength="6" placeholder="Password" autocomplete="current-password">
+      <button class="btn btn-primary" type="submit">Login / Account খোলো</button>
+    </form>
+  </section>
+
+  <section class="card ortho-info">
+    <h2>কী কী পাবে?</h2>
+    <p>A1, A2, B1 মিলিয়ে 3,497 শব্দ — কোনটা কোন <b>Kapitel</b>-এর, কোন <b>level</b>-এর, Substantiv নাকি Verb, সব card-এই দেখাবে। Verb-এর পুরো conjugation, Präteritum, Perfekt; noun-এর article আর plural।</p>
+  </section>
+
+  <section class="card ortho-about">
+    <h2>Deutsch Tia সম্পর্কে</h2>
+    <p><b>Deutsch Tia</b> বাঙালি student-দের জন্য বাংলায় জার্মান শেখার ফ্রি website — Alamin's Deutsch Studio-র তৈরি। A1, A2, B1 মিলিয়ে 3,497 শব্দ বাংলা অর্থসহ, Netzwerk neu Kapitel order-এ daily vocabulary, article practice, Grammar, Learning Path আর বই পড়ার সুবিধা।</p>
+    <ul>
+      <li>প্রতিদিন নিজের পছন্দমতো শব্দ — ৫, ১০, ১৫, ২০ বা নিজের মতো</li>
+      <li>der / die / das article game, weak শব্দের revision, streak আর XP</li>
+      <li>প্রতিটা শব্দে আসল জার্মান উচ্চারণ আর বাস্তব উদাহরণ বাক্য</li>
+      <li>Save করা শব্দ তোমার নিজের account-এর আমার শব্দে থাকে</li>
+    </ul>
+    <p><a href="/">App খোলো</a> · <a href="/learn/banglay-german-shekha/">বাংলায় জার্মান শেখা</a> · <a href="https://www.facebook.com/alaminsdeutschstudio/" target="_blank" rel="noopener">Facebook: Alamin's Deutsch Studio</a></p>
+  </section>
+
+  <p class="ortho-footer">Deutsch Tia · Alamin's Deutsch Studio — <a href="/">বাংলায় জার্মান শেখো ফ্রি</a></p>
+</main>
+
+<script src="js/assets.js"></script>
+<script>
+  if (typeof TIA_ASSETS !== "undefined") {
+    if (TIA_ASSETS.logo) document.getElementById("ortho-logo").src = TIA_ASSETS.logo;
+    if (TIA_ASSETS.happy) document.getElementById("ortho-tia").src = TIA_ASSETS.happy;
+  }
+  (function () {
+    var btn = document.getElementById("theme-toggle");
+    var icon = document.getElementById("theme-icon");
+    function paint() { icon.textContent = document.documentElement.dataset.theme === "dark" ? "☀️" : "🌙"; }
+    paint();
+    btn.addEventListener("click", function () {
+      var next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("dw-theme", next); } catch (e) {}
+      paint();
+    });
+    document.querySelectorAll("[data-q]").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        var input = document.getElementById("q");
+        input.value = chip.dataset.q;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      });
+    });
+  })();
+</script>
+<script src="js/icons.js"></script>
+<script src="firebase-config.js"></script>
+<script src="js/api-base.js"></script>
+<script src="js/pronounce.js"></script>
+<script type="module" src="js/woerterbuch.js"></script>
+</body>
+</html>

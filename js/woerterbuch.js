@@ -1,4 +1,7 @@
 import {WORDS} from "./data.js";
+import {COURSE} from "./course.js";
+import {COURSE_A2} from "./course-a2.js";
+import {COURSE_B1} from "./course-b1.js";
 import {initAuth,signIn,signUp,signInGoogle,loadProgress,saveProgress} from "./auth.js";
 const $=s=>document.querySelector(s); const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function normalizeSearch(value) {
@@ -427,6 +430,42 @@ function conjugateVerb(w) {
   };
 }
 
+
+// Kapitel of a word: same assignment the app Library/daily sets use
+// (course topics + maxWords caps, remainder flows to later Kapitel).
+const PATH_BASICS=new Set(("rot blau grün gelb schwarz weiß wer was wo wann warum wie "+
+ "eins zwei drei vier fünf sechs sieben acht neun zehn zwanzig hundert").split(" "));
+const CURRICULA={A1:COURSE,A2:COURSE_A2,B1:COURSE_B1};
+const kapitelCache={};
+function kapitelOf(w){
+ if(!w)return null;
+ if(!kapitelCache[w.level]){
+  const defs=CURRICULA[w.level]||COURSE, levelWords=WORDS.filter(x=>x.level===w.level);
+  const assigned=new Set(), chapters=defs.map(def=>{
+   let words=levelWords.filter(x=>!assigned.has(x.id)&&def.topics.includes(x.topic)&&
+    (!def.basicsOnly||PATH_BASICS.has(x.word))&&(!def.restOnly||!PATH_BASICS.has(x.word)));
+   if(def.maxWords)words=words.slice(0,def.maxWords);
+   words.forEach(x=>assigned.add(x.id)); return{def,words};});
+  for(const x of levelWords){ if(assigned.has(x.id))continue;
+   let idx=-1; defs.forEach((def,i)=>{if(def.topics.includes(x.topic))idx=i;});
+   chapters[idx<0?chapters.length-1:idx].words.push(x); assigned.add(x.id); }
+  const map=new Map(); chapters.forEach((c,i)=>c.words.forEach(x=>map.set(x.id,i+1)));
+  kapitelCache[w.level]=map;
+ }
+ return kapitelCache[w.level].get(w.id)||null;
+}
+const TYPE_LABELS_DE={noun:"Substantiv",verb:"Verb",adjective:"Adjektiv",adverb:"Adverb",
+ pronoun:"Pronomen",preposition:"Präposition",conjunction:"Konjunktion",number:"Zahl",
+ "question word":"Fragewort"};
+function displayWord(w){
+ if(!w.separable)return w.word;
+ const pre=w.separable;
+ if(w.word.startsWith("(sich) ")){const r=w.word.slice(7);
+  return r.startsWith(pre)?`(sich) ${pre}·${r.slice(pre.length)}`:w.word;}
+ if(w.word.startsWith("(")&&w.word.includes("-)"))return `${pre}·${w.word.split("-)")[1]}`;
+ return w.word.startsWith(pre)?`${pre}·${w.word.slice(pre.length).trim()}`:w.word;
+}
+
 let user=null,pendingSave=null;
 initAuth(u=>{user=u;$("#authState").textContent=u?"✓ Login করা আছে":"Login ছাড়াই search করো";if(u&&pendingSave){saveWord(pendingSave);pendingSave=null;$("#loginBox").hidden=true;}});
 function score(w,q){
@@ -444,15 +483,23 @@ async function saveWord(w){
 function card(w){
  const conj=w.type==="verb"?conjugateVerb(w):null; const vf=conj&&conj.verbForms;
  const ex=(w.examples&&w.examples.length?w.examples:[{de:w.example,bn:w.exampleBn}]).filter(e=>e.de);
- return `<article class="card"><div class="head"><span class="art ${esc(w.article||"")}">${esc(w.article||"")}</span><h2 lang="de">${esc(w.word)}</h2>
- <button class="icon" data-speak="${esc((w.article?w.article+" ":"")+w.word)}" aria-label="উচ্চারণ শোনো">🔊</button><span class="lvl">${w.level}</span></div>
- <p class="mean">${esc(w.meaning)} ${w.english?`<span class="en">· ${esc(w.english)}</span>`:""}</p>
- ${w.plural&&w.plural!=="—"?`<p>Plural: <b lang="de">${esc(w.plural)}</b></p>`:""}
- ${ex.map(e=>`<p class="ex"><span lang="de">${esc(e.de)}</span><br><span class="bn">${esc(e.bn||"")}</span></p>`).join("")}
- ${vf?`<h3>Verb conjugation</h3><div class="conj">${["ich","du","er","wir","ihr","sie"].map(p=>`<span>${p} <b lang="de">${esc(vf[p]||"")}</b></span>`).join("")}</div><p>Präteritum: <b lang="de">${esc(vf.preterite||"")}</b> · Perfekt: <b lang="de">${esc(vf.perfect||"")}</b></p>`:""}
- <button class="save" data-save="${w.id}">＋ Save word — আমার শব্দে রাখো</button></article>`;}
+ const kap=kapitelOf(w), type=w.label||w.type;
+ return `<article class="word-card ortho-card"><div class="word-main">
+ <div class="word-title">${w.article?`<span class="art ${esc(w.article)}">${esc(w.article)}</span>`:""}<span lang="de">${esc(displayWord(w))}</span>
+ <button class="speak-btn" data-speak="${esc((w.article?w.article+" ":"")+w.word)}" aria-label="উচ্চারণ শোনো" title="উচ্চারণ শোনো">🔊</button></div>
+ <div class="ortho-meta"><span class="level-pill">${esc(w.level)}</span>
+ ${kap?`<span class="kapitel-chip">Kapitel ${kap}</span>`:""}
+ <span class="type-pill type-${esc(String(type).replace(" ","-"))}">${esc(TYPE_LABELS_DE[type]||type)}</span>
+ ${w.separable?`<span class="type-pill type-separable" title="Trennbares Verb">trennbar</span>`:""}
+ ${w.topic?`<span class="topic-pill">${esc(w.topic)}</span>`:""}</div>
+ <p class="word-meaning">${esc(w.meaning)}${w.english?`<span class="word-english">${esc(w.english)}</span>`:""}</p>
+ ${w.plural&&w.plural!=="—"?`<p class="ortho-plural">Plural: <b lang="de">${esc(w.plural)}</b></p>`:""}
+ ${ex.map(e=>`<div class="word-example"><span class="de" lang="de">${esc(e.de)}</span><br><span class="bn">${esc(e.bn||"")}</span></div>`).join("")}
+ ${vf?`<h3 class="conj-title">Verb conjugation</h3><div class="conj-grid">${["ich","du","er","wir","ihr","sie"].map(p=>`<span>${p} <b lang="de">${esc(vf[p]||"")}</b></span>`).join("")}</div><p class="conj-extra">Präteritum: <b lang="de">${esc(vf.preterite||"")}</b> · Perfekt: <b lang="de">${esc(vf.perfect||"")}</b></p>`:""}
+ <button class="btn btn-primary ortho-save" data-save="${w.id}">＋ Save word — আমার শব্দে রাখো</button>
+ </div></article>`;}
 function render(){const q=$("#q").value.trim();const r=search(q);
- $("#results").innerHTML=q?(r.length?r.map(card).join(""):`<p class="empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`):"";
+ $("#results").innerHTML=q?(r.length?r.map(card).join(""):`<p class="card ortho-empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`):"";
  document.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>saveWord(WORDS.find(w=>w.id===b.dataset.save)));
  document.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>window.DeutschPronounce&&DeutschPronounce.play(b.dataset.speak));}
 $("#q").addEventListener("input",render);
@@ -460,4 +507,4 @@ const init=new URLSearchParams(location.search).get("q"); if(init){$("#q").value
 $("#googleBtn").onclick=()=>signInGoogle().catch(()=>alert("Login হয়নি, আবার চেষ্টা করো"));
 $("#emailForm").onsubmit=async e=>{e.preventDefault();const em=$("#email").value,pw=$("#password").value;
  try{await signIn(em,pw);}catch{try{await signUp(em,pw);}catch{alert("Login/signup হয়নি — password অন্তত 6 অক্ষর দাও");}}};
-window.__dictTest={search,conjugateVerb};
+window.__dictTest={search,conjugateVerb,kapitelOf,card};
