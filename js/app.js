@@ -5899,6 +5899,67 @@ function wireSeriesSelector(box) {
     b.addEventListener("click", () => { pathSeries = b.dataset.pathSeries; renderPath(); }));
 }
 
+
+const NW_ART_COLOR = { der: "#2563eb", die: "#dc2626", das: "#059669" };
+function nwArtHtml(text) {
+  const m = String(text).match(/^(der|die|das)\s+(.+)$/);
+  if (!m) return esc(text);
+  return `<span style="color:${NW_ART_COLOR[m[1]]};font-weight:800">${m[1]}</span> ${esc(m[2])}`;
+}
+// Original flat-vector scenes (drawn here, no book artwork): numbered
+// picture cards for 1a so students match by looking, like a textbook page.
+function nwVectorHtml(l) {
+  if (l.vector === "objects9") {
+    const P = [
+      `<rect x="30" y="18" width="40" height="52" rx="14" fill="#f59e0b"/><rect x="40" y="42" width="20" height="20" rx="6" fill="#b45309"/><path d="M38 18q12-14 24 0" stroke="#92400e" stroke-width="5" fill="none"/><rect x="24" y="30" width="8" height="26" rx="4" fill="#d97706"/><rect x="68" y="30" width="8" height="26" rx="4" fill="#d97706"/>`,
+      `<circle cx="80" cy="16" r="9" fill="#facc15"/><path d="M14 42 50 16 86 42Z" fill="#dc2626"/><rect x="22" y="42" width="56" height="34" fill="#fef3c7"/><rect x="43" y="54" width="14" height="22" fill="#92400e"/><rect x="28" y="48" width="10" height="10" fill="#7dd3fc"/><rect x="62" y="48" width="10" height="10" fill="#7dd3fc"/><circle cx="34" cy="70" r="4" fill="#22c55e"/><circle cx="68" cy="70" r="4" fill="#ec4899"/>`,
+      `<path d="M38 80 47 22h6l9 58Z" fill="#475569"/><path d="M50 74v-8M50 58v-8M50 42v-8" stroke="#fff" stroke-width="3"/><rect x="8" y="10" width="34" height="20" rx="4" fill="#2563eb"/><text x="25" y="25" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">A1</text><rect x="22" y="30" width="4" height="34" fill="#64748b"/><circle cx="76" cy="58" r="12" fill="#22c55e"/><rect x="74" y="66" width="4" height="14" fill="#92400e"/>`,
+      `<rect x="44" y="8" width="12" height="10" rx="2" fill="#0369a1"/><path d="M44 18h12l4 12v40a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6V30Z" fill="#7dd3fc"/><path d="M40 46h20v24a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6Z" fill="#0284c7"/><rect x="43" y="52" width="14" height="12" rx="2" fill="#fff"/>`,
+      `<rect x="14" y="14" width="72" height="5" rx="2" fill="#94a3b8"/><path d="M26 19h48v44q0 8-8 8H34q-8 0-8-8Z" fill="#38bdf8"/><path d="M26 58h48M26 66h48" stroke="#fff" stroke-width="4"/><path d="M38 19v44M62 19v44" stroke="#0284c7" stroke-width="3" opacity=".5"/>`,
+      `<rect x="40" y="10" width="20" height="10" rx="5" fill="none" stroke="#7c2d12" stroke-width="4"/><rect x="18" y="22" width="64" height="46" rx="9" fill="#b45309"/><rect x="18" y="40" width="64" height="6" fill="#92400e"/><rect x="30" y="22" width="6" height="46" fill="#78350f"/><rect x="64" y="22" width="6" height="46" fill="#78350f"/><circle cx="30" cy="74" r="5" fill="#334155"/><circle cx="70" cy="74" r="5" fill="#334155"/><rect x="44" y="50" width="13" height="10" rx="2" fill="#facc15" transform="rotate(-8 50 55)"/>`,
+      `<path d="M36 34q4-16 14-16t14 16" stroke="#f59e0b" stroke-width="5" fill="none"/><path d="M40 36q10-12 20 0" stroke="#fbbf24" stroke-width="5" fill="none"/><path d="M58 8l14 26M68 6l10 28" stroke="#92400e" stroke-width="4"/><path d="M14 40h72q-4 30-36 30T14 40Z" fill="#dc2626"/><path d="M14 40h72l-2 8H16Z" fill="#fff"/>`,
+      `<path d="M22 30q-8-18 12-20h32q20 2 12 20l-4 8v34H26V38Z" fill="#d97706"/><path d="M28 34q-6-14 10-16h24q16 2 10 16l-3 6v26H31V40Z" fill="#fde68a"/><rect x="38" y="34" width="26" height="12" rx="3" fill="#facc15" transform="rotate(-6 51 40)"/>`,
+      `<rect x="10" y="52" width="80" height="18" rx="6" fill="#e2e8f0"/><rect x="10" y="42" width="24" height="16" rx="6" fill="#fff"/><circle cx="30" cy="40" r="11" fill="#fbbf24"/><path d="M22 38q8-6 16 0" stroke="#92400e" stroke-width="4" fill="none"/><path d="M40 48h50v22H40Z" fill="#60a5fa"/><path d="M40 58h50" stroke="#2563eb" stroke-width="4"/><rect x="72" y="14" width="6" height="26" rx="3" fill="#fff" stroke="#94a3b8"/><circle cx="75" cy="44" r="6" fill="#dc2626"/><path d="M75 20v20" stroke="#dc2626" stroke-width="3"/>`];
+    const caps = ["পিঠের ব্যাগ","শিশুদের ঘর","মহাসড়ক","বোতল","তোয়ালে","স্যুটকেস","নুডলস","মাখন-রুটি","অসুস্থ মানুষ"];
+    return `<div style="background:rgba(34,197,94,.07);border-radius:16px;padding:12px;margin:10px 0">
+      <strong>🖼️ ছবি দেখো — কোনটা কোন শব্দ?</strong>
+      <p class="muted" style="margin:4px 0 10px">আগে শুধু ছবি দেখে অনুমান করো। তারপর নিচের game-এ মেলাও, শেষে 🔊 শুনে article-সহ বলো।
+      <span style="color:${NW_ART_COLOR.der};font-weight:800">der</span> ·
+      <span style="color:${NW_ART_COLOR.die};font-weight:800">die</span> ·
+      <span style="color:${NW_ART_COLOR.das};font-weight:800">das</span></p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${P.map((p, i) =>
+        `<figure style="margin:0;background:#fff;border-radius:14px;padding:8px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.08)">
+          <svg viewBox="0 0 100 84" style="width:100%;height:auto;display:block" role="img" aria-label="${caps[i]}">${p}</svg>
+          <figcaption><strong>${bn(i + 1)}</strong> · ${caps[i]}</figcaption></figure>`).join("")}</div></div>`;
+  }
+  if (l.vector === "bridge") {
+    const person = (x, skin, shirt, hair) => `<g transform="translate(${x} 0)">
+      <circle cx="30" cy="34" r="15" fill="${skin}"/><path d="M15 32q2-18 15-18t15 18q-7-8-15-8t-15 8Z" fill="${hair}"/>
+      <path d="M12 96q0-34 18-34t18 34Z" fill="${shirt}"/><circle cx="24" cy="34" r="2" fill="#1f2937"/><circle cx="36" cy="34" r="2" fill="#1f2937"/>
+      <path d="M24 42q6 5 12 0" stroke="#1f2937" stroke-width="2.4" fill="none"/></g>`;
+    return `<div style="background:rgba(59,130,246,.07);border-radius:16px;padding:12px;margin:10px 0">
+      <strong>🌉 শব্দের সেতু — Deutsch ⇄ বাংলা</strong>
+      <svg viewBox="0 0 340 118" style="width:100%;height:auto;display:block;margin-top:6px" role="img" aria-label="দুই ছাত্র শব্দ বিনিময় করছে">
+        <rect x="52" y="6" width="118" height="34" rx="14" fill="#fff"/><path d="M78 40l-4 12 18-12Z" fill="#fff"/>
+        <text x="111" y="28" font-size="13" font-weight="bold" text-anchor="middle" fill="#166534">die Flasche?</text>
+        <rect x="182" y="6" width="118" height="34" rx="14" fill="#dcfce7"/><path d="M268 40l4 12-18-12Z" fill="#dcfce7"/>
+        <text x="241" y="28" font-size="14" font-weight="bold" text-anchor="middle" fill="#166534">বোতল!</text>
+        ${person(18, "#b45309", "#16a34a", "#111827")}${person(262, "#fbbf24", "#2563eb", "#92400e")}
+        <path d="M86 92q84-30 168 0" stroke="#f59e0b" stroke-width="5" fill="none" stroke-dasharray="2 9" stroke-linecap="round"/>
+      </svg>
+      <div style="display:grid;gap:8px">${(l.bridge || []).map(([de, b, note]) =>
+        `<p style="margin:0;background:rgba(255,255,255,.55);border-radius:12px;padding:9px 12px">
+          <strong>${nwArtHtml(de)}</strong> ${speakBtn(de)} ⇄ <strong>${esc(b)}</strong><br><small>${esc(note)}</small></p>`).join("")}</div></div>`;
+  }
+  return "";
+}
+function nwRoadmapHtml(k, currentId, done) {
+  return `<div style="display:flex;gap:6px;overflow-x:auto;padding:8px 2px;margin:6px 0" aria-label="Kapitel roadmap">
+    ${k.lessons.map((x) => `<span style="flex:0 0 auto;border-radius:999px;padding:5px 11px;font-weight:700;${x.id === currentId
+      ? "background:#16a34a;color:#fff" : done.has(x.id)
+      ? "background:rgba(34,197,94,.18)" : "background:rgba(148,163,184,.16);opacity:.75"}">${done.has(x.id) ? "✓ " : ""}${esc(x.step)}</span>`).join('<span style="align-self:center;opacity:.5">›</span>')}
+  </div>`;
+}
 function nwGameHtml(l, i) {
   return (l.games || []).map((g, gi) => {
     const head = `<h5>${esc(g.title)}</h5><p class="muted">${esc(g.instruction || "")}</p>`;
@@ -5911,6 +5972,11 @@ function nwGameHtml(l, i) {
       body = g.items.map(([prompt], fi) => `<p>${esc(prompt).replace("___", `<input data-nw-fill="${i}-${gi}-${fi}" autocomplete="off" style="width:130px;padding:8px;border-radius:10px" placeholder="লেখো">`)} <span data-nw-fill-fb="${i}-${gi}-${fi}"></span></p>`).join("");
     } else if (g.type === "table") {
       body = `<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%">${g.columns ? `<tr>${g.columns.map(c => `<th style="text-align:left;padding:7px;border-bottom:2px solid rgba(34,197,94,.4)">${esc(c)}</th>`).join("")}</tr>` : ""}${g.rows.map((row, ri) => `<tr><td style="padding:7px;font-weight:700">${esc(row.label)}</td>${row.cells.map((cell, ci) => `<td style="padding:5px"><input data-nw-table="${i}-${gi}-${ri}-${ci}" autocomplete="off" style="width:100%;min-width:105px;padding:8px;border-radius:9px" placeholder="…"><span data-nw-table-fb="${i}-${gi}-${ri}-${ci}"></span></td>`).join("")}</tr>`).join("")}</table></div>`;
+    } else if (g.type === "listen") {
+      body = g.items.map((it, li2) => `<div style="margin:10px 0;background:rgba(168,85,247,.08);border-radius:12px;padding:10px 12px">
+        <p style="margin:0 0 8px">${speakBtn(it.say, "শোনো")} <strong>${esc(it.q)}</strong></p>
+        ${it.options.map((o, oi) => `<button class="btn btn-small" type="button" data-nw-listen="${i}-${gi}-${li2}-${oi}">${nwArtHtml(o)}</button>`).join(" ")}
+        <span data-nw-listen-fb="${i}-${gi}-${li2}"></span></div>`).join("");
     } else if (g.type === "speak") {
       body = `<ol>${(g.items || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
     } else {
@@ -5985,16 +6051,17 @@ async function renderNetzwerkPath(box) {
         <small><strong>${esc(l.step)}</strong> · ${esc(l.title)}</small></div>
       ${openId===l.id?`<div class="card" style="margin:12px 0;padding:16px;text-align:left"><h4>📖 ${esc(l.step)} · পৃষ্ঠা ${bn(l.page||i+1)} · ${esc(l.title)}</h4>
       ${netzwerkVisuals[l.imageKey||l.id]?`<img src="${netzwerkVisuals[l.imageKey||l.id]}" alt="${esc(l.title)}" loading="lazy" style="width:100%;height:auto;border-radius:16px;margin:8px 0 12px;display:block">`:""}
+      ${nwRoadmapHtml(k, l.id, done)}${nwVectorHtml(l)}
       ${l.goal?`<p style="background:rgba(34,197,94,.12);border-radius:12px;padding:10px 12px"><strong>🎯 এই পেজের goal:</strong> ${esc(l.goal)}</p>`:""}
       ${(l.flow||[]).length?`<h5>👩‍🏫 Teacher flow — ধাপে ধাপে</h5><ol>${l.flow.map(([t,x])=>`<li><strong>${esc(t)}:</strong> ${esc(x)}</li>`).join("")}</ol>`:""}
       ${l.scene?`<p style="background:rgba(59,130,246,.10);border-radius:12px;padding:10px 12px"><strong>🎬 দৃশ্য:</strong> ${esc(l.scene)}</p>`:""}${(l.register||[]).length?`<div style="display:grid;gap:8px;margin:10px 0">${l.register.map(([t,x])=>`<p style="margin:0;background:rgba(251,191,36,.12);border-radius:12px;padding:10px 12px"><strong>${esc(t)}:</strong> ${esc(x)}</p>`).join("")}</div>`:""}${l.visual?`<div style="border:2px dashed rgba(34,197,94,.45);border-radius:16px;padding:12px;margin:10px 0"><strong>🖼️ ${esc(l.visual.title)}</strong><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${l.visual.items.map(([de,b])=>`<span style="background:rgba(34,197,94,.10);border-radius:999px;padding:6px 12px"><strong>${esc(de)}</strong> <small>${esc(b)}</small></span>`).join("")}</div></div>`:""}
       <p>${esc(l.explain)}</p>
       ${(l.dialogue||[]).length?`<h5>💬 Dialogue</h5>${l.dialogue.map(([who,de,b])=>`<p style="margin:6px 0;${who==="B"?"text-align:right":""}"><span style="display:inline-block;background:rgba(59,130,246,.12);border-radius:14px;padding:8px 12px"><strong>${esc(who)}:</strong> ${esc(de)}<br><small>${esc(b)}</small></span></p>`).join("")}`:""}
       <h5>✏️ উদাহরণ</h5>
-      ${l.examples.map(([de,b])=>`<p><strong>${esc(de)}</strong><br><small>${esc(b)}</small></p>`).join("")}
-      ${(l.words||[]).length?`<h5>📚 নতুন শব্দ</h5><p>${l.words.map(([de,b])=>`<span style="display:inline-block;margin:3px;background:rgba(251,191,36,.15);border-radius:999px;padding:5px 11px"><strong>${esc(de)}</strong> = ${esc(b)}</span>`).join("")}</p>`:""}
+      ${l.examples.map(([de,b])=>`<p><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}<br><small>${esc(b)}</small></p>`).join("")}
+      ${(l.words||[]).length?`<h5>📚 নতুন শব্দ</h5><p>${l.words.map(([de,b])=>`<span style="display:inline-block;margin:3px;background:rgba(251,191,36,.15);border-radius:999px;padding:5px 11px"><strong>${nwArtHtml(de)}</strong> = ${esc(b)}</span>`).join("")}</p>`:""}
       ${nwMediaHtml(l,i)}${nwGameHtml(l,i)}
-      ${l.practice.map((q,qi)=>`<div><p><strong>${esc(q.q)}</strong></p>${q.options.map((o,oi)=>`<button class="btn btn-small" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join(" ")} <span data-nw-feedback="${i}-${qi}"></span></div>`).join("")}
+      ${l.practice.map((q,qi)=>`<div><p><strong>${esc(q.q)}</strong></p>${q.options.map((o,oi)=>`<button class="btn btn-small" type="button" data-nw-opt="${i}-${qi}-${oi}">${nwArtHtml(o)}</button>`).join(" ")} <span data-nw-feedback="${i}-${qi}"></span></div>`).join("")}
       ${(l.canDo||[]).length?`<h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:""}
       <p><button class="btn btn-primary" type="button" data-nw-complete="${i}">✅ Lesson শেষ করলাম</button></p></div>`:""}`;
     }).join("")}</div></section>`;
@@ -6096,6 +6163,13 @@ async function renderNetzwerkPath(box) {
       const q = k.lessons[li].practice[qi];
       box.querySelector(`[data-nw-feedback="${li}-${qi}"]`).textContent =
         oi === q.answer ? " ✅ ঠিক!" : " ❌ আবার ভাবো";
+    }));
+  box.querySelectorAll("[data-nw-listen]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const [li, gi, ii, oi] = b.dataset.nwListen.split("-").map(Number);
+      const it = k.lessons[li].games[gi].items[ii];
+      box.querySelector(`[data-nw-listen-fb="${li}-${gi}-${ii}"]`).textContent =
+        oi === it.answer ? " ✅ ঠিক শুনেছো!" : " ❌ আবার 🔊 শুনে ভাবো";
     }));
 }
 function renderPath() {
