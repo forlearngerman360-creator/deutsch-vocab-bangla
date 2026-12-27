@@ -3943,3 +3943,14 @@ html[data-theme="dark"] .nw-choice.is-wrong { background: rgba(220,38,38,.25); c
 .nw-page-head.is-video{border-color:#f2b705;background:linear-gradient(135deg,var(--surface),rgba(242,183,5,.14))}
 .nw-page-head.is-video .nw-page-no{background:#b45309}
 @media(max-width:560px){.nw-page-head{margin:20px 2px 4px;padding:11px 12px}.nw-page-head small{margin-left:0;width:100%}}
+
+/* Kapitel selector (A1 course 1-12) */
+.nw-kapitel-row{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.nw-kapitel-row::-webkit-scrollbar{display:none}
+.nw-kapitel-btn{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:76px;padding:9px 12px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--headline);font-weight:800;cursor:pointer}
+.nw-kapitel-btn small{color:var(--muted);font-weight:700;font-size:.78rem}
+.nw-kapitel-btn.active{background:var(--primary);border-color:var(--primary);color:#fff}
+.nw-kapitel-btn.active small{color:rgba(255,255,255,.85)}
+.nw-banner-img{margin:12px 0 4px}
+.nw-banner-img img{width:100%;max-height:300px;object-fit:cover;display:block;border-radius:18px;border:1px solid var(--line)}
+@media(max-width:560px){.nw-kapitel-btn{min-width:68px;padding:8px 10px}.nw-banner-img img{max-height:210px}}

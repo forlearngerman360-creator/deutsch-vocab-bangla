@@ -5888,6 +5888,19 @@ function pathNodeLabel(node) {
 
 let pathSeries = "tia"; // "tia" | "netzwerk" (private, admin-granted)
 let netzwerkAccess = null; let netzwerkStatus = ""; let netzwerkVisuals = null;
+let nwKapitel = Math.min(12, Math.max(1, Number(localStorage.getItem("dw-nw-kapitel") || 1) || 1));
+let nwChapters = null; // all A1 chapters, lazy-loaded with the course
+async function loadNwChapters() {
+  if (nwChapters) return nwChapters;
+  const parts = await Promise.all([
+    import("./nw-a1-k2-k4.js").then(m => m.NW_A1_K2_K4).catch(() => []),
+    import("./nw-a1-k5-k7.js").then(m => m.NW_A1_K5_K7).catch(() => []),
+    import("./nw-a1-k8-k10.js").then(m => m.NW_A1_K8_K10).catch(() => []),
+    import("./nw-a1-k11-k12.js").then(m => m.NW_A1_K11_K12).catch(() => []),
+  ]);
+  nwChapters = [NETZWERK_A1_K1, ...parts.flat()].sort((a, b) => a.kapitel - b.kapitel);
+  return nwChapters;
+}
 function seriesSelectorHtml() {
   return `<div class="grammar-levels path-levels" role="tablist" aria-label="Course series">
     <button class="grammar-level-btn${pathSeries === "tia" ? " active" : ""}" data-path-series="tia" type="button">Deutsch Tia</button>
@@ -6186,7 +6199,15 @@ async function renderNetzwerkPath(box) {
     return;
   }
   if (!netzwerkVisuals) { try { netzwerkVisuals = (await import("./netzwerk-visuals.js")).NETZWERK_VISUALS; } catch { netzwerkVisuals = {}; } }
-  const k = NETZWERK_A1_K1;
+  const chapters = await loadNwChapters();
+  const k = chapters.find(c => c.kapitel === nwKapitel) || chapters[0];
+  const summaryPage = Math.max(...k.lessons.map(l => l.page));
+  const videoPage = summaryPage - 1;
+  const chapterImg = netzwerkVisuals["k" + k.kapitel] || "";
+  const kapitelSelector = `<div class="nw-kapitel-row" role="tablist" aria-label="Kapitel বাছো">${chapters.map(c => {
+    const cd = c.lessons.filter(l => (progress.netzwerkDone || []).includes(l.id)).length;
+    return `<button class="nw-kapitel-btn${c.kapitel === k.kapitel ? " active" : ""}" type="button" role="tab" aria-selected="${c.kapitel === k.kapitel}" data-nw-kapitel="${c.kapitel}">Kapitel ${bn(c.kapitel)}<small>${bn(cd)}/${bn(c.lessons.length)}</small></button>`;
+  }).join("")}</div>`;
   const rawDone = new Set(progress.netzwerkDone || []);
   const legacy = { "nw-a1-k1-l1": "nw-a1-k1-2a", "nw-a1-k1-l3": "nw-a1-k1-7a", "nw-a1-k1-l9": "nw-a1-k1-6a" };
   Object.entries(legacy).forEach(([oldId, newId]) => { if (rawDone.has(oldId)) rawDone.add(newId); });
@@ -6194,8 +6215,8 @@ async function renderNetzwerkPath(box) {
   const openId = box.dataset.nwOpen || "";
   const nextIdx = k.lessons.findIndex(l => !done.has(l.id));
   const pct = Math.round(done.size / k.lessons.length * 100);
-  box.innerHTML = seriesSelectorHtml() + `<section class="path-unit nw-course"><div class="unit-banner nw-banner"><div class="nw-banner-main">
-    <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)} · Private course</span><h3>${esc(k.title)}</h3>
+  box.innerHTML = seriesSelectorHtml() + kapitelSelector + `<section class="path-unit nw-course"><div class="unit-banner nw-banner"><div class="nw-banner-main">
+    <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)} · Private course</span><h3>${esc(k.title)}</h3>${chapterImg ? `<figure class="nw-banner-img"><img src="${chapterImg}" alt="${esc(k.title)}" loading="lazy"></figure>` : ""}
     <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — সব ধাপ খোলা আছে, serial ধরে আগাও, যেকোনোটা খুলতে পারো।</small>
     <div class="nw-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Kapitel progress"><span style="width:${pct}%"></span></div>
     <div class="nw-goal-chips">${(k.goals || []).map(g => `<span>${esc(g)}</span>`).join("")}</div></div>
@@ -6213,11 +6234,11 @@ async function renderNetzwerkPath(box) {
       const sym = st === "done" ? "✓" : st === "current" ? "▶" : "○";
       const stText = st === "done" ? "শেষ" : st === "current" ? "এখনকার ধাপ" : "এখনো শুরু হয়নি";
       const off = [0,44,74,44,0,-44,-74,-44][i%8];
-      const img = netzwerkVisuals[l.imageKey||l.id];
+      const img = ((i === 0 || l.step === "summary") && chapterImg) ? chapterImg : netzwerkVisuals[l.imageKey||l.id];
       let secNo = 0;
-      const isVideoPage = ["9","10","11","12"].includes(l.step);
+      const isVideoPage = l.page === videoPage && l.step !== "summary";
       const pageHead = (i === 0 || k.lessons[i-1].page !== l.page)
-        ? `<div class="nw-page-head${l.page===16?" is-video":""}"><span class="nw-page-no">পৃষ্ঠা ${bn(l.page)}</span><strong>${l.page===16?"🎬 Video পৃষ্ঠা — 9 · 10 · 11 · 12":l.page===17?"📋 Kurz und klar — সারাংশ পৃষ্ঠা":"বইয়ের এই পৃষ্ঠার কাজ"}</strong><small>${k.lessons.filter(x=>x.page===l.page).map(x=>esc(x.step)).join(" · ")}</small></div>` : "";
+        ? `<div class="nw-page-head${l.page===videoPage?" is-video":""}"><span class="nw-page-no">পৃষ্ঠা ${bn(l.page)}</span><strong>${l.page===videoPage?"🎬 Video পৃষ্ঠা":l.page===summaryPage?"📋 Kurz und klar — সারাংশ পৃষ্ঠা":"বইয়ের এই পৃষ্ঠার কাজ"}</strong><small>${k.lessons.filter(x=>x.page===l.page).map(x=>esc(x.step)).join(" · ")}</small></div>` : "";
       const lessonBody = `
       ${nwSec(++secNo, "এই ধাপের goal", l.goal ? `<p class="nw-goal-text">${esc(l.goal)}</p>` : "")}
       ${isVideoPage ? nwSec(++secNo, "🎬 Video দেখো — তারপর mark করো", nwMediaHtml(l,i) + nwGameHtml(l,i)) : ""}
@@ -6248,6 +6269,13 @@ async function renderNetzwerkPath(box) {
       ${lessonBody}</article>`:""}`;
     }).join("")}</div></section>`;
   wireSeriesSelector(box);
+  const activeKap = box.querySelector(".nw-kapitel-btn.active");
+  if (activeKap) activeKap.parentElement.scrollLeft = Math.max(0, activeKap.offsetLeft - 24);
+  box.querySelectorAll("[data-nw-kapitel]").forEach(b => b.addEventListener("click", () => {
+    nwKapitel = Number(b.dataset.nwKapitel);
+    try { localStorage.setItem("dw-nw-kapitel", String(nwKapitel)); } catch {}
+    delete box.dataset.nwOpen; renderNetzwerkPath(box);
+  }));
   box.querySelectorAll("[data-nw-node]").forEach(b=>b.addEventListener("click",()=>{
     box.dataset.nwOpen = k.lessons[Number(b.dataset.nwNode)].id; renderNetzwerkPath(box)
       .then(() => box.querySelector(".nw-lesson")?.scrollIntoView({ behavior: "smooth", block: "start" })); }));
