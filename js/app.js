@@ -5898,6 +5898,41 @@ function wireSeriesSelector(box) {
   box.querySelectorAll("[data-path-series]").forEach((b) =>
     b.addEventListener("click", () => { pathSeries = b.dataset.pathSeries; renderPath(); }));
 }
+
+function nwGameHtml(l, i) {
+  return (l.games || []).map((g, gi) => {
+    const head = `<h5>${esc(g.title)}</h5><p class="muted">${esc(g.instruction || "")}</p>`;
+    let body = "";
+    if (g.type === "match") {
+      body = g.left.map((left, li) => `<p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><strong style="flex:1;min-width:150px">${esc(left)}</strong><select data-nw-match="${i}-${gi}-${li}" style="flex:1;min-width:170px;padding:9px;border-radius:10px"><option value="">— বাছো —</option>${g.right.map((r, ri) => `<option value="${ri}">${esc(r)}</option>`).join("")}</select><span data-nw-match-fb="${i}-${gi}-${li}"></span></p>`).join("");
+    } else if (g.type === "mark") {
+      body = g.options.map((o, oi) => `<label style="display:block;margin:7px 0;background:rgba(59,130,246,.08);border-radius:12px;padding:10px 12px"><input type="checkbox" data-nw-mark="${i}-${gi}-${oi}"> ${esc(o)} <span data-nw-mark-fb="${i}-${gi}-${oi}"></span></label>`).join("");
+    } else if (g.type === "fill") {
+      body = g.items.map(([prompt], fi) => `<p>${esc(prompt).replace("___", `<input data-nw-fill="${i}-${gi}-${fi}" autocomplete="off" style="width:130px;padding:8px;border-radius:10px" placeholder="লেখো">`)} <span data-nw-fill-fb="${i}-${gi}-${fi}"></span></p>`).join("");
+    } else if (g.type === "table") {
+      body = `<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%">${g.columns ? `<tr>${g.columns.map(c => `<th style="text-align:left;padding:7px;border-bottom:2px solid rgba(34,197,94,.4)">${esc(c)}</th>`).join("")}</tr>` : ""}${g.rows.map((row, ri) => `<tr><td style="padding:7px;font-weight:700">${esc(row.label)}</td>${row.cells.map((cell, ci) => `<td style="padding:5px"><input data-nw-table="${i}-${gi}-${ri}-${ci}" autocomplete="off" style="width:100%;min-width:105px;padding:8px;border-radius:9px" placeholder="…"><span data-nw-table-fb="${i}-${gi}-${ri}-${ci}"></span></td>`).join("")}</tr>`).join("")}</table></div>`;
+    } else if (g.type === "speak") {
+      body = `<ol>${(g.items || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+    } else {
+      body = `<textarea data-nw-write="${i}-${gi}" rows="6" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px" placeholder="${esc(g.placeholder || "এখানে লেখো…")}"></textarea>`;
+    }
+    const checks = (g.checklist || []).map((c, ci) => `<label style="display:block;margin:6px 0"><input type="checkbox" data-nw-self="${i}-${gi}-${ci}"> ${esc(c)}</label>`).join("");
+    const sample = g.sample ? `<details style="margin-top:9px"><summary>👀 Sample / নিজে মিলিয়ে নাও</summary><p>${esc(g.sample)}</p></details>` : "";
+    const checkBtn = ["match","mark","fill","table"].includes(g.type)
+      ? `<p><button class="btn btn-small" type="button" data-nw-check="${i}-${gi}">✓ Check করো</button> <strong data-nw-score="${i}-${gi}"></strong></p>` : "";
+    return `<section style="border:2px solid rgba(59,130,246,.28);border-radius:16px;padding:13px;margin:13px 0">${head}${body}${checks}${checkBtn}${sample}</section>`;
+  }).join("");
+}
+function nwMediaHtml(l, i) {
+  const media = l.media || (l.audio ? [l.audio] : []);
+  if (!media.length) return "";
+  const icon = { audio: "🎧", video: "🎬", html: "✏️", link: "🌐" };
+  return `<section style="background:rgba(168,85,247,.09);border-radius:16px;padding:13px;margin:13px 0">
+    <h5>▶️ Allango playlist — এই পেজের audio/video</h5>
+    <p class="muted">সব এই পেজের ভিতরেই চলবে, বাইরে যেতে হবে না। একটা একটা করে চালাও।</p>
+    <div style="display:grid;gap:8px">${media.map((m, mi) => `<button class="btn btn-small" type="button" data-nw-media="${i}-${mi}" style="text-align:left">${icon[m.type] || "▶️"} ${esc(m.title)} <small>· ${esc(m.desc || "")}</small></button>`).join("")}</div>
+    <div data-nw-media-player="${i}" style="margin-top:11px"></div></section>`;
+}
 async function renderNetzwerkPath(box) {
   box.innerHTML = seriesSelectorHtml() + `<p class="muted">Access check হচ্ছে…</p>`;
   wireSeriesSelector(box);
@@ -5933,19 +5968,23 @@ async function renderNetzwerkPath(box) {
   }
   if (!netzwerkVisuals) { try { netzwerkVisuals = (await import("./netzwerk-visuals.js")).NETZWERK_VISUALS; } catch { netzwerkVisuals = {}; } }
   const k = NETZWERK_A1_K1;
-  const done = new Set(progress.netzwerkDone || []);
+  const rawDone = new Set(progress.netzwerkDone || []);
+  const legacy = { "nw-a1-k1-l1": "nw-a1-k1-2a", "nw-a1-k1-l3": "nw-a1-k1-7a", "nw-a1-k1-l9": "nw-a1-k1-6a" };
+  Object.entries(legacy).forEach(([oldId, newId]) => { if (rawDone.has(oldId)) rawDone.add(newId); });
+  const done = new Set(k.lessons.filter(l => rawDone.has(l.id)).map(l => l.id));
   const openId = box.dataset.nwOpen || "";
   box.innerHTML = seriesSelectorHtml() + `<section class="path-unit"><div class="unit-banner"><div>
     <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)}</span><h3>${esc(k.title)}</h3>
-    <small>${bn(done.size)}/${bn(k.lessons.length)} lesson শেষ — একটা একটা করে আগাও, শেষ হলে পরেরটা খুলবে।</small></div></div>
+    <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — 1a থেকে serial ধরে আগাও, একটা শেষ হলে পরেরটা খুলবে।</small>
+    <p>${(k.goals || []).map(g => `<span style="display:inline-block;margin:3px;background:rgba(34,197,94,.13);border-radius:999px;padding:5px 11px">🎯 ${esc(g)}</span>`).join("")}</p></div></div>
     <div>${k.lessons.map((l,i)=>{
       const unlocked = i===0 || done.has(k.lessons[i-1].id) || done.has(l.id);
       const off = [0,44,74,44,0,-44,-74,-44][i%8];
       return `<div class="path-node-wrap" style="transform:translateX(${off}px)">
-        <button class="path-node${done.has(l.id)?" done":""}" type="button" data-nw-node="${i}" ${unlocked?"":"disabled"} aria-label="${esc(l.title)}">${done.has(l.id)?"✓":unlocked?bn(i+1):"🔒"}</button>
-        <small>${esc(l.title)}</small></div>
-      ${openId===l.id?`<div class="card" style="margin:12px 0;padding:16px;text-align:left"><h4>📖 পৃষ্ঠা ধাপ ${bn(l.page||i+1)} · ${esc(l.title)}</h4>
-      ${netzwerkVisuals[l.id]?`<img src="${netzwerkVisuals[l.id]}" alt="${esc(l.title)}" loading="lazy" style="width:100%;height:auto;border-radius:16px;margin:8px 0 12px;display:block">`:""}
+        <button class="path-node${done.has(l.id)?" done":""}" type="button" data-nw-node="${i}" ${unlocked?"":"disabled"} aria-label="${esc(l.step)} ${esc(l.title)}">${done.has(l.id)?"✓":unlocked?esc(l.step):"🔒"}</button>
+        <small><strong>${esc(l.step)}</strong> · ${esc(l.title)}</small></div>
+      ${openId===l.id?`<div class="card" style="margin:12px 0;padding:16px;text-align:left"><h4>📖 ${esc(l.step)} · পৃষ্ঠা ${bn(l.page||i+1)} · ${esc(l.title)}</h4>
+      ${netzwerkVisuals[l.imageKey||l.id]?`<img src="${netzwerkVisuals[l.imageKey||l.id]}" alt="${esc(l.title)}" loading="lazy" style="width:100%;height:auto;border-radius:16px;margin:8px 0 12px;display:block">`:""}
       ${l.goal?`<p style="background:rgba(34,197,94,.12);border-radius:12px;padding:10px 12px"><strong>🎯 এই পেজের goal:</strong> ${esc(l.goal)}</p>`:""}
       ${(l.flow||[]).length?`<h5>👩‍🏫 Teacher flow — ধাপে ধাপে</h5><ol>${l.flow.map(([t,x])=>`<li><strong>${esc(t)}:</strong> ${esc(x)}</li>`).join("")}</ol>`:""}
       ${l.scene?`<p style="background:rgba(59,130,246,.10);border-radius:12px;padding:10px 12px"><strong>🎬 দৃশ্য:</strong> ${esc(l.scene)}</p>`:""}${(l.register||[]).length?`<div style="display:grid;gap:8px;margin:10px 0">${l.register.map(([t,x])=>`<p style="margin:0;background:rgba(251,191,36,.12);border-radius:12px;padding:10px 12px"><strong>${esc(t)}:</strong> ${esc(x)}</p>`).join("")}</div>`:""}${l.visual?`<div style="border:2px dashed rgba(34,197,94,.45);border-radius:16px;padding:12px;margin:10px 0"><strong>🖼️ ${esc(l.visual.title)}</strong><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${l.visual.items.map(([de,b])=>`<span style="background:rgba(34,197,94,.10);border-radius:999px;padding:6px 12px"><strong>${esc(de)}</strong> <small>${esc(b)}</small></span>`).join("")}</div></div>`:""}
@@ -5954,8 +5993,7 @@ async function renderNetzwerkPath(box) {
       <h5>✏️ উদাহরণ</h5>
       ${l.examples.map(([de,b])=>`<p><strong>${esc(de)}</strong><br><small>${esc(b)}</small></p>`).join("")}
       ${(l.words||[]).length?`<h5>📚 নতুন শব্দ</h5><p>${l.words.map(([de,b])=>`<span style="display:inline-block;margin:3px;background:rgba(251,191,36,.15);border-radius:999px;padding:5px 11px"><strong>${esc(de)}</strong> = ${esc(b)}</span>`).join("")}</p>`:""}
-      ${l.audio?`<p><button class="btn btn-small" type="button" data-nw-audio="${i}">🎧 শোনো (${esc(l.audio.title)})</button>
-      <audio controls preload="none" style="width:100%;margin-top:8px" data-nw-player="${i}"></audio></p>`:""}
+      ${nwMediaHtml(l,i)}${nwGameHtml(l,i)}
       ${l.practice.map((q,qi)=>`<div><p><strong>${esc(q.q)}</strong></p>${q.options.map((o,oi)=>`<button class="btn btn-small" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join(" ")} <span data-nw-feedback="${i}-${qi}"></span></div>`).join("")}
       ${(l.canDo||[]).length?`<h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:""}
       <p><button class="btn btn-primary" type="button" data-nw-complete="${i}">✅ Lesson শেষ করলাম</button></p></div>`:""}`;
@@ -5967,21 +6005,90 @@ async function renderNetzwerkPath(box) {
     const l=k.lessons[Number(b.dataset.nwComplete)];
     progress.netzwerkDone=[...new Set([...(progress.netzwerkDone||[]),l.id])];
     delete box.dataset.nwOpen; persist(); renderNetzwerkPath(box); }));
-  box.querySelectorAll("[data-nw-audio]").forEach((b) =>
+  box.querySelectorAll("[data-nw-media]").forEach((b) =>
     b.addEventListener("click", async () => {
-      const l = k.lessons[Number(b.dataset.nwAudio)];
-      const player = box.querySelector(`[data-nw-player="${b.dataset.nwAudio}"]`);
-      b.disabled = true; b.textContent = "🎧 Load হচ্ছে…";
+      const [li, mi] = b.dataset.nwMedia.split("-").map(Number);
+      const l = k.lessons[li];
+      const m = (l.media || [l.audio])[mi];
+      const playerBox = box.querySelector(`[data-nw-media-player="${li}"]`);
+      const oldLabel = b.innerHTML;
+      b.disabled = true; b.textContent = "⏳ Load হচ্ছে…";
       try {
-        const r = await fetch("https://www.allango.net/api/asset/access/public/" +
-          `${encodeURIComponent(l.audio.type)}/${l.audio.assetId}`);
-        const data = await r.json();
-        const url = data.url || data.streamUrl || data.signedUrl;
+        let url = m.url || "";
+        if (m.assetId && m.type !== "link") {
+          const r = await fetch("https://www.allango.net/api/asset/access/public/" +
+            `${encodeURIComponent(m.type)}/${m.assetId}`);
+          const data = await r.json();
+          url = data.url || data.streamUrl || data.signedUrl || "";
+        }
         if (!url) throw new Error("no-url");
-        player.src = url; await player.play();
-        b.textContent = `🎧 শোনো (${l.audio.title})`;
-      } catch { b.textContent = "🎧 আবার চেষ্টা করো"; }
+        if (m.type === "audio") {
+          playerBox.innerHTML = `<audio controls autoplay preload="auto" style="width:100%"></audio><p class="muted">${esc(m.title)} চলছে</p>`;
+          const el = playerBox.querySelector("audio"); el.src = url; await el.play();
+        } else if (m.type === "video") {
+          playerBox.innerHTML = `<video controls autoplay playsinline preload="auto" style="width:100%;border-radius:14px;background:#000"></video><p class="muted">${esc(m.title)} চলছে</p>`;
+          const el = playerBox.querySelector("video");
+          let proxied = false;
+          el.addEventListener("error", () => {
+            if (proxied) return; proxied = true;
+            const base = window.dwApi ? window.dwApi("/api/media-proxy") : "/api/media-proxy";
+            el.src = `${base}?url=${encodeURIComponent(url)}`; el.play().catch(() => {});
+          });
+          el.src = url; await el.play().catch(() => {});
+        } else {
+          playerBox.innerHTML = `<iframe src="${esc(url)}" title="${esc(m.title)}" style="width:100%;height:520px;border:0;border-radius:14px;background:#fff" loading="lazy" allowfullscreen></iframe><p class="muted">${esc(m.title)} — এই পেজের ভিতরেই অনুশীলন করো।</p>`;
+        }
+        b.innerHTML = oldLabel;
+      } catch {
+        b.textContent = "↻ আবার চেষ্টা করো";
+        if (playerBox) playerBox.innerHTML = `<p>Media load হয়নি। আবার button চাপো।</p>`;
+      }
       b.disabled = false;
+    }));
+  const nwNorm = (v) => String(v || "").toLowerCase().trim()
+    .replace(/[.,!?;:]/g, "").replace(/\s+/g, " ");
+  box.querySelectorAll("[data-nw-check]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const [li, gi] = b.dataset.nwCheck.split("-").map(Number);
+      const g = k.lessons[li].games[gi];
+      let right = 0, total = 0;
+      if (g.type === "match") {
+        g.answers.forEach((ans, ai) => {
+          total++;
+          const sel = box.querySelector(`[data-nw-match="${li}-${gi}-${ai}"]`);
+          const ok = Number(sel.value) === ans && sel.value !== "";
+          if (ok) right++;
+          box.querySelector(`[data-nw-match-fb="${li}-${gi}-${ai}"]`).textContent = ok ? "✅" : "❌";
+        });
+      } else if (g.type === "mark") {
+        g.options.forEach((_, oi) => {
+          total++;
+          const input = box.querySelector(`[data-nw-mark="${li}-${gi}-${oi}"]`);
+          const ok = input.checked === g.answers.includes(oi);
+          if (ok) right++;
+          box.querySelector(`[data-nw-mark-fb="${li}-${gi}-${oi}"]`).textContent = ok ? "✅" : "❌";
+        });
+      } else if (g.type === "fill") {
+        g.items.forEach(([, ans], fi) => {
+          total++;
+          const input = box.querySelector(`[data-nw-fill="${li}-${gi}-${fi}"]`);
+          const ok = String(ans).split("/").some(a => nwNorm(a) === nwNorm(input.value));
+          if (ok) right++;
+          box.querySelector(`[data-nw-fill-fb="${li}-${gi}-${fi}"]`).textContent = ok ? "✅" : `❌ (${ans})`;
+        });
+      } else if (g.type === "table") {
+        g.rows.forEach((row, ri) => row.cells.forEach((ans, ci) => {
+          if (!ans) return;
+          total++;
+          const input = box.querySelector(`[data-nw-table="${li}-${gi}-${ri}-${ci}"]`);
+          const ok = String(ans).split(",").every(part =>
+            nwNorm(input.value).includes(nwNorm(part)));
+          if (ok) right++;
+          box.querySelector(`[data-nw-table-fb="${li}-${gi}-${ri}-${ci}"]`).textContent = ok ? "✅" : `❌ (${ans})`;
+        }));
+      }
+      const score = box.querySelector(`[data-nw-score="${li}-${gi}"]`);
+      if (score) score.textContent = total ? `${bn(right)}/${bn(total)} ঠিক ${right === total ? "🎉" : "— ভুলগুলো আবার দেখো"}` : "";
     }));
   box.querySelectorAll("[data-nw-opt]").forEach((b) =>
     b.addEventListener("click", () => {
