@@ -1,9 +1,13 @@
 // Deutsch Wortschatz service worker.
-// Strategy: network-first for the app shell (HTML/JS/CSS/manifest) so a
-// website update reaches the installed app on next launch; cache is only
-// an offline fallback. Images/fonts: stale-while-revalidate.
+// Strategy: stale-while-revalidate for the app shell (HTML/JS/CSS):
+// a new tab (Ctrl+click) opens instantly from cache instead of
+// re-downloading ~3MB of JS/CSS every time (Alamin, 2026-12-27 --
+// network-first made every new tab reload slowly). The fresh copy is
+// fetched in the background and used from the next tab/launch, and
+// each deploy bumps VERSION so install precaches the new shell.
+// Images/fonts/Firebase CDN modules: stale-while-revalidate too.
 // API calls, Firebase and auth are never cached.
-const VERSION = "dw-v98";
+const VERSION = "dw-v99";
 const SHELL_CACHE = VERSION + "-shell";
 const RUNTIME_CACHE = VERSION + "-runtime";
 
@@ -34,7 +38,16 @@ const PRECACHE = [
   "/js/pronounce.js",
   "/js/icons.js",
   "/js/grammar.js",
-  "/js/tia-model.js"
+  "/js/tia-model.js",
+  "/js/netzwerk-course.js",
+  "/js/nw-a1-k2-k4.js",
+  "/js/nw-a1-k5-k7.js",
+  "/js/nw-a1-k8-k10.js",
+  "/js/nw-a1-k11-k12.js",
+  "/js/nw-a2-k1-k3.js",
+  "/js/nw-a2-k4-k6.js",
+  "/js/nw-a2-k7-k9.js",
+  "/js/nw-a2-k10-k12.js"
   // js/tia-glb.js (~4.7MB) is runtime-cached on first load, not precached.
 ];
 
@@ -72,20 +85,27 @@ function isNeverCache(url) {
     url.hostname.includes("securetoken");
 }
 
-async function networkFirst(request) {
+// Cache-first for the shell, revalidate in background. Navigation to
+// "/" or "/index.html" (any #tab hash) is served the cached shell
+// immediately; the network copy refreshes the cache for next time.
+async function shellSWR(event) {
+  const { request } = event;
   const cache = await caches.open(SHELL_CACHE);
-  try {
-    const response = await fetch(request);
-    if (response && response.ok) cache.put(request, response.clone());
+  const url = new URL(request.url);
+  const isNav = request.mode === "navigate";
+  const cached = await cache.match(request, { ignoreSearch: true }) ||
+    (isNav ? await cache.match("/index.html") : null);
+  const network = fetch(request).then((response) => {
+    if (response && response.ok) {
+      cache.put(isNav ? "/index.html" : request, response.clone());
+    }
     return response;
-  } catch (err) {
-    const cached = await cache.match(request, { ignoreSearch: true }) ||
-      (request.mode === "navigate" &&
-       ["/", "/index.html"].includes(new URL(request.url).pathname)
-        ? await cache.match("/index.html") : null);
-    if (cached) return cached;
-    throw err;
+  }).catch(() => cached);
+  if (cached) {
+    event.waitUntil(network.catch(() => {}));
+    return cached;
   }
+  return network;
 }
 
 async function staleWhileRevalidate(request) {
@@ -111,11 +131,12 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate" ||
       (sameOrigin && ["document", "script", "style", "manifest", "worker"].includes(dest)) ||
       (sameOrigin && /\.(?:html|js|css|webmanifest|json)$/.test(url.pathname))) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(shellSWR(event));
   } else if (["image", "font"].includes(dest) ||
              url.hostname === "fonts.googleapis.com" ||
              url.hostname === "fonts.gstatic.com" ||
-             url.hostname === "cdn.jsdelivr.net") {
+             url.hostname === "cdn.jsdelivr.net" ||
+             url.hostname === "www.gstatic.com") {
     event.respondWith(staleWhileRevalidate(request));
   }
 });
