@@ -5939,9 +5939,14 @@ function nwVectorHtml(l) {
   }
   return "";
 }
-function nwRoadmapHtml(k, currentId, done) {
+function nwRoadmapHtml(k, currentId, done, nextId) {
+  // Serial status on every chip: ✓ completed, ▶ current/next, ○ not started.
   return `<nav class="nw-roadmap" aria-label="Kapitel roadmap">
-    ${k.lessons.map((x) => `<span class="nw-roadmap-chip${x.id === currentId ? " is-current" : done.has(x.id) ? " is-done" : ""}"${x.id === currentId ? ' aria-current="step"' : ""}>${done.has(x.id) ? "✓ " : ""}${esc(x.step)}</span>`).join('<span class="nw-roadmap-sep" aria-hidden="true">›</span>')}
+    ${k.lessons.map((x) => {
+      const st = done.has(x.id) ? "done" : (x.id === currentId || x.id === nextId) ? "current" : "todo";
+      const sym = st === "done" ? "✓" : st === "current" ? "▶" : "○";
+      return `<span class="nw-roadmap-chip is-${st}"${x.id === currentId ? ' aria-current="step"' : ""}>${sym} ${esc(x.step)}</span>`;
+    }).join('<span class="nw-roadmap-sep" aria-hidden="true">›</span>')}
   </nav>`;
 }
 function nwSec(no, title, body, cls = "") {
@@ -6007,40 +6012,50 @@ function nwMediaHtml(l, i) {
 }
 
 // Publisher exercises open in a popup window (like the book reader),
-// not inline in the lesson card (Alamin, 2026-12-27): inline, the
-// exercise stage sat in the left half with blank right/bottom.
-// Dimensions measured from the publisher page itself: Wortschatz üben
-// is a Bootstrap flip-card page -- at an 860px iframe viewport its
-// col-md-7 column is only ~420px wide (half the frame, blank right),
-// but below the 576px breakpoint the column is full width and the
-// card is 300px tall (.inner{height:300px}), whole page ~450px.
-// So render html exercises at 560x450 and scale that box to the popup
-// width: content fills the popup, no blank right or bottom. Link
-// exercises (Onlineübung) are responsive desktop pages: 860 wide,
-// height follows the popup.
+// not inline in the lesson card (Alamin, 2026-12-27).
+// Self-audit 2026-12-27 (390px screenshot + metrics): the old fixed
+// 560px iframe made the popup card's min-content 597px, so the card
+// ran off the right edge of the phone and the exercise sat in the
+// left part with blank right/bottom. Measured on the publisher page
+// itself (Wortschatz üben, Bootstrap flip-card): below the 576px
+// breakpoint its column is full width; content height is 440px when
+// the orange headline wraps (<430px wide) and 413px above that.
+// So render html exercises at the popup's own width (capped 560px,
+// centred on desktop) with that exact height -- no scaling, no blank.
+// Link exercises (Onlineübung) are desktop pages: 860 wide, scaled.
 function nwFitFrame(box, m) {
   const wrap = box.querySelector(".nw-frame-wrap");
   const frame = box.querySelector(".nw-frame");
   if (!wrap || !frame) return;
   const isCard = !m || m.type === "html";
-  const DESIGN_W = isCard ? 560 : 860;
-  const DESIGN_H = 450;
+  let lastKey = "";
   const apply = () => {
     const w = wrap.clientWidth;
     if (!w) return;
     const zoom = Number(wrap.dataset.zoom || 0);
-    const scale = (w / DESIGN_W) * (zoom || 1);
-    frame.style.width = DESIGN_W + "px";
+    const key = [w, zoom, isCard, window.innerHeight].join("|");
+    if (key === lastKey) return;
+    lastKey = key;
     if (isCard) {
-      frame.style.height = DESIGN_H + "px";
-      // Wrap is exactly as tall as the scaled exercise: no blank bottom.
-      wrap.style.height = Math.round(DESIGN_H * scale) + "px";
+      const frameW = Math.min(w, 560);
+      const contentH = frameW < 430 ? 440 : 413;
+      const scale = zoom || 1;
+      frame.style.width = frameW + "px";
+      frame.style.height = contentH + "px";
+      frame.style.transform = scale === 1 ? "none" : `scale(${scale})`;
+      // Wrap exactly as tall as the exercise (capped when zoomed,
+      // then it pans): no blank bottom.
+      wrap.style.height =
+        Math.round(Math.min(contentH * scale, window.innerHeight * 0.68)) + "px";
     } else {
+      wrap.style.height = "";
       const h = wrap.clientHeight;
-      if (!h) return;
+      if (!h) { lastKey = ""; return; }
+      const scale = (w / 860) * (zoom || 1);
+      frame.style.width = "860px";
       frame.style.height = Math.round(h / scale) + "px";
+      frame.style.transform = `scale(${scale})`;
     }
-    frame.style.transform = `scale(${scale})`;
     wrap.classList.toggle("is-zoomed", !!zoom);
   };
   apply();
@@ -6181,14 +6196,22 @@ async function renderNetzwerkPath(box) {
   const pct = Math.round(done.size / k.lessons.length * 100);
   box.innerHTML = seriesSelectorHtml() + `<section class="path-unit nw-course"><div class="unit-banner nw-banner"><div class="nw-banner-main">
     <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)} · Private course</span><h3>${esc(k.title)}</h3>
-    <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — একটা শেষ হলে পরেরটা খুলবে।</small>
+    <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — সব ধাপ খোলা আছে, serial ধরে আগাও, যেকোনোটা খুলতে পারো।</small>
     <div class="nw-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Kapitel progress"><span style="width:${pct}%"></span></div>
     <div class="nw-goal-chips">${(k.goals || []).map(g => `<span>${esc(g)}</span>`).join("")}</div></div>
     ${nextIdx >= 0 ? `<button class="btn nw-continue" type="button" data-nw-node="${nextIdx}">${done.size ? "▶ চালিয়ে যাও" : "▶ শুরু করো"} · ${esc(k.lessons[nextIdx].step)}</button>` : `<span class="nw-course-done">🏆 Kapitel শেষ!</span>`}
     </div>
+    <div class="nw-legend" aria-label="ধাপের অবস্থা">
+      <span><b class="nw-legend-sym is-done">✓</b> শেষ</span>
+      <span><b class="nw-legend-sym is-current">▶</b> এখনকার ধাপ</span>
+      <span><b class="nw-legend-sym is-todo">○</b> এখনো শুরু হয়নি</span>
+      <span class="nw-legend-note">সব node খোলা 🔓</span>
+    </div>
     <div class="nw-path">${k.lessons.map((l,i)=>{
-      const unlocked = i===0 || done.has(k.lessons[i-1].id) || done.has(l.id);
       const isNext = i === nextIdx;
+      const st = done.has(l.id) ? "done" : isNext ? "current" : "todo";
+      const sym = st === "done" ? "✓" : st === "current" ? "▶" : "○";
+      const stText = st === "done" ? "শেষ" : st === "current" ? "এখনকার ধাপ" : "এখনো শুরু হয়নি";
       const off = [0,44,74,44,0,-44,-74,-44][i%8];
       const img = netzwerkVisuals[l.imageKey||l.id];
       let secNo = 0;
@@ -6207,17 +6230,17 @@ async function renderNetzwerkPath(box) {
       ${nwSec(++secNo, "নিজে করো", nwGameHtml(l,i))}
       ${nwSec(++secNo, "ঝটপট check", `<div class="nw-practice-list">${l.practice.map((q,qi)=>`<div class="nw-practice"><p><strong>${esc(q.q)}</strong></p><div class="nw-choice-row">${nwShuffled(q.options).map(([o,oi])=>`<button class="nw-choice" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join("")}</div><span class="nw-fb" data-nw-feedback="${i}-${qi}" aria-live="polite"></span></div>`).join("")}</div>`)}
       ${(l.canDo||[]).length ? `<div class="nw-cando"><h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
-      <div class="nw-complete-bar"><span>${done.has(l.id) ? "এই ধাপ শেষ করা আছে ✓" : "সব হয়ে গেলে পরের ধাপ খুলবে"}</span><button class="btn btn-primary" type="button" data-nw-complete="${i}">${done.has(l.id) ? "✓ শেষ করা আছে" : "✅ Lesson শেষ করলাম"}</button></div>`;
+      <div class="nw-complete-bar"><span>${done.has(l.id) ? "এই ধাপ শেষ করা আছে ✓" : "শেষ করলে ✓ হবে — বাকি ধাপগুলোও খোলা আছে"}</span><button class="btn btn-primary" type="button" data-nw-complete="${i}">${done.has(l.id) ? "✓ শেষ করা আছে" : "✅ Lesson শেষ করলাম"}</button></div>`;
       return `<div class="path-node-wrap" style="--off:${off}px">
         ${isNext ? `<span class="nw-start-bubble">এখান থেকে</span>` : ""}
-        <button class="path-node${done.has(l.id)?" done":isNext?" current":unlocked?"":" locked"}" type="button" data-nw-node="${i}" ${unlocked?"":"disabled"} aria-label="${esc(l.step)} ${esc(l.title)}${unlocked?"":" (locked)"}">${done.has(l.id)?"✓":unlocked?esc(l.step):"🔒"}</button>
-        <span class="path-node-label"><strong>${esc(l.step)}</strong><small>${esc(l.title)}</small></span></div>
+        <button class="path-node nw-node is-${st}${st === "done" ? " done" : st === "current" ? " current" : ""}" type="button" data-nw-node="${i}" aria-label="${esc(l.step)} ${esc(l.title)} — ${stText}, খোলা আছে"><span class="nw-node-step${l.step.length > 3 ? " nw-node-step--long" : ""}">${esc(l.step)}</span><span class="nw-node-status" aria-hidden="true">${sym}</span></button>
+        <span class="path-node-label"><strong>${sym} ${esc(l.step)}</strong><small>${esc(l.title)}</small><small class="nw-node-state is-${st}">${stText}</small></span></div>
       ${openId===l.id?`<article class="card nw-lesson" aria-label="${esc(l.step)} ${esc(l.title)}">
       <header class="nw-lesson-head"><div><span class="nw-step-badge">${esc(l.step)}</span><span class="nw-page-label">ধাপ ${bn(i+1)}/${bn(k.lessons.length)}</span>
       <h4>${esc(l.title)}</h4></div>
       <button class="nw-close" type="button" data-nw-close aria-label="Lesson বন্ধ করো">✕</button></header>
       ${img?`<figure class="nw-hero"><img src="${img}" alt="${esc(l.title)}" loading="lazy"></figure>`:""}
-      ${nwRoadmapHtml(k, l.id, done)}
+      ${nwRoadmapHtml(k, l.id, done, nextIdx >= 0 ? k.lessons[nextIdx].id : "")}
       ${lessonBody}</article>`:""}`;
     }).join("")}</div></section>`;
   wireSeriesSelector(box);

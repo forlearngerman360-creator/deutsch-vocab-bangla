@@ -3803,8 +3803,8 @@ iframe.nw-frame { filter: none; }
 /* Exercise popup window (like the book reader): dim backdrop, card
    centred, exercise fills the card. Inline in the lesson the stage
    sat in the left half with blank right/bottom (Alamin, 2026-12-27). */
-.nw-exercise-popup { position: fixed; inset: 0; z-index: 160; display: grid; place-items: center; padding: 14px; background: rgba(4, 18, 10, .66); backdrop-filter: blur(3px); }
-.nw-exercise-popup-card { width: min(680px, 100%); max-height: calc(100dvh - 28px); display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: rgba(10, 26, 17, .97); color: #eafff1; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 22px 54px rgba(0,0,0,.55); }
+.nw-exercise-popup { position: fixed; inset: 0; z-index: 160; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 14px; box-sizing: border-box; background: rgba(4, 18, 10, .66); backdrop-filter: blur(3px); }
+.nw-exercise-popup-card { width: min(680px, 100%); max-width: calc(100dvw - 28px); min-width: 0; justify-self: center; box-sizing: border-box; max-height: calc(100dvh - 28px); display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: rgba(10, 26, 17, .97); color: #eafff1; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 22px 54px rgba(0,0,0,.55); }
 .nw-exercise-popup-card:fullscreen { width: 100%; max-height: none; border-radius: 0; }
 .nw-exercise-popup-head { display: flex; align-items: center; gap: 10px; }
 .nw-exercise-popup-head strong { flex: 1; min-width: 0; font-size: 1.02rem; }
@@ -3816,9 +3816,11 @@ iframe.nw-frame { filter: none; }
    (html flip-card exercises) so there is no blank bottom; link
    exercises flex to fill the popup. Origin top-left or the scaled
    exercise drifts and leaves a blank side. */
-.nw-frame-wrap { position: relative; width: 100%; overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; background: #fff; }
+.nw-frame-wrap { position: relative; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; -webkit-overflow-scrolling: touch; border-radius: 12px; background: #fff; }
 .nw-exercise-popup .nw-frame-wrap { flex: 0 1 auto; min-height: 0; height: min(70dvh, 640px); }
-iframe.nw-frame { border: 0; background: #fff; display: block; transform-origin: top left; }
+iframe.nw-frame { border: 0; background: #fff; display: block; margin-inline: auto; transform-origin: top left; }
+.nw-frame-wrap.is-zoomed { overflow: auto; }
+.nw-exercise-popup-head, .nw-frame-bar { min-width: 0; max-width: 100%; }
 .nw-frame-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .nw-frame-zoom, .nw-frame-fs { flex: none; min-height: 44px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.1); color: #eafff1; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 800; cursor: pointer; }
 .nw-frame-zoom:hover, .nw-frame-fs:hover { background: rgba(255,255,255,.2); }
@@ -3900,7 +3902,7 @@ html[data-theme="dark"] .nw-choice.is-wrong { background: rgba(220,38,38,.25); c
   .nw-continue { width: 100%; }
   .nw-player-card { padding: 9px; border-radius: 14px; }
   .nw-exercise-popup { padding: 8px; }
-  .nw-exercise-popup-card { width: 100%; max-height: calc(100dvh - 16px); border-radius: 18px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+  .nw-exercise-popup-card { width: 100%; max-width: calc(100dvw - 16px); max-height: calc(100dvh - 16px); border-radius: 18px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
   .nw-exercise-continue { flex-basis: 100%; }
   .nw-media-btn { gap: 10px; padding: 11px 12px; }
   .nw-media-kind { display: none; }
@@ -3914,3 +3916,23 @@ html[data-theme="dark"] .nw-choice.is-wrong { background: rgba(220,38,38,.25); c
   .nw-choice { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .nw-progress span { transition: none; } .nw-shake { animation: none; } }
+
+/* All course nodes unlocked (Alamin, 2026-12-27): serial status
+   symbols ✓ completed / ▶ current / ○ not started on every node. */
+.nw-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; align-items: center; margin: 16px auto 2px; padding: 10px 16px; max-width: 640px; background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 999px; font-weight: 700; color: var(--muted); font-size: .9rem; }
+.nw-legend-sym { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: .8rem; vertical-align: -6px; margin-right: 5px; }
+.nw-legend-sym.is-done { background: #d97706; }
+.nw-legend-sym.is-current { background: var(--primary); }
+.nw-legend-sym.is-todo { background: var(--surface); color: var(--muted); border: 2px solid var(--line-strong); }
+.nw-legend-note { color: var(--primary-ink); }
+.path-node.nw-node { position: relative; }
+.nw-node-step { font-size: 1.45rem; font-weight: 900; line-height: 1; }
+.nw-node-step--long { font-size: .92rem; letter-spacing: .01em; }
+.nw-node-status { position: absolute; top: -5px; right: -5px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: .95rem; font-weight: 900; background: var(--surface); color: var(--muted); border: 2.5px solid var(--line-strong); box-shadow: var(--shadow-sm); }
+.nw-node.is-done .nw-node-status { background: #f2b705; border-color: #fff; color: #5c3a00; }
+.nw-node.is-current .nw-node-status { background: var(--primary); border-color: #fff; color: #fff; }
+.nw-node.is-todo { background: radial-gradient(circle at 35% 28%, #8fe3ae, #2e9e5b 62%, #1c7a44); }
+.nw-node-state { font-weight: 800; }
+.nw-node-state.is-done { color: #b45309; }
+.nw-node-state.is-current { color: var(--primary-ink); }
+.nw-roadmap-chip.is-todo { opacity: .75; }
