@@ -3800,10 +3800,11 @@ iframe.nw-frame { filter: none; }
 .nw-player-card p { margin: 9px 2px 0; color: var(--muted); font-weight: 600; }
 .nw-player-card audio { width: 100%; display: block; }
 .nw-player-card video { width: 100%; display: block; border-radius: 12px; background: #000; }
-.nw-frame-wrap { position: relative; overflow: auto; height: min(72dvh, 620px); border-radius: 12px; background: #fff; -webkit-overflow-scrolling: touch; }
-.nw-player-card iframe.nw-frame { border: 0; background: #fff; display: block; transform-origin: top left; }
+.nw-frame-wrap { position: relative; width: 100%; overflow: hidden; height: min(78dvh, 680px); min-height: 520px; border-radius: 12px; background: #fff; }
+.nw-frame-wrap.is-expanded { height: 92dvh; }
+.nw-player-card iframe.nw-frame { width: 100%; height: 100%; min-height: 100%; border: 0; background: #fff; display: block; }
 .nw-player-card--frame:fullscreen { background: var(--surface); padding: 12px; display: flex; flex-direction: column; }
-.nw-player-card--frame:fullscreen .nw-frame-wrap { flex: 1; min-height: 0; height: auto; }
+.nw-player-card--frame:fullscreen .nw-frame-wrap { flex: 1; width: 100%; min-height: 0; height: auto; }
 .nw-frame-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .nw-frame-bar span { flex: 1; min-width: 160px; }
 .nw-frame-zoom, .nw-frame-fs { flex: none; min-height: 40px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 800; cursor: pointer; }
@@ -3882,8 +3883,12 @@ html[data-theme="dark"] .nw-choice.is-wrong { background: rgba(220,38,38,.25); c
   .nw-complete-bar { bottom: 84px; }
   .nw-complete-bar .btn { width: 100%; }
   .nw-continue { width: 100%; }
-  .nw-frame-wrap { height: 68dvh; }
+  .nw-player-card--frame { margin-left: -14px; margin-right: -14px; padding: 0; border-left: 0; border-right: 0; border-radius: 0; }
+  .nw-frame-wrap { width: 100%; height: 78dvh; min-height: 560px; border-radius: 0; }
+  .nw-frame-wrap.is-expanded { height: 92dvh; }
+  .nw-player-card--frame .nw-frame-bar { padding: 0 12px 12px; }
   .nw-player-card { padding: 9px; border-radius: 14px; }
+  .nw-player-card--frame { padding: 0; }
   .nw-media-btn { gap: 10px; padding: 11px 12px; }
   .nw-media-kind { display: none; }
   .nw-media-icon { width: 40px; height: 40px; }

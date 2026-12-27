@@ -5989,44 +5989,28 @@ function nwMediaHtml(l, i) {
     <div class="nw-media-player" data-nw-media-player="${i}"></div></div>`;
 }
 
-// Publisher exercises are desktop-width pages: in a phone-width iframe
-// their right side is cut off / squeezed (Alamin's 2026-12-27 mobile
-// screenshot). Same fix as the book reader (fitMediaFrame in books.js):
-// render at desktop width, scale to fit, zoom steps up with pan/scroll.
+// Publisher exercises must use the whole lesson width on phones.
+// Do NOT render them at a fixed desktop width and scale down: that made
+// the Wortschatz exercise collapse into a small block at the left on
+// Alamin's phone (2026-12-27). The frame itself is 100% x 100%; the
+// zoom button only expands the visible height.
 function nwFitFrame(box) {
   const wrap = box.querySelector(".nw-frame-wrap");
   const frame = box.querySelector(".nw-frame");
   if (!wrap || !frame) return;
-  const DESIGN_W = 860;
   const apply = () => {
-    const w = wrap.clientWidth, h = wrap.clientHeight;
-    if (!w || !h) return;
-    const fit = Math.min(1, w / DESIGN_W);
-    const zoom = Number(wrap.dataset.zoom || 0);
-    const scale = zoom ? Math.min(1, fit * zoom) : fit;
-    frame.style.width = DESIGN_W + "px";
-    frame.style.height = Math.round(h / scale) + "px";
-    frame.style.transform = `scale(${scale})`;
-    wrap.classList.toggle("is-zoomed", !!zoom);
+    frame.style.width = "100%";
+    frame.style.height = "100%";
+    frame.style.transform = "none";
   };
   apply();
   requestAnimationFrame(apply);
-  if (window.ResizeObserver) {
-    const ro = new ResizeObserver(apply);
-    ro.observe(wrap);
-    const mo = new MutationObserver(() => {
-      if (!document.contains(wrap)) { ro.disconnect(); mo.disconnect(); }
-    });
-    mo.observe(box, { childList: true });
-  }
   const zb = box.querySelector(".nw-frame-zoom");
   if (zb) zb.addEventListener("click", () => {
-    const steps = [0, 1.6, 2.4];
-    const cur = steps.indexOf(Number(wrap.dataset.zoom || 0));
-    const next = steps[(cur + 1) % steps.length];
-    wrap.dataset.zoom = next || "";
-    zb.textContent = next ? "🔍 পুরোটা দেখো" : "🔍 বড় করে দেখো";
+    const expanded = wrap.classList.toggle("is-expanded");
+    zb.textContent = expanded ? "🔍 ছোট করো" : "🔍 বড় করে দেখো";
     apply();
+    if (expanded) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   const fs = box.querySelector(".nw-frame-fs");
   if (fs) fs.addEventListener("click", () => {
