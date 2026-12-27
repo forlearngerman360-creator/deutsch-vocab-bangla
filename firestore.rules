@@ -93,6 +93,13 @@ service cloud.firestore {
                .hasOnly(['netzwerk', 'status', 'requestedAt', 'grantedAt']));
     }
 
+    match /courseSettings/{id} {
+      allow read: if request.auth != null;
+      allow write: if isFreshAdmin()
+        && request.resource.data.keys().hasOnly(['published', 'updatedAt'])
+        && request.resource.data.published is bool;
+    }
+
     match /users/{uid} {
       // Owner reads own doc; fresh admin may list/read all user docs
       // (Users tab: email list for announcements). Email field, when

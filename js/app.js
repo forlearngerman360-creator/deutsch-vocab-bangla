@@ -9,7 +9,7 @@ import {
   resetPassword, signOutUser, loadProgress, saveProgress,
   resendVerification, checkEmailVerified, needsEmailVerification, isEstablishedProgress,
   publishLeaderboard, fetchLeaderboard,
-  lookupUsername, claimUsername, releaseUsername, listAnnouncements, getCourseAccess, requestCourseAccess,
+  lookupUsername, claimUsername, releaseUsername, listAnnouncements, getCourseAccess, requestCourseAccess, getCoursePublished,
 } from "./auth.js";
 import {
   normalizeUsername, usernameProblem, suggestUsername,
@@ -5903,8 +5903,10 @@ async function renderNetzwerkPath(box) {
   wireSeriesSelector(box);
   const uid = user && user.uid;
   if (netzwerkAccess === null && uid) {
-    try { const a = await getCourseAccess(uid);
-      netzwerkAccess = Boolean(a.netzwerk); netzwerkStatus = a.status || ""; }
+    try { const [a, published] = await Promise.all([
+        getCourseAccess(uid), getCoursePublished().catch(() => false)]);
+      netzwerkAccess = Boolean(a.netzwerk) || published;
+      netzwerkStatus = a.status || ""; }
     catch { netzwerkAccess = false; }
   }
   if (pathSeries !== "netzwerk") return;

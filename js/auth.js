@@ -1137,6 +1137,17 @@ export async function requestCourseAccess(uid) {
     { netzwerk: false, status: "pending", requestedAt: Date.now() },
     { merge: true });
 }
+export async function getCoursePublished() {
+  if (!FIREBASE_MODE) return false;
+  const { db, fsMod } = await loadFirebase();
+  const snap = await fsMod.getDoc(fsMod.doc(db, "courseSettings", "netzwerk"));
+  return snap.exists() && snap.data()?.published === true;
+}
+export async function setCoursePublished(published) {
+  const { db, fsMod } = await loadFirebase();
+  await fsMod.setDoc(fsMod.doc(db, "courseSettings", "netzwerk"),
+    { published: Boolean(published), updatedAt: Date.now() }, { merge: true });
+}
 export async function listCourseAccess() {
   if (!FIREBASE_MODE) return {};
   const { db, fsMod } = await loadFirebase();

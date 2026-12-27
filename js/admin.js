@@ -29,7 +29,7 @@ import {
   createShelfBook, deleteShelfBook, listAllShelfEntries,
   listUsernames, putSharedBookMeta, renameSharedBook,
   deleteSharedBookMeta, deletePublicRequest, getFirebaseIdToken,
-  listAllUsers, restoreUserProgress, listCourseAccess, setCourseAccess,
+  listAllUsers, restoreUserProgress, listCourseAccess, setCourseAccess, getCoursePublished, setCoursePublished,
 } from "./auth.js";
 
 export const ADMIN_EMAIL = "forlearngerman360@gmail.com";
@@ -159,7 +159,7 @@ if (app) {
   const state = {
     user: null, identityChecked: false,
     section: "approvals", requests: null, allBooks: null,
-    users: null, announcements: null, busy: "", error: "",
+    users: null, announcements: null, coursePublished: null, busy: "", error: "",
     notice: "", verifySent: false, sending: false,
     announcementDraft: "", justVerifiedUid: "",
     accessHash: "", accessDraft: "", shelfEntries: null,
@@ -455,8 +455,10 @@ if (app) {
       Promise.all([listAllUsers().catch(() => []),
         listUsernames().catch(() => []),
         fetchLeaderboard(weekKeyOf(), 500).catch(() => []),
-        listCourseAccess().catch(() => ({}))])
-        .then(([users, names, board, access]) => {
+        listCourseAccess().catch(() => ({})),
+        getCoursePublished().catch(() => false)])
+        .then(([users, names, board, access, published]) => {
+          state.coursePublished = published;
           state.users = mergeAdminUsers(users, names, board)
             .map((u) => ({ ...u, course: access[u.uid] || {} }));
           if (!users.length) state.error =
@@ -471,7 +473,14 @@ if (app) {
       [u.name, u.username, u.email].join(" ").toLowerCase().includes(q));
     const emails = rows.map((u) => u.email).filter(Boolean);
     const when = (t) => t ? new Date(t).toLocaleDateString("bn-BD") : "—";
-    return `<div class="toolbar">
+    return `<div class="card" style="margin-bottom:12px">
+        <strong>Netzwerk neu course</strong>
+        <span class="pill">${state.coursePublished ? "সবার জন্য প্রকাশিত ✓" : "Private (শুধু access পাওয়া user)"}</span>
+        <button class="btn btn-small" type="button" id="course-publish-toggle">
+          ${state.coursePublished ? "Unpublish করো" : "সবার জন্য publish করো"}</button>
+        <p class="muted">Publish করলে সব user lesson খুলতে পারবে; unpublish করলে আবার শুধু আলাদা access পাওয়া user-রা পারবে।</p>
+      </div>
+      <div class="toolbar">
         <input type="text" id="user-search" placeholder="নাম, @username বা email খুঁজো…"
           value="${esc(state.userQuery)}" aria-label="User খুঁজো">
         <button class="btn btn-small" type="button" id="copy-emails"
@@ -658,6 +667,16 @@ if (app) {
         } catch (e) { state.error = "Restore হয়নি: " + (e.message || e); }
         render();
       }));
+    document.getElementById("course-publish-toggle")?.addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      try { await setCoursePublished(!state.coursePublished);
+        state.coursePublished = !state.coursePublished;
+        state.notice = state.coursePublished
+          ? "Netzwerk course সবার জন্য publish হয়েছে।"
+          : "Netzwerk course unpublish হয়েছে — এখন private।";
+      } catch (err) { state.error = "হয়নি: " + (err.message || err); }
+      render();
+    });
     app.querySelectorAll("[data-course-approve],[data-course-reject]").forEach((b) =>
       b.addEventListener("click", async () => {
         b.disabled = true;
