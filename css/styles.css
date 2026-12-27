@@ -4184,3 +4184,19 @@ html[data-theme="dark"] .nw-blank-arrow{color:#fca5a5}
 .nw-speed button{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:700;cursor:pointer}
 .nw-speed button.is-on{background:var(--primary,#16a34a);color:#fff}
 .nw-audio-exact{margin-top:12px}
+
+/* Clean book-like course + task done-ticks (Alamin 2026-12-27):
+   flat white page feel, thin rules, one accent; ○ = বাকি, ✓ = শেষ. */
+.nw-tick{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:1rem;color:var(--muted);border:2px solid var(--line-strong);background:var(--surface)}
+.nw-tick.is-done{color:#fff;background:var(--primary);border-color:var(--primary)}
+.nw-game-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nw-game-head .nw-tick{margin-left:auto;width:26px;height:26px;font-size:.9rem}
+.nw-game.is-task-done,.nw-audio-row.is-task-done,.nw-media-btn.is-task-done{border-color:var(--primary)}
+.nw-audio-row{background:var(--surface);border:1px solid var(--line-strong);box-shadow:none;border-radius:14px;padding:12px 14px}
+.nw-audio-row:hover{transform:none;box-shadow:none;border-color:var(--primary)}
+.nw-audio-play{width:46px;height:46px;background:var(--primary);box-shadow:none;font-size:1.05rem}
+.nw-game{border-radius:14px;box-shadow:none;padding:15px 16px}
+.nw-media-btn{border-radius:14px}
+.nw-sec{margin-top:22px}
+.nw-sec-head{border-bottom:2px solid var(--primary-soft);padding-bottom:7px}
+@media(max-width:560px){.nw-audio-play{width:42px;height:42px}.nw-game{padding:13px 12px}}

@@ -2089,6 +2089,7 @@ function sanitizeProgress(raw) {
         superlative: String(w.superlative || ""), separable: String(w.separable || ""),
         savedAt: typeof w.savedAt === "string" ? w.savedAt : "",
       })) : [];
+  p.nwTasksDone = Array.isArray(p.nwTasksDone) ? [...new Set(p.nwTasksDone.filter(x=>typeof x==="string"&&x))].slice(-3000) : [];
   p.dismissedAnnouncements = Array.isArray(p.dismissedAnnouncements)
     ? [...new Set(p.dismissedAnnouncements.filter((id) => typeof id === "string" && id))].slice(-100) : [];
   p.learnedAt = p.learnedAt && typeof p.learnedAt === "object" && !Array.isArray(p.learnedAt)
@@ -6778,14 +6779,31 @@ function nwProfileHtml(l, i, k) {
 function nwInteractiveHtml(l, i, k) {
   return nwAnnotateHtml(l, i) + nwBlankHtml(l, i) + nwProfileHtml(l, i, k);
 }
+// Task done-ticks (Alamin 2026-12-27): every audio/media/exercise in a
+// chapter shows ○ until finished, then a green ✓ that persists in the
+// user's own progress (nwTasksDone) across devices.
+function nwTaskKey(l, kind, idx) { return `${l.id}|${kind}|${idx}`; }
+function nwTaskDone(key) { return (progress.nwTasksDone || []).includes(key); }
+function nwTickHtml(key) {
+  const d = nwTaskDone(key);
+  return `<span class="nw-tick${d ? " is-done" : ""}" data-nw-tick="${esc(key)}" role="img" aria-label="${d ? "কাজটা শেষ" : "কাজটা এখনো বাকি"}">${d ? "✓" : "○"}</span>`;
+}
+function nwMarkTaskDone(key) {
+  if (!key || nwTaskDone(key)) return;
+  progress.nwTasksDone = [...(progress.nwTasksDone || []), key];
+  persist();
+  document.querySelectorAll(`[data-nw-tick="${CSS.escape(key)}"]`).forEach(el => {
+    el.textContent = "✓"; el.classList.add("is-done");
+    el.setAttribute("aria-label", "কাজটা শেষ");
+    el.closest(".nw-audio-row,.nw-media-btn,.nw-game")?.classList.add("is-task-done");
+  });
+}
 function nwGameHtml(l, i) {
-  return (l.games || []).map((g, gi) => {
+  return (l.games || []).map((g, gi) => [g, gi]).filter(([g]) => g.type !== "listen").map(([g, gi], shown) => {
     const isListen = g.type === "listen" && (g.items || []).length;
-    const head = `<header class="nw-game-head"><span class="nw-game-badge">অনুশীলনী ${bn(gi + 1)}</span>
+    const head = `<header class="nw-game-head"><span class="nw-game-badge">অনুশীলনী ${bn(shown + 1)}</span>${nwTickHtml(nwTaskKey(l, "game", gi))}
       <div class="nw-game-title-row"><h6>${esc(g.title)}</h6></div>
-      ${isListen
-        ? `<p class="nw-instruction">Hören Sie und wählen Sie. <span>(এটা বাড়তি কান-practice — বইয়ের original audio উপরের 🎧 card-এ। এখানে প্রতিটা বাক্য শুনে ঠিক option guess করো।)</span></p>`
-        : g.instruction ? `<p>${esc(g.instruction)}</p>` : ""}</header>`;
+${g.instruction ? `<p>${esc(g.instruction)}</p>` : ""}</header>`;
     let body = "";
     if (g.type === "match") {
       body = `<div class="nw-match-list">${g.left.map((left, li) => `<div class="nw-match-row"><strong>${esc(left)}</strong><select data-nw-match="${i}-${gi}-${li}" aria-label="${esc(left)}"><option value="">— বাছো —</option>${nwShuffled(g.right).map(([r, ri]) => `<option value="${ri}">${esc(r)}</option>`).join("")}</select><span class="nw-fb" data-nw-match-fb="${i}-${gi}-${li}"></span></div>`).join("")}</div>`;
@@ -6814,7 +6832,7 @@ function nwGameHtml(l, i) {
     const sample = g.sample ? `<details class="nw-sample"><summary>Sample দেখে নিজে মিলিয়ে নাও</summary><p>${esc(g.sample)}</p></details>` : "";
     const checkBtn = ["match","mark","fill","table"].includes(g.type)
       ? `<div class="nw-check-bar"><button class="btn btn-small" type="button" data-nw-check="${i}-${gi}">✓ Check করো</button> <strong class="nw-score" data-nw-score="${i}-${gi}" aria-live="polite"></strong></div>` : "";
-    return `<section class="nw-game">${head}${body}${checks}${checkBtn}${sample}</section>`;
+    return `<section class="nw-game${nwTaskDone(nwTaskKey(l,"game",gi)) ? " is-task-done" : ""}">${head}${body}${checks}${checkBtn}${sample}</section>`;
   }).join("");
 }
 function nwSpeedHtml(){const cur=Number(localStorage.getItem("dw-nw-speed")||1);return `<div class="nw-speed" role="group" aria-label="Playback speed"><span>Speed</span>${[0.5,0.75,1,1.25,1.5].map(r=>`<button type="button" data-nw-speed="${r}" class="${r===cur?"is-on":""}">${r}×</button>`).join("")}</div>`;}
@@ -6837,23 +6855,21 @@ function nwMediaHtml(l, i) {
   // then do the exercises right below (Alamin, 2026-12-27).
   const audioCards = media.map((m, mi) => m.type !== "audio" ? "" : `
     <section class="nw-audio-task">
-      <button class="nw-audio-row" type="button" data-nw-media="${i}-${mi}"
+      <button class="nw-audio-row${nwTaskDone(nwTaskKey(l,"media",mi)) ? " is-task-done" : ""}" type="button" data-nw-media="${i}-${mi}"
         aria-label="Original audio চালাও: ${esc(m.title)}">
         <span class="nw-audio-play" aria-hidden="true">▶</span>
         <span class="nw-audio-meta">
           <strong>${esc(m.title)} <span class="nw-audio-original">★ Original voice</span></strong>
-          <small>${esc(m.desc || "বইয়ের আসল মানুষের voice — AI-generated না")}</small>
-          <small class="nw-instruction">Hören Sie genau zu und markieren Sie. <span>(শুনে mark/guess করো — tap করলেই player খুলবে)</span></small>
+          <small class="nw-instruction">Hören Sie und markieren Sie. <span>(শুনে mark করো)</span></small>
         </span>
-        <span class="nw-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        ${nwTickHtml(nwTaskKey(l, "media", mi))}
       </button>
     </section>`).join("");
-  const other = media.map((m, mi) => m.type === "audio" ? "" : `<button class="nw-media-btn" type="button" data-nw-media="${i}-${mi}">
+  const other = media.map((m, mi) => m.type === "audio" ? "" : `<button class="nw-media-btn${nwTaskDone(nwTaskKey(l,"media",mi)) ? " is-task-done" : ""}" type="button" data-nw-media="${i}-${mi}">
       <span class="nw-media-icon" aria-hidden="true">${icon[m.type] || "▶️"}</span>
       <span class="nw-media-text"><strong>${esc(m.title)}</strong><small>${esc(m.desc || "")}</small><small class="nw-instruction">${esc(instruction[m.type] || "")}</small></span>
-      <span class="nw-media-kind">${label[m.type] || "Media"}</span></button>`).join("");
+      <span class="nw-media-kind">${label[m.type] || "Media"}</span>${nwTickHtml(nwTaskKey(l, "media", mi))}</button>`).join("");
   return `<div class="nw-media">
-    <p class="nw-media-note">সব এই পেজের ভিতরেই চলবে — বাইরে যেতে হবে না। একটা একটা করে চালাও।</p>
     ${audioCards}
     ${other ? `<div class="nw-media-list">${other}</div>` : ""}
     <div class="nw-media-player" data-nw-media-player="${i}"></div></div>`;
@@ -6988,7 +7004,7 @@ function openNwAudioSheet(l, m, li, mi, trigger) {
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
   overlay.querySelector(".nw-audio-sheet-close").addEventListener("click", close);
-  overlay.querySelector(".nw-audio-sheet-done").addEventListener("click", close);
+  overlay.querySelector(".nw-audio-sheet-done").addEventListener("click", () => { nwMarkTaskDone(nwTaskKey(l, "media", mi)); close(); });
   overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
   // Exact-task check inside the sheet.
   overlay.querySelector("[data-nw-audio-check]")?.addEventListener("click", () => {
@@ -7000,14 +7016,14 @@ function openNwAudioSheet(l, m, li, mi, trigger) {
     });
     const sc = overlay.querySelector(`[data-nw-audio-score="${li}-${mi}"]`);
     if (sc) sc.textContent = ` ${bn(right)}/${bn(t.options.length)} ঠিক${right === t.options.length ? " 🎉" : " — আবার শুনে দেখো"}`;
-    if (right === t.options.length) sfx.correct(); else sfx.wrong();
+    if (right === t.options.length) { sfx.correct(); nwMarkTaskDone(nwTaskKey(l, "media", mi)); } else sfx.wrong();
   });
   return overlay;
 }
 // Popup exercise window: header with close, exercise filling the
 // window, footer with zoom/fullscreen and a continue button that
 // closes the popup and returns to the lesson where the student was.
-function openNwExercisePopup(m, url, trigger, playerBox) {
+function openNwExercisePopup(m, url, trigger, playerBox, taskKey) {
   document.querySelector(".nw-exercise-popup")?.remove();
   const overlay = document.createElement("div");
   overlay.className = "nw-exercise-popup";
@@ -7041,7 +7057,7 @@ function openNwExercisePopup(m, url, trigger, playerBox) {
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
   overlay.querySelector(".nw-exercise-close").addEventListener("click", close);
-  overlay.querySelector(".nw-exercise-continue").addEventListener("click", close);
+  overlay.querySelector(".nw-exercise-continue").addEventListener("click", () => { nwMarkTaskDone(taskKey); close(); });
   overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
   nwFitFrame(overlay, m);
   overlay.querySelector(".nw-exercise-close").focus();
@@ -7470,9 +7486,10 @@ async function renderNetzwerkPath(box, options = {}) {
             const base = window.dwApi ? window.dwApi("/api/media-proxy") : "/api/media-proxy";
             el.src = `${base}?url=${encodeURIComponent(url)}`; el.play().catch(() => {});
           });
+          el.addEventListener("ended", () => nwMarkTaskDone(nwTaskKey(l, "media", mi)));
           el.src = url; await el.play().catch(() => {});
         } else {
-          openNwExercisePopup(m, url, b, playerBox);
+          openNwExercisePopup(m, url, b, playerBox, nwTaskKey(l, "media", mi));
         }
         b.innerHTML = oldLabel;
       } catch {
@@ -7527,7 +7544,7 @@ async function renderNetzwerkPath(box, options = {}) {
       }
       const score = box.querySelector(`[data-nw-score="${li}-${gi}"]`);
       if (score) score.textContent = total ? `${bn(right)}/${bn(total)} ঠিক ${right === total ? "🎉" : "— ভুলগুলো আবার দেখো"}` : "";
-      if (total) { if (right === total) sfx.correct(); else sfx.wrong(); }
+      if (total) { if (right === total) { sfx.correct(); nwMarkTaskDone(nwTaskKey(k.lessons[li], "game", gi)); } else sfx.wrong(); }
     }));
   box.querySelectorAll("[data-nw-opt]").forEach((b) =>
     b.addEventListener("click", () => {
@@ -7536,22 +7553,6 @@ async function renderNetzwerkPath(box, options = {}) {
       nwChoiceFeedback(b, oi === q.answer,
         box.querySelector(`[data-nw-feedback="${li}-${qi}"]`),
         " ✅ ঠিক!", " ❌ আবার ভাবো");
-    }));
-  box.querySelectorAll("[data-nw-listen-play]").forEach((b) =>
-    b.addEventListener("click", () => {
-      const card = b.closest(".nw-listen-card") ||
-        b.closest(".nw-game")?.querySelector(".nw-listen-card");
-      card?.querySelectorAll("[data-nw-listen]").forEach((o) => { o.disabled = false; });
-      const hint = card?.querySelector(".nw-listen-hint");
-      if (hint) hint.textContent = "এবার guess করো — কোনটা ঠিক?";
-    }));
-  box.querySelectorAll("[data-nw-listen]").forEach((b) =>
-    b.addEventListener("click", () => {
-      const [li, gi, ii, oi] = b.dataset.nwListen.split("-").map(Number);
-      const it = k.lessons[li].games[gi].items[ii];
-      nwChoiceFeedback(b, oi === it.answer,
-        box.querySelector(`[data-nw-listen-fb="${li}-${gi}-${ii}"]`),
-        " ✅ ঠিক শুনেছো!", " ❌ আবার 🔊 শুনে ভাবো");
     }));
   // Arrow annotations: tap a sentence part, it highlights and the
   // explanation line below says what that part is.
