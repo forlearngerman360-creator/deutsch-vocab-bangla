@@ -5988,6 +5988,78 @@ function nwMediaHtml(l, i) {
       <span class="nw-media-kind">${label[m.type] || "Media"}</span></button>`).join("")}</div>
     <div class="nw-media-player" data-nw-media-player="${i}"></div></div>`;
 }
+
+// Publisher exercises are desktop-width pages: in a phone-width iframe
+// their right side is cut off / squeezed (Alamin's 2026-12-27 mobile
+// screenshot). Same fix as the book reader (fitMediaFrame in books.js):
+// render at desktop width, scale to fit, zoom steps up with pan/scroll.
+function nwFitFrame(box) {
+  const wrap = box.querySelector(".nw-frame-wrap");
+  const frame = box.querySelector(".nw-frame");
+  if (!wrap || !frame) return;
+  const DESIGN_W = 860;
+  const apply = () => {
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return;
+    const fit = Math.min(1, w / DESIGN_W);
+    const zoom = Number(wrap.dataset.zoom || 0);
+    const scale = zoom ? Math.min(1, fit * zoom) : fit;
+    frame.style.width = DESIGN_W + "px";
+    frame.style.height = Math.round(h / scale) + "px";
+    frame.style.transform = `scale(${scale})`;
+    wrap.classList.toggle("is-zoomed", !!zoom);
+  };
+  apply();
+  requestAnimationFrame(apply);
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(apply);
+    ro.observe(wrap);
+    const mo = new MutationObserver(() => {
+      if (!document.contains(wrap)) { ro.disconnect(); mo.disconnect(); }
+    });
+    mo.observe(box, { childList: true });
+  }
+  const zb = box.querySelector(".nw-frame-zoom");
+  if (zb) zb.addEventListener("click", () => {
+    const steps = [0, 1.6, 2.4];
+    const cur = steps.indexOf(Number(wrap.dataset.zoom || 0));
+    const next = steps[(cur + 1) % steps.length];
+    wrap.dataset.zoom = next || "";
+    zb.textContent = next ? "🔍 পুরোটা দেখো" : "🔍 বড় করে দেখো";
+    apply();
+  });
+  const fs = box.querySelector(".nw-frame-fs");
+  if (fs) fs.addEventListener("click", () => {
+    const card = box.querySelector(".nw-player-card--frame");
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (card && card.requestFullscreen) card.requestFullscreen().catch(() => {});
+    setTimeout(apply, 350);
+  });
+}
+// Quiz feedback: tick/cross on the chosen button + right/wrong sound
+// (same sfx as the rest of the app, respects the sound toggle).
+function nwChoiceFeedback(btn, ok, fbEl, okText, badText) {
+  const row = btn.closest(".nw-choice-row");
+  if (row) row.querySelectorAll(".nw-choice").forEach((c) =>
+    c.classList.remove("is-right", "is-wrong", "nw-shake"));
+  btn.classList.add(ok ? "is-right" : "is-wrong");
+  if (!ok) { void btn.offsetWidth; btn.classList.add("nw-shake"); }
+  btn.setAttribute("aria-pressed", "true");
+  if (fbEl) {
+    fbEl.textContent = ok ? okText : badText;
+    fbEl.classList.toggle("is-right", ok);
+    fbEl.classList.toggle("is-wrong", !ok);
+  }
+  if (ok) sfx.correct(); else sfx.wrong();
+}
+function nwFbMark(el, ok, text) {
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle("is-right", ok);
+  el.classList.toggle("is-wrong", !ok);
+  const row = el.closest(".nw-match-row, .nw-check-row, .nw-fill-row, td");
+  if (row) { row.classList.toggle("is-right", ok); row.classList.toggle("is-wrong", !ok); }
+}
 async function renderNetzwerkPath(box) {
   box.innerHTML = seriesSelectorHtml() + `<p class="muted">Access check হচ্ছে…</p>`;
   wireSeriesSelector(box);
@@ -6059,7 +6131,7 @@ async function renderNetzwerkPath(box) {
       ${nwSec(++secNo, "ঝটপট check", `<div class="nw-practice-list">${l.practice.map((q,qi)=>`<div class="nw-practice"><p><strong>${esc(q.q)}</strong></p><div class="nw-choice-row">${q.options.map((o,oi)=>`<button class="nw-choice" type="button" data-nw-opt="${i}-${qi}-${oi}">${nwArtHtml(o)}</button>`).join("")}</div><span class="nw-fb" data-nw-feedback="${i}-${qi}" aria-live="polite"></span></div>`).join("")}</div>`)}
       ${(l.canDo||[]).length ? `<div class="nw-cando"><h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
       <div class="nw-complete-bar"><span>${done.has(l.id) ? "এই ধাপ শেষ করা আছে ✓" : "সব হয়ে গেলে পরের ধাপ খুলবে"}</span><button class="btn btn-primary" type="button" data-nw-complete="${i}">${done.has(l.id) ? "✓ শেষ করা আছে" : "✅ Lesson শেষ করলাম"}</button></div>`;
-      return `<div class="path-node-wrap" style="--off:${off}px;transform:translateX(${off}px)">
+      return `<div class="path-node-wrap" style="--off:${off}px">
         ${isNext ? `<span class="nw-start-bubble">এখান থেকে</span>` : ""}
         <button class="path-node${done.has(l.id)?" done":isNext?" current":unlocked?"":" locked"}" type="button" data-nw-node="${i}" ${unlocked?"":"disabled"} aria-label="${esc(l.step)} ${esc(l.title)}${unlocked?"":" (locked)"}">${done.has(l.id)?"✓":unlocked?esc(l.step):"🔒"}</button>
         <span class="path-node-label"><strong>${esc(l.step)}</strong><small>${esc(l.title)}</small></span></div>
@@ -6080,7 +6152,7 @@ async function renderNetzwerkPath(box) {
   box.querySelectorAll("[data-nw-complete]").forEach(b=>b.addEventListener("click",()=>{
     const l=k.lessons[Number(b.dataset.nwComplete)];
     progress.netzwerkDone=[...new Set([...(progress.netzwerkDone||[]),l.id])];
-    delete box.dataset.nwOpen; persist(); renderNetzwerkPath(box); }));
+    delete box.dataset.nwOpen; persist(); sfx.fanfare(); renderNetzwerkPath(box); }));
   box.querySelectorAll("[data-nw-media]").forEach((b) =>
     b.addEventListener("click", async () => {
       const [li, mi] = b.dataset.nwMedia.split("-").map(Number);
@@ -6112,7 +6184,8 @@ async function renderNetzwerkPath(box) {
           });
           el.src = url; await el.play().catch(() => {});
         } else {
-          playerBox.innerHTML = `<div class="nw-player-card nw-player-card--frame"><iframe class="nw-frame" src="${esc(url)}" title="${esc(m.title)}" allowfullscreen></iframe><p>${esc(m.title)} — এই পেজের ভিতরেই অনুশীলন করো।</p></div>`;
+          playerBox.innerHTML = `<div class="nw-player-card nw-player-card--frame"><div class="nw-frame-wrap"><iframe class="nw-frame" src="${esc(url)}" title="${esc(m.title)}" allowfullscreen></iframe></div><p class="nw-frame-bar"><button type="button" class="nw-frame-zoom">🔍 বড় করে দেখো</button><button type="button" class="nw-frame-fs">⛶ পুরো screen</button><span>${esc(m.title)} — এই পেজের ভিতরেই অনুশীলন করো।</span></p></div>`;
+          nwFitFrame(playerBox);
         }
         b.innerHTML = oldLabel;
       } catch {
@@ -6134,7 +6207,7 @@ async function renderNetzwerkPath(box) {
           const sel = box.querySelector(`[data-nw-match="${li}-${gi}-${ai}"]`);
           const ok = Number(sel.value) === ans && sel.value !== "";
           if (ok) right++;
-          box.querySelector(`[data-nw-match-fb="${li}-${gi}-${ai}"]`).textContent = ok ? "✅" : "❌";
+          nwFbMark(box.querySelector(`[data-nw-match-fb="${li}-${gi}-${ai}"]`), ok, ok ? "✅" : "❌");
         });
       } else if (g.type === "mark") {
         g.options.forEach((_, oi) => {
@@ -6142,7 +6215,7 @@ async function renderNetzwerkPath(box) {
           const input = box.querySelector(`[data-nw-mark="${li}-${gi}-${oi}"]`);
           const ok = input.checked === g.answers.includes(oi);
           if (ok) right++;
-          box.querySelector(`[data-nw-mark-fb="${li}-${gi}-${oi}"]`).textContent = ok ? "✅" : "❌";
+          nwFbMark(box.querySelector(`[data-nw-mark-fb="${li}-${gi}-${oi}"]`), ok, ok ? "✅" : "❌");
         });
       } else if (g.type === "fill") {
         g.items.forEach(([, ans], fi) => {
@@ -6150,7 +6223,7 @@ async function renderNetzwerkPath(box) {
           const input = box.querySelector(`[data-nw-fill="${li}-${gi}-${fi}"]`);
           const ok = String(ans).split("/").some(a => nwNorm(a) === nwNorm(input.value));
           if (ok) right++;
-          box.querySelector(`[data-nw-fill-fb="${li}-${gi}-${fi}"]`).textContent = ok ? "✅" : `❌ (${ans})`;
+          nwFbMark(box.querySelector(`[data-nw-fill-fb="${li}-${gi}-${fi}"]`), ok, ok ? "✅" : `❌ (${ans})`);
         });
       } else if (g.type === "table") {
         g.rows.forEach((row, ri) => row.cells.forEach((ans, ci) => {
@@ -6160,25 +6233,28 @@ async function renderNetzwerkPath(box) {
           const ok = String(ans).split(",").every(part =>
             nwNorm(input.value).includes(nwNorm(part)));
           if (ok) right++;
-          box.querySelector(`[data-nw-table-fb="${li}-${gi}-${ri}-${ci}"]`).textContent = ok ? "✅" : `❌ (${ans})`;
+          nwFbMark(box.querySelector(`[data-nw-table-fb="${li}-${gi}-${ri}-${ci}"]`), ok, ok ? "✅" : `❌ (${ans})`);
         }));
       }
       const score = box.querySelector(`[data-nw-score="${li}-${gi}"]`);
       if (score) score.textContent = total ? `${bn(right)}/${bn(total)} ঠিক ${right === total ? "🎉" : "— ভুলগুলো আবার দেখো"}` : "";
+      if (total) { if (right === total) sfx.correct(); else sfx.wrong(); }
     }));
   box.querySelectorAll("[data-nw-opt]").forEach((b) =>
     b.addEventListener("click", () => {
       const [li, qi, oi] = b.dataset.nwOpt.split("-").map(Number);
       const q = k.lessons[li].practice[qi];
-      box.querySelector(`[data-nw-feedback="${li}-${qi}"]`).textContent =
-        oi === q.answer ? " ✅ ঠিক!" : " ❌ আবার ভাবো";
+      nwChoiceFeedback(b, oi === q.answer,
+        box.querySelector(`[data-nw-feedback="${li}-${qi}"]`),
+        " ✅ ঠিক!", " ❌ আবার ভাবো");
     }));
   box.querySelectorAll("[data-nw-listen]").forEach((b) =>
     b.addEventListener("click", () => {
       const [li, gi, ii, oi] = b.dataset.nwListen.split("-").map(Number);
       const it = k.lessons[li].games[gi].items[ii];
-      box.querySelector(`[data-nw-listen-fb="${li}-${gi}-${ii}"]`).textContent =
-        oi === it.answer ? " ✅ ঠিক শুনেছো!" : " ❌ আবার 🔊 শুনে ভাবো";
+      nwChoiceFeedback(b, oi === it.answer,
+        box.querySelector(`[data-nw-listen-fb="${li}-${gi}-${ii}"]`),
+        " ✅ ঠিক শুনেছো!", " ❌ আবার 🔊 শুনে ভাবো");
     }));
 }
 function renderPath() {

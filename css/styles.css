@@ -3800,7 +3800,14 @@ iframe.nw-frame { filter: none; }
 .nw-player-card p { margin: 9px 2px 0; color: var(--muted); font-weight: 600; }
 .nw-player-card audio { width: 100%; display: block; }
 .nw-player-card video { width: 100%; display: block; border-radius: 12px; background: #000; }
-.nw-player-card iframe.nw-frame { width: 100%; height: min(78vh, 640px); min-height: 480px; border: 0; border-radius: 12px; background: #fff; display: block; }
+.nw-frame-wrap { position: relative; overflow: auto; height: min(72dvh, 620px); border-radius: 12px; background: #fff; -webkit-overflow-scrolling: touch; }
+.nw-player-card iframe.nw-frame { border: 0; background: #fff; display: block; transform-origin: top left; }
+.nw-player-card--frame:fullscreen { background: var(--surface); padding: 12px; display: flex; flex-direction: column; }
+.nw-player-card--frame:fullscreen .nw-frame-wrap { flex: 1; min-height: 0; height: auto; }
+.nw-frame-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nw-frame-bar span { flex: 1; min-width: 160px; }
+.nw-frame-zoom, .nw-frame-fs { flex: none; min-height: 40px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 800; cursor: pointer; }
+.nw-frame-zoom:hover, .nw-frame-fs:hover { background: var(--primary-soft); }
 .nw-game { border: 1px solid var(--line-strong); border-radius: 17px; padding: 17px; margin-bottom: 14px; background: var(--surface); }
 .nw-game:last-child { margin-bottom: 0; }
 .nw-game-head { margin-bottom: 13px; }
@@ -3827,6 +3834,20 @@ iframe.nw-frame { filter: none; }
 .nw-choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .nw-choice { background: var(--surface); border: 1.5px solid var(--line-strong); color: var(--ink); border-radius: 999px; padding: 9px 17px; font: inherit; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s; }
 .nw-choice:hover { background: var(--primary-soft); border-color: var(--primary); }
+.nw-choice.is-right { background: #dcf7e6; border-color: #16a34a; color: #14532d; }
+.nw-choice.is-right::after { content: " ✓"; font-weight: 900; }
+.nw-choice.is-wrong { background: #fde3e3; border-color: #dc2626; color: #7f1d1d; }
+.nw-choice.is-wrong::after { content: " ✕"; font-weight: 900; }
+html[data-theme="dark"] .nw-choice.is-right { background: rgba(22,163,74,.25); color: #bbf7d0; }
+html[data-theme="dark"] .nw-choice.is-wrong { background: rgba(220,38,38,.25); color: #fecaca; }
+@keyframes nw-shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+.nw-shake { animation: nw-shake .4s ease; }
+.nw-fb.is-right { color: #16a34a; }
+.nw-fb.is-wrong { color: #dc2626; }
+.nw-match-row.is-right, .nw-check-row.is-right, .nw-fill-row.is-right { border-color: #16a34a; }
+.nw-match-row.is-wrong, .nw-check-row.is-wrong, .nw-fill-row.is-wrong { border-color: #dc2626; }
+.nw-table td.is-right { background: rgba(22,163,74,.12); }
+.nw-table td.is-wrong { background: rgba(220,38,38,.12); }
 .nw-fb { font-weight: 800; }
 .nw-speak-list { margin: 0; padding-left: 22px; display: grid; gap: 7px; line-height: 1.6; }
 .nw-textarea { width: 100%; box-sizing: border-box; padding: 13px; border-radius: 13px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; line-height: 1.6; }
@@ -3861,6 +3882,17 @@ iframe.nw-frame { filter: none; }
   .nw-complete-bar { bottom: 84px; }
   .nw-complete-bar .btn { width: 100%; }
   .nw-continue { width: 100%; }
-  .nw-player-card iframe.nw-frame { min-height: 420px; }
+  .nw-frame-wrap { height: 68dvh; }
+  .nw-player-card { padding: 9px; border-radius: 14px; }
+  .nw-media-btn { gap: 10px; padding: 11px 12px; }
+  .nw-media-kind { display: none; }
+  .nw-media-icon { width: 40px; height: 40px; }
+  .nw-banner-main { min-width: 0; }
+  .nw-lesson { margin-left: 0; margin-right: 0; }
+  .path-node-label { max-width: 76vw; text-align: center; }
+  .nw-game { padding: 14px 12px; }
+  .nw-match-row select { min-width: 140px; }
+  .nw-fill-row input { width: 118px; max-width: 60vw; }
+  .nw-choice { min-height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .nw-progress span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .nw-progress span { transition: none; } .nw-shake { animation: none; } }
