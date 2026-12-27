@@ -372,6 +372,26 @@ export const NETZWERK_A1_K1 = {
     explain: "শুভেচ্ছা: Hallo / Guten Morgen / Guten Tag / Guten Abend। বিদায়: Tschüss / Auf Wiedersehen / Gute Nacht। পরিচয়: Wer bist du? Wie heißt du? Wie heißen Sie? Ich bin/heiße … Mein Name ist … Das ist Herr/Frau …। তথ্য: Wo wohnst du? Woher kommst du? Welche Sprachen sprichst du? Wie ist deine/Ihre Nummer? কেমন আছো: Wie geht's dir? Wie geht es Ihnen? — Danke, sehr gut/gut/ganz gut. Und dir/Ihnen?",
     dialogue: [["A","Guten Tag, ich heiße Nadia Rahman. Ich komme aus Bangladesch und wohne in Dhaka.","পুরো পরিচয়"],["A","Ich spreche Bengali und Englisch und lerne Deutsch.","ভাষা"],["A","Meine Nummer ist null eins sieben … Auf Wiedersehen!","নম্বর ও বিদায়"]],
     examples: [["W-Frage: Wie heißt du? / Wo wohnst du? / Woher kommst du?","প্রশ্নে verb দ্বিতীয়"],["Aussagesatz: Ich heiße … / Ich wohne in … / Ich komme aus …","বাক্যে verb দ্বিতীয়"],["sein: bin, bist, ist, sind","হওয়া"],["heißen: heiße, heißt, heißt, heißen","নাম হওয়া"],["kommen: komme, kommst, kommt, kommen","আসা"],["wohnen: wohne, wohnst, wohnt, wohnen","থাকা"]],
+    summaryGroups: [
+      ["শুভেচ্ছা ও বিদায়", [["Hallo! / Hi!","বন্ধুকে দেখা হলে"],["Guten Morgen","সকালে, formal"],["Guten Tag","দিনে, formal"],["Guten Abend","সন্ধ্যায়, formal"],["Tschüss! / Ciao!","বন্ধুকে বিদায়"],["Auf Wiedersehen","formal বিদায়"],["Gute Nacht","ঘুমানোর আগে"]]],
+      ["পরিচয়", [["Wie heißt du? — Ich heiße …","informal নাম"],["Wie heißen Sie? — Mein Name ist …","formal নাম"],["Wer bist du? — Ich bin …","তুমি কে?"],["Das ist Herr/Frau …","অন্যকে পরিচয় করানো"],["Freut mich!","পরিচিত হয়ে খুশি হলাম"]]],
+      ["দেশ, শহর, ভাষা", [["Woher kommst du? — Ich komme aus …","দেশ"],["Wo wohnst du? — Ich wohne in …","শহর"],["Welche Sprachen sprichst du?","ভাষা"],["Ich spreche Bengali und Englisch.","আমি বাংলা ও ইংরেজি বলি"],["Ich lerne Deutsch.","জার্মান শিখছি"]]],
+      ["কেমন আছো ও যোগাযোগ", [["Wie geht's dir? — Danke, sehr gut.","informal"],["Wie geht es Ihnen? — Auch gut, danke.","formal"],["Wie ist deine/Ihre Nummer?","ফোন নম্বর"],["Kannst du das buchstabieren?","বানান করে বলবে?"],["Wie bitte? / Noch einmal, bitte.","আবার বলুন"],["Bitte ein bisschen langsamer.","একটু ধীরে বলুন"]]]
+    ],
+    grammarNotes: [
+      ["W-Frage","Wie heißt du? · Wo wohnst du? · Woher kommst du? — verb সবসময় দ্বিতীয় জায়গায়।"],
+      ["সাধারণ বাক্য","Ich heiße … · Ich wohne in … · Ich komme aus … — এখানেও verb দ্বিতীয়।"],
+      ["du বনাম Sie","বন্ধু/সহপাঠী = du + প্রথম নাম। অপরিচিত/শিক্ষক/অফিস = Sie + Herr/Frau + পদবি।"],
+      ["aus / in","দেশের আগে aus (aus Bangladesch, aus der Schweiz), শহরের আগে in (in Dhaka, in Berlin)।"]
+    ],
+    verbTable: { columns: ["Verb","ich","du","er/sie","Sie"], rows: [
+      ["sein (হওয়া)","bin","bist","ist","sind"],
+      ["heißen (নাম হওয়া)","heiße","heißt","heißt","heißen"],
+      ["kommen (আসা)","komme","kommst","kommt","kommen"],
+      ["wohnen (থাকা)","wohne","wohnst","wohnt","wohnen"],
+      ["sprechen (বলা)","spreche","sprichst","spricht","sprechen"],
+      ["lernen (শেখা)","lerne","lernst","lernt","lernen"]
+    ]},
     media: [V("Video 01-03","Kapitel 1 · শেষে পুরো film আবার দেখো","5725toc131740")],
     words: [["grüßen","শুভেচ্ছা জানানো"],["sich vorstellen","পরিচয় দেওয়া"],["verabschieden","বিদায় নেওয়া"]],
     games: [{type:"fill",title:"🏁 Final fill",instruction:"ঠিক শব্দ বসাও।",items:[["Hallo, ich ___ Maya. (heißen)","heiße"],["Wie ___ Sie? (heißen)","heißen"],["Er ___ aus Japan. (kommen)","kommt"],["Sie ___ in Berlin. (wohnen)","wohnt"],["Du ___ neu hier. (sein)","bist"],["Ich ___ Deutsch. (lernen)","lerne"]]},

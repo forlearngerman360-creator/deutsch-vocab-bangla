@@ -5909,71 +5909,84 @@ function nwArtHtml(text) {
 // Generated scene images live in netzwerk-visuals.js; this adds only
 // the task caption / word-bridge cards under the picture.
 function nwVectorHtml(l) {
-  // Scene pictures are original AI-generated images (netzwerk-visuals.js),
-  // shown large at the top of the lesson; here only the task caption/cards.
   if (l.vector === "objects9") {
-    return `<div style="background:rgba(34,197,94,.07);border-radius:16px;padding:12px;margin:10px 0">
-      <strong>🖼️ উপরের ছবি দেখো — কোনটা কোন শব্দ?</strong>
-      <p class="muted" style="margin:4px 0 0">৯টা numbered ছবি আগে চুপ করে দেখো, অনুমান করো। তারপর নিচের game-এ মেলাও, শেষে 🔊 শুনে article-সহ বলো।
-      <span style="color:${NW_ART_COLOR.der};font-weight:800">der</span> ·
-      <span style="color:${NW_ART_COLOR.die};font-weight:800">die</span> ·
-      <span style="color:${NW_ART_COLOR.das};font-weight:800">das</span></p></div>`;
+    return `<div class="nw-callout nw-callout--task">
+      <strong>ছবি দেখে অনুমান করো</strong>
+      <p>৯টা numbered ছবি আগে চুপ করে দেখো। তারপর নিচের game-এ মেলাও, শেষে শুনে article-সহ বলো।
+      <span class="nw-art nw-art--der">der</span> ·
+      <span class="nw-art nw-art--die">die</span> ·
+      <span class="nw-art nw-art--das">das</span></p></div>`;
   }
   if (l.vector === "bridge") {
-    return `<div style="background:rgba(59,130,246,.07);border-radius:16px;padding:12px;margin:10px 0">
-      <strong>🌉 শব্দের সেতু — Deutsch ⇄ বাংলা</strong>
-      <p class="muted" style="margin:4px 0 10px">উপরের ছবির দুই ছাত্রের মতো তুমিও শব্দ বিনিময় করো: “die Flasche?” — “বোতল!”</p>
-      <div style="display:grid;gap:8px">${(l.bridge || []).map(([de, b, note]) =>
-        `<p style="margin:0;background:rgba(255,255,255,.55);border-radius:12px;padding:9px 12px">
-          <strong>${nwArtHtml(de)}</strong> ${speakBtn(de)} ⇄ <strong>${esc(b)}</strong><br><small>${esc(note)}</small></p>`).join("")}</div></div>`;
+    return `<div class="nw-callout nw-callout--info">
+      <strong>শব্দের সেতু — Deutsch ⇄ বাংলা</strong>
+      <p>ছবির দুই ছাত্রের মতো শব্দ বিনিময় করো: “die Flasche?” — “বোতল!”</p>
+      <div class="nw-bridge-grid">${(l.bridge || []).map(([de, b, note]) =>
+        `<div class="nw-bridge-card"><div><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)} <span aria-hidden="true">⇄</span> <strong>${esc(b)}</strong></div><small>${esc(note)}</small></div>`).join("")}</div></div>`;
   }
   return "";
 }
 function nwRoadmapHtml(k, currentId, done) {
-  return `<div style="display:flex;gap:6px;overflow-x:auto;padding:8px 2px;margin:6px 0" aria-label="Kapitel roadmap">
-    ${k.lessons.map((x) => `<span style="flex:0 0 auto;border-radius:999px;padding:5px 11px;font-weight:700;${x.id === currentId
-      ? "background:#16a34a;color:#fff" : done.has(x.id)
-      ? "background:rgba(34,197,94,.18)" : "background:rgba(148,163,184,.16);opacity:.75"}">${done.has(x.id) ? "✓ " : ""}${esc(x.step)}</span>`).join('<span style="align-self:center;opacity:.5">›</span>')}
-  </div>`;
+  return `<nav class="nw-roadmap" aria-label="Kapitel roadmap">
+    ${k.lessons.map((x) => `<span class="nw-roadmap-chip${x.id === currentId ? " is-current" : done.has(x.id) ? " is-done" : ""}"${x.id === currentId ? ' aria-current="step"' : ""}>${done.has(x.id) ? "✓ " : ""}${esc(x.step)}</span>`).join('<span class="nw-roadmap-sep" aria-hidden="true">›</span>')}
+  </nav>`;
+}
+function nwSec(no, title, body, cls = "") {
+  if (!body) return "";
+  return `<section class="nw-sec ${cls}"><header class="nw-sec-head"><span class="nw-sec-no">${bn(no)}</span><h5>${title}</h5></header><div class="nw-sec-body">${body}</div></section>`;
+}
+function nwSummaryHtml(l) {
+  if (!l.summaryGroups && !l.verbTable) return "";
+  const groups = (l.summaryGroups || []).map(([title, rows]) =>
+    `<div class="nw-summary-group"><h6>${esc(title)}</h6><dl>${rows.map(([de, b]) =>
+      `<div><dt>${nwArtHtml(de)} ${speakBtn(de)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl></div>`).join("");
+  const verbs = l.verbTable ? `<div class="nw-table-wrap"><table class="nw-table"><thead><tr>${l.verbTable.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${l.verbTable.rows.map(r => `<tr>${r.map((c, ci) => ci === 0 ? `<th scope="row">${esc(c)}</th>` : `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "";
+  const grammar = (l.grammarNotes || []).length
+    ? `<ul class="nw-grammar-notes">${l.grammarNotes.map(([t, x]) => `<li><strong>${esc(t)}</strong><span>${esc(x)}</span></li>`).join("")}</ul>` : "";
+  return `<div class="nw-summary"><div class="nw-summary-grid">${groups}</div>${grammar}${verbs}</div>`;
 }
 function nwGameHtml(l, i) {
   return (l.games || []).map((g, gi) => {
-    const head = `<h5>${esc(g.title)}</h5><p class="muted">${esc(g.instruction || "")}</p>`;
+    const head = `<header class="nw-game-head"><span class="nw-game-badge">অনুশীলনী ${bn(gi + 1)}</span><h6>${esc(g.title)}</h6>${g.instruction ? `<p>${esc(g.instruction)}</p>` : ""}</header>`;
     let body = "";
     if (g.type === "match") {
-      body = g.left.map((left, li) => `<p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><strong style="flex:1;min-width:150px">${esc(left)}</strong><select data-nw-match="${i}-${gi}-${li}" style="flex:1;min-width:170px;padding:9px;border-radius:10px"><option value="">— বাছো —</option>${g.right.map((r, ri) => `<option value="${ri}">${esc(r)}</option>`).join("")}</select><span data-nw-match-fb="${i}-${gi}-${li}"></span></p>`).join("");
+      body = `<div class="nw-match-list">${g.left.map((left, li) => `<div class="nw-match-row"><strong>${esc(left)}</strong><select data-nw-match="${i}-${gi}-${li}" aria-label="${esc(left)}"><option value="">— বাছো —</option>${g.right.map((r, ri) => `<option value="${ri}">${esc(r)}</option>`).join("")}</select><span class="nw-fb" data-nw-match-fb="${i}-${gi}-${li}"></span></div>`).join("")}</div>`;
     } else if (g.type === "mark") {
-      body = g.options.map((o, oi) => `<label style="display:block;margin:7px 0;background:rgba(59,130,246,.08);border-radius:12px;padding:10px 12px"><input type="checkbox" data-nw-mark="${i}-${gi}-${oi}"> ${esc(o)} <span data-nw-mark-fb="${i}-${gi}-${oi}"></span></label>`).join("");
+      body = `<div class="nw-option-list">${g.options.map((o, oi) => `<label class="nw-check-row"><input type="checkbox" data-nw-mark="${i}-${gi}-${oi}"><span>${esc(o)}</span><span class="nw-fb" data-nw-mark-fb="${i}-${gi}-${oi}"></span></label>`).join("")}</div>`;
     } else if (g.type === "fill") {
-      body = g.items.map(([prompt], fi) => `<p>${esc(prompt).replace("___", `<input data-nw-fill="${i}-${gi}-${fi}" autocomplete="off" style="width:130px;padding:8px;border-radius:10px" placeholder="লেখো">`)} <span data-nw-fill-fb="${i}-${gi}-${fi}"></span></p>`).join("");
+      body = `<div class="nw-fill-list">${g.items.map(([prompt], fi) => `<p class="nw-fill-row">${esc(prompt).replace("___", `<input data-nw-fill="${i}-${gi}-${fi}" autocomplete="off" placeholder="লেখো" aria-label="ফাঁকা জায়গা ${fi + 1}">`)} <span class="nw-fb" data-nw-fill-fb="${i}-${gi}-${fi}"></span></p>`).join("")}</div>`;
     } else if (g.type === "table") {
-      body = `<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%">${g.columns ? `<tr>${g.columns.map(c => `<th style="text-align:left;padding:7px;border-bottom:2px solid rgba(34,197,94,.4)">${esc(c)}</th>`).join("")}</tr>` : ""}${g.rows.map((row, ri) => `<tr><td style="padding:7px;font-weight:700">${esc(row.label)}</td>${row.cells.map((cell, ci) => `<td style="padding:5px"><input data-nw-table="${i}-${gi}-${ri}-${ci}" autocomplete="off" style="width:100%;min-width:105px;padding:8px;border-radius:9px" placeholder="…"><span data-nw-table-fb="${i}-${gi}-${ri}-${ci}"></span></td>`).join("")}</tr>`).join("")}</table></div>`;
+      body = `<div class="nw-table-wrap"><table class="nw-table nw-table--input">${g.columns ? `<thead><tr>${g.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>` : ""}<tbody>${g.rows.map((row, ri) => `<tr><th scope="row">${esc(row.label)}</th>${row.cells.map((cell, ci) => `<td><input data-nw-table="${i}-${gi}-${ri}-${ci}" autocomplete="off" placeholder="…" aria-label="${esc(row.label)} ${ci + 1}"><span class="nw-fb" data-nw-table-fb="${i}-${gi}-${ri}-${ci}"></span></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     } else if (g.type === "listen") {
-      body = g.items.map((it, li2) => `<div style="margin:10px 0;background:rgba(168,85,247,.08);border-radius:12px;padding:10px 12px">
-        <p style="margin:0 0 8px">${speakBtn(it.say, "শোনো")} <strong>${esc(it.q)}</strong></p>
-        ${it.options.map((o, oi) => `<button class="btn btn-small" type="button" data-nw-listen="${i}-${gi}-${li2}-${oi}">${nwArtHtml(o)}</button>`).join(" ")}
-        <span data-nw-listen-fb="${i}-${gi}-${li2}"></span></div>`).join("");
+      body = `<div class="nw-listen-list">${g.items.map((it, li2) => `<div class="nw-listen-card">
+        <p>${speakBtn(it.say, "শোনো")} <strong>${esc(it.q)}</strong></p>
+        <div class="nw-choice-row">${it.options.map((o, oi) => `<button class="nw-choice" type="button" data-nw-listen="${i}-${gi}-${li2}-${oi}">${nwArtHtml(o)}</button>`).join("")}</div>
+        <span class="nw-fb" data-nw-listen-fb="${i}-${gi}-${li2}"></span></div>`).join("")}</div>`;
     } else if (g.type === "speak") {
-      body = `<ol>${(g.items || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+      body = `<ol class="nw-speak-list">${(g.items || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
     } else {
-      body = `<textarea data-nw-write="${i}-${gi}" rows="6" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px" placeholder="${esc(g.placeholder || "এখানে লেখো…")}"></textarea>`;
+      body = `<textarea class="nw-textarea" data-nw-write="${i}-${gi}" rows="6" placeholder="${esc(g.placeholder || "এখানে লেখো…")}"></textarea>`;
     }
-    const checks = (g.checklist || []).map((c, ci) => `<label style="display:block;margin:6px 0"><input type="checkbox" data-nw-self="${i}-${gi}-${ci}"> ${esc(c)}</label>`).join("");
-    const sample = g.sample ? `<details style="margin-top:9px"><summary>👀 Sample / নিজে মিলিয়ে নাও</summary><p>${esc(g.sample)}</p></details>` : "";
+    const checks = (g.checklist || []).length ? `<div class="nw-selfcheck">${g.checklist.map((c, ci) => `<label><input type="checkbox" data-nw-self="${i}-${gi}-${ci}"> <span>${esc(c)}</span></label>`).join("")}</div>` : "";
+    const sample = g.sample ? `<details class="nw-sample"><summary>Sample দেখে নিজে মিলিয়ে নাও</summary><p>${esc(g.sample)}</p></details>` : "";
     const checkBtn = ["match","mark","fill","table"].includes(g.type)
-      ? `<p><button class="btn btn-small" type="button" data-nw-check="${i}-${gi}">✓ Check করো</button> <strong data-nw-score="${i}-${gi}"></strong></p>` : "";
-    return `<section style="border:2px solid rgba(59,130,246,.28);border-radius:16px;padding:13px;margin:13px 0">${head}${body}${checks}${checkBtn}${sample}</section>`;
+      ? `<div class="nw-check-bar"><button class="btn btn-small" type="button" data-nw-check="${i}-${gi}">✓ Check করো</button> <strong class="nw-score" data-nw-score="${i}-${gi}" aria-live="polite"></strong></div>` : "";
+    return `<section class="nw-game">${head}${body}${checks}${checkBtn}${sample}</section>`;
   }).join("");
 }
 function nwMediaHtml(l, i) {
   const media = l.media || (l.audio ? [l.audio] : []);
   if (!media.length) return "";
   const icon = { audio: "🎧", video: "🎬", html: "✏️", link: "🌐" };
-  return `<section style="background:rgba(168,85,247,.09);border-radius:16px;padding:13px;margin:13px 0">
-    <h5>▶️ Allango playlist — এই পেজের audio/video</h5>
-    <p class="muted">সব এই পেজের ভিতরেই চলবে, বাইরে যেতে হবে না। একটা একটা করে চালাও।</p>
-    <div style="display:grid;gap:8px">${media.map((m, mi) => `<button class="btn btn-small" type="button" data-nw-media="${i}-${mi}" style="text-align:left">${icon[m.type] || "▶️"} ${esc(m.title)} <small>· ${esc(m.desc || "")}</small></button>`).join("")}</div>
-    <div data-nw-media-player="${i}" style="margin-top:11px"></div></section>`;
+  const label = { audio: "Audio", video: "Video", html: "Exercise", link: "Exercise" };
+  return `<div class="nw-media">
+    <p class="nw-media-note">সব এই পেজের ভিতরেই চলবে — বাইরে যেতে হবে না। একটা একটা করে চালাও।</p>
+    <div class="nw-media-list">${media.map((m, mi) => `<button class="nw-media-btn" type="button" data-nw-media="${i}-${mi}">
+      <span class="nw-media-icon" aria-hidden="true">${icon[m.type] || "▶️"}</span>
+      <span class="nw-media-text"><strong>${esc(m.title)}</strong><small>${esc(m.desc || "")}</small></span>
+      <span class="nw-media-kind">${label[m.type] || "Media"}</span></button>`).join("")}</div>
+    <div class="nw-media-player" data-nw-media-player="${i}"></div></div>`;
 }
 async function renderNetzwerkPath(box) {
   box.innerHTML = seriesSelectorHtml() + `<p class="muted">Access check হচ্ছে…</p>`;
@@ -6015,35 +6028,55 @@ async function renderNetzwerkPath(box) {
   Object.entries(legacy).forEach(([oldId, newId]) => { if (rawDone.has(oldId)) rawDone.add(newId); });
   const done = new Set(k.lessons.filter(l => rawDone.has(l.id)).map(l => l.id));
   const openId = box.dataset.nwOpen || "";
-  box.innerHTML = seriesSelectorHtml() + `<section class="path-unit"><div class="unit-banner"><div>
-    <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)}</span><h3>${esc(k.title)}</h3>
-    <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — 1a থেকে serial ধরে আগাও, একটা শেষ হলে পরেরটা খুলবে।</small>
-    <p>${(k.goals || []).map(g => `<span style="display:inline-block;margin:3px;background:rgba(34,197,94,.13);border-radius:999px;padding:5px 11px">🎯 ${esc(g)}</span>`).join("")}</p></div></div>
-    <div>${k.lessons.map((l,i)=>{
+  const nextIdx = k.lessons.findIndex(l => !done.has(l.id));
+  const pct = Math.round(done.size / k.lessons.length * 100);
+  box.innerHTML = seriesSelectorHtml() + `<section class="path-unit nw-course"><div class="unit-banner nw-banner"><div class="nw-banner-main">
+    <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)} · Private course</span><h3>${esc(k.title)}</h3>
+    <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — একটা শেষ হলে পরেরটা খুলবে।</small>
+    <div class="nw-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Kapitel progress"><span style="width:${pct}%"></span></div>
+    <div class="nw-goal-chips">${(k.goals || []).map(g => `<span>${esc(g)}</span>`).join("")}</div></div>
+    ${nextIdx >= 0 ? `<button class="btn nw-continue" type="button" data-nw-node="${nextIdx}">${done.size ? "▶ চালিয়ে যাও" : "▶ শুরু করো"} · ${esc(k.lessons[nextIdx].step)}</button>` : `<span class="nw-course-done">🏆 Kapitel শেষ!</span>`}
+    </div>
+    <div class="nw-path">${k.lessons.map((l,i)=>{
       const unlocked = i===0 || done.has(k.lessons[i-1].id) || done.has(l.id);
+      const isNext = i === nextIdx;
       const off = [0,44,74,44,0,-44,-74,-44][i%8];
-      return `<div class="path-node-wrap" style="transform:translateX(${off}px)">
-        <button class="path-node${done.has(l.id)?" done":""}" type="button" data-nw-node="${i}" ${unlocked?"":"disabled"} aria-label="${esc(l.step)} ${esc(l.title)}">${done.has(l.id)?"✓":unlocked?esc(l.step):"🔒"}</button>
-        <small><strong>${esc(l.step)}</strong> · ${esc(l.title)}</small></div>
-      ${openId===l.id?`<div class="card" style="margin:12px 0;padding:16px;text-align:left"><h4>📖 ${esc(l.step)} · পৃষ্ঠা ${bn(l.page||i+1)} · ${esc(l.title)}</h4>
-      ${netzwerkVisuals[l.imageKey||l.id]?`<img src="${netzwerkVisuals[l.imageKey||l.id]}" alt="${esc(l.title)}" loading="lazy" style="width:100%;height:auto;border-radius:16px;margin:8px 0 12px;display:block">`:""}
-      ${nwRoadmapHtml(k, l.id, done)}${nwVectorHtml(l)}
-      ${l.goal?`<p style="background:rgba(34,197,94,.12);border-radius:12px;padding:10px 12px"><strong>🎯 এই পেজের goal:</strong> ${esc(l.goal)}</p>`:""}
-      ${(l.flow||[]).length?`<h5>👩‍🏫 Teacher flow — ধাপে ধাপে</h5><ol>${l.flow.map(([t,x])=>`<li><strong>${esc(t)}:</strong> ${esc(x)}</li>`).join("")}</ol>`:""}
-      ${l.scene?`<p style="background:rgba(59,130,246,.10);border-radius:12px;padding:10px 12px"><strong>🎬 দৃশ্য:</strong> ${esc(l.scene)}</p>`:""}${(l.register||[]).length?`<div style="display:grid;gap:8px;margin:10px 0">${l.register.map(([t,x])=>`<p style="margin:0;background:rgba(251,191,36,.12);border-radius:12px;padding:10px 12px"><strong>${esc(t)}:</strong> ${esc(x)}</p>`).join("")}</div>`:""}${l.visual?`<div style="border:2px dashed rgba(34,197,94,.45);border-radius:16px;padding:12px;margin:10px 0"><strong>🖼️ ${esc(l.visual.title)}</strong><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${l.visual.items.map(([de,b])=>`<span style="background:rgba(34,197,94,.10);border-radius:999px;padding:6px 12px"><strong>${esc(de)}</strong> <small>${esc(b)}</small></span>`).join("")}</div></div>`:""}
-      <p>${esc(l.explain)}</p>
-      ${(l.dialogue||[]).length?`<h5>💬 Dialogue</h5>${l.dialogue.map(([who,de,b])=>`<p style="margin:6px 0;${who==="B"?"text-align:right":""}"><span style="display:inline-block;background:rgba(59,130,246,.12);border-radius:14px;padding:8px 12px"><strong>${esc(who)}:</strong> ${esc(de)}<br><small>${esc(b)}</small></span></p>`).join("")}`:""}
-      <h5>✏️ উদাহরণ</h5>
-      ${l.examples.map(([de,b])=>`<p><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}<br><small>${esc(b)}</small></p>`).join("")}
-      ${(l.words||[]).length?`<h5>📚 নতুন শব্দ</h5><p>${l.words.map(([de,b])=>`<span style="display:inline-block;margin:3px;background:rgba(251,191,36,.15);border-radius:999px;padding:5px 11px"><strong>${nwArtHtml(de)}</strong> = ${esc(b)}</span>`).join("")}</p>`:""}
-      ${nwMediaHtml(l,i)}${nwGameHtml(l,i)}
-      ${l.practice.map((q,qi)=>`<div><p><strong>${esc(q.q)}</strong></p>${q.options.map((o,oi)=>`<button class="btn btn-small" type="button" data-nw-opt="${i}-${qi}-${oi}">${nwArtHtml(o)}</button>`).join(" ")} <span data-nw-feedback="${i}-${qi}"></span></div>`).join("")}
-      ${(l.canDo||[]).length?`<h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:""}
-      <p><button class="btn btn-primary" type="button" data-nw-complete="${i}">✅ Lesson শেষ করলাম</button></p></div>`:""}`;
+      const img = netzwerkVisuals[l.imageKey||l.id];
+      let secNo = 0;
+      const lessonBody = `
+      ${nwSec(++secNo, "এই ধাপের goal", l.goal ? `<p class="nw-goal-text">${esc(l.goal)}</p>` : "")}
+      ${nwSec(++secNo, "কীভাবে আগাবে", (l.flow||[]).length ? `<ol class="nw-flow">${l.flow.map(([t,x])=>`<li><strong>${esc(t)}</strong><span>${esc(x)}</span></li>`).join("")}</ol>` : "")}
+      ${nwVectorHtml(l)}
+      ${l.scene ? `<p class="nw-scene"><strong>দৃশ্য:</strong> ${esc(l.scene)}</p>` : ""}
+      ${(l.register||[]).length ? `<div class="nw-register-grid">${l.register.map(([t,x])=>`<div class="nw-register-card"><strong>${esc(t)}</strong><p>${esc(x)}</p></div>`).join("")}</div>` : ""}
+      ${l.visual ? `<div class="nw-visual-board"><strong>${esc(l.visual.title)}</strong><div>${l.visual.items.map(([de,b])=>`<span><strong>${esc(de)}</strong> <small>${esc(b)}</small></span>`).join("")}</div></div>` : ""}
+      ${nwSec(++secNo, "বুঝে নাও", `<p class="nw-explain">${esc(l.explain)}</p>${nwSummaryHtml(l)}`)}
+      ${nwSec(++secNo, "Dialogue — শুনে শুনে বলো", (l.dialogue||[]).length ? `<div class="nw-dialogue">${l.dialogue.map(([who,de,b])=>`<div class="nw-bubble-row${who==="B"?" is-right":""}"><div class="nw-bubble"><span class="nw-speaker">${esc(who)}</span><p>${esc(de)} ${speakBtn(de)}</p><small>${esc(b)}</small></div></div>`).join("")}</div>` : "")}
+      ${nwSec(++secNo, "উদাহরণ", `<div class="nw-example-grid">${l.examples.map(([de,b])=>`<div class="nw-example"><p><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}</p><small>${esc(b)}</small></div>`).join("")}</div>`)}
+      ${nwSec(++secNo, "নতুন শব্দ", (l.words||[]).length ? `<div class="nw-word-grid">${l.words.map(([de,b])=>`<div class="nw-word"><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}<small>${esc(b)}</small></div>`).join("")}</div>` : "")}
+      ${nwSec(++secNo, "শোনো ও দেখো", nwMediaHtml(l,i))}
+      ${nwSec(++secNo, "নিজে করো", nwGameHtml(l,i))}
+      ${nwSec(++secNo, "ঝটপট check", `<div class="nw-practice-list">${l.practice.map((q,qi)=>`<div class="nw-practice"><p><strong>${esc(q.q)}</strong></p><div class="nw-choice-row">${q.options.map((o,oi)=>`<button class="nw-choice" type="button" data-nw-opt="${i}-${qi}-${oi}">${nwArtHtml(o)}</button>`).join("")}</div><span class="nw-fb" data-nw-feedback="${i}-${qi}" aria-live="polite"></span></div>`).join("")}</div>`)}
+      ${(l.canDo||[]).length ? `<div class="nw-cando"><h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
+      <div class="nw-complete-bar"><span>${done.has(l.id) ? "এই ধাপ শেষ করা আছে ✓" : "সব হয়ে গেলে পরের ধাপ খুলবে"}</span><button class="btn btn-primary" type="button" data-nw-complete="${i}">${done.has(l.id) ? "✓ শেষ করা আছে" : "✅ Lesson শেষ করলাম"}</button></div>`;
+      return `<div class="path-node-wrap" style="--off:${off}px;transform:translateX(${off}px)">
+        ${isNext ? `<span class="nw-start-bubble">এখান থেকে</span>` : ""}
+        <button class="path-node${done.has(l.id)?" done":isNext?" current":unlocked?"":" locked"}" type="button" data-nw-node="${i}" ${unlocked?"":"disabled"} aria-label="${esc(l.step)} ${esc(l.title)}${unlocked?"":" (locked)"}">${done.has(l.id)?"✓":unlocked?esc(l.step):"🔒"}</button>
+        <span class="path-node-label"><strong>${esc(l.step)}</strong><small>${esc(l.title)}</small></span></div>
+      ${openId===l.id?`<article class="card nw-lesson" aria-label="${esc(l.step)} ${esc(l.title)}">
+      <header class="nw-lesson-head"><div><span class="nw-step-badge">${esc(l.step)}</span><span class="nw-page-label">ধাপ ${bn(i+1)}/${bn(k.lessons.length)}</span>
+      <h4>${esc(l.title)}</h4></div>
+      <button class="nw-close" type="button" data-nw-close aria-label="Lesson বন্ধ করো">✕</button></header>
+      ${img?`<figure class="nw-hero"><img src="${img}" alt="${esc(l.title)}" loading="lazy"></figure>`:""}
+      ${nwRoadmapHtml(k, l.id, done)}
+      ${lessonBody}</article>`:""}`;
     }).join("")}</div></section>`;
   wireSeriesSelector(box);
   box.querySelectorAll("[data-nw-node]").forEach(b=>b.addEventListener("click",()=>{
-    box.dataset.nwOpen = k.lessons[Number(b.dataset.nwNode)].id; renderNetzwerkPath(box); }));
+    box.dataset.nwOpen = k.lessons[Number(b.dataset.nwNode)].id; renderNetzwerkPath(box)
+      .then(() => box.querySelector(".nw-lesson")?.scrollIntoView({ behavior: "smooth", block: "start" })); }));
+  box.querySelector("[data-nw-close]")?.addEventListener("click", () => {
+    delete box.dataset.nwOpen; renderNetzwerkPath(box); });
   box.querySelectorAll("[data-nw-complete]").forEach(b=>b.addEventListener("click",()=>{
     const l=k.lessons[Number(b.dataset.nwComplete)];
     progress.netzwerkDone=[...new Set([...(progress.netzwerkDone||[]),l.id])];
@@ -6066,10 +6099,10 @@ async function renderNetzwerkPath(box) {
         }
         if (!url) throw new Error("no-url");
         if (m.type === "audio") {
-          playerBox.innerHTML = `<audio controls autoplay preload="auto" style="width:100%"></audio><p class="muted">${esc(m.title)} চলছে</p>`;
+          playerBox.innerHTML = `<div class="nw-player-card"><audio controls autoplay preload="auto"></audio><p>${esc(m.title)} চলছে</p></div>`;
           const el = playerBox.querySelector("audio"); el.src = url; await el.play();
         } else if (m.type === "video") {
-          playerBox.innerHTML = `<video controls autoplay playsinline preload="auto" style="width:100%;border-radius:14px;background:#000"></video><p class="muted">${esc(m.title)} চলছে</p>`;
+          playerBox.innerHTML = `<div class="nw-player-card nw-player-card--video"><video controls autoplay playsinline preload="auto"></video><p>${esc(m.title)} চলছে</p></div>`;
           const el = playerBox.querySelector("video");
           let proxied = false;
           el.addEventListener("error", () => {
@@ -6079,7 +6112,7 @@ async function renderNetzwerkPath(box) {
           });
           el.src = url; await el.play().catch(() => {});
         } else {
-          playerBox.innerHTML = `<iframe class="nw-frame" src="${esc(url)}" title="${esc(m.title)}" style="width:100%;height:min(78vh,640px);min-height:480px;border:0;border-radius:14px;background:#fff;display:block" allowfullscreen></iframe><p class="muted">${esc(m.title)} — এই পেজের ভিতরেই অনুশীলন করো।</p>`;
+          playerBox.innerHTML = `<div class="nw-player-card nw-player-card--frame"><iframe class="nw-frame" src="${esc(url)}" title="${esc(m.title)}" allowfullscreen></iframe><p>${esc(m.title)} — এই পেজের ভিতরেই অনুশীলন করো।</p></div>`;
         }
         b.innerHTML = oldLabel;
       } catch {
