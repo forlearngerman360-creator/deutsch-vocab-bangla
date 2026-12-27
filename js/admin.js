@@ -29,7 +29,7 @@ import {
   createShelfBook, deleteShelfBook, listAllShelfEntries,
   listUsernames, putSharedBookMeta, renameSharedBook,
   deleteSharedBookMeta, deletePublicRequest, getFirebaseIdToken,
-  listAllUsers, restoreUserProgress, listCourseAccess, setCourseAccess, getCoursePublished, setCoursePublished,
+  listAllUsers, restoreUserProgress,
 } from "./auth.js";
 
 export const ADMIN_EMAIL = "forlearngerman360@gmail.com";
@@ -159,7 +159,7 @@ if (app) {
   const state = {
     user: null, identityChecked: false,
     section: "approvals", requests: null, allBooks: null,
-    users: null, announcements: null, coursePublished: null, busy: "", error: "",
+    users: null, announcements: null, busy: "", error: "",
     notice: "", verifySent: false, sending: false,
     announcementDraft: "", justVerifiedUid: "",
     accessHash: "", accessDraft: "", shelfEntries: null,
@@ -454,13 +454,9 @@ if (app) {
       state.users = [];
       Promise.all([listAllUsers().catch(() => []),
         listUsernames().catch(() => []),
-        fetchLeaderboard(weekKeyOf(), 500).catch(() => []),
-        listCourseAccess().catch(() => ({})),
-        getCoursePublished().catch(() => false)])
-        .then(([users, names, board, access, published]) => {
-          state.coursePublished = published;
-          state.users = mergeAdminUsers(users, names, board)
-            .map((u) => ({ ...u, course: access[u.uid] || {} }));
+        fetchLeaderboard(weekKeyOf(), 500).catch(() => [])])
+        .then(([users, names, board]) => {
+          state.users = mergeAdminUsers(users, names, board);
           if (!users.length) state.error =
             "User email আনা গেল না — নতুন firestore.rules publish " +
             "করা আছে কিনা check করো।";
@@ -473,14 +469,7 @@ if (app) {
       [u.name, u.username, u.email].join(" ").toLowerCase().includes(q));
     const emails = rows.map((u) => u.email).filter(Boolean);
     const when = (t) => t ? new Date(t).toLocaleDateString("bn-BD") : "—";
-    return `<div class="card" style="margin-bottom:12px">
-        <strong>Netzwerk neu course</strong>
-        <span class="pill">${state.coursePublished ? "সবার জন্য প্রকাশিত ✓" : "Private (শুধু access পাওয়া user)"}</span>
-        <button class="btn btn-small" type="button" id="course-publish-toggle">
-          ${state.coursePublished ? "Unpublish করো" : "সবার জন্য publish করো"}</button>
-        <p class="muted">Publish করলে সব user lesson খুলতে পারবে; unpublish করলে আবার শুধু আলাদা access পাওয়া user-রা পারবে।</p>
-      </div>
-      <div class="toolbar">
+    return `<div class="toolbar">
         <input type="text" id="user-search" placeholder="নাম, @username বা email খুঁজো…"
           value="${esc(state.userQuery)}" aria-label="User খুঁজো">
         <button class="btn btn-small" type="button" id="copy-emails"
@@ -505,14 +494,6 @@ if (app) {
           <div class="meta">${bn(u.learned)} শব্দ · backup ${bn((u.backups||[]).length)}টা</div>
           ${(u.backups||[]).length ? `<button class="btn btn-small" type="button"
             data-restore-user="${esc(u.uid)}">♻️ Restore</button>` : ""}
-          ${u.course && u.course.netzwerk
-            ? `<span class="pill">Netzwerk ✓</span>
-               <button class="btn btn-small" type="button" data-course-reject="${esc(u.uid)}">Access সরাও</button>`
-            : u.course && u.course.status === "pending"
-              ? `<span class="pill">Netzwerk আবেদন ⏳</span>
-                 <button class="btn btn-small" type="button" data-course-approve="${esc(u.uid)}">✅ Approve</button>
-                 <button class="btn btn-small" type="button" data-course-reject="${esc(u.uid)}">❌ Reject</button>`
-              : `<button class="btn btn-small" type="button" data-course-approve="${esc(u.uid)}">Netzwerk access দাও</button>`}
           ${u.email ? `<button class="btn btn-small" type="button"
             data-copy-email="${esc(u.email)}">Copy</button>` : ""}
         </div>`).join("") || `<p class="muted">কোনো user পাওয়া গেল না।</p>`}</div>`;
@@ -665,27 +646,6 @@ if (app) {
         try { await restoreUserProgress(b.dataset.restoreUser);
           state.notice = "Backup থেকে restore হয়েছে।"; state.users = null;
         } catch (e) { state.error = "Restore হয়নি: " + (e.message || e); }
-        render();
-      }));
-    document.getElementById("course-publish-toggle")?.addEventListener("click", async (e) => {
-      e.target.disabled = true;
-      try { await setCoursePublished(!state.coursePublished);
-        state.coursePublished = !state.coursePublished;
-        state.notice = state.coursePublished
-          ? "Netzwerk course সবার জন্য publish হয়েছে।"
-          : "Netzwerk course unpublish হয়েছে — এখন private।";
-      } catch (err) { state.error = "হয়নি: " + (err.message || err); }
-      render();
-    });
-    app.querySelectorAll("[data-course-approve],[data-course-reject]").forEach((b) =>
-      b.addEventListener("click", async () => {
-        b.disabled = true;
-        const uid = b.dataset.courseApprove || b.dataset.courseReject;
-        try { await setCourseAccess(uid, Boolean(b.dataset.courseApprove));
-          state.notice = b.dataset.courseApprove
-            ? "Netzwerk access দেওয়া হয়েছে।" : "Netzwerk access সরানো হয়েছে।";
-          state.users = null;
-        } catch (e) { state.error = "হয়নি: " + (e.message || e); }
         render();
       }));
     app.querySelectorAll("[data-copy-email]").forEach((b) =>

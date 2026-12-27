@@ -9,7 +9,7 @@ import {
   resetPassword, signOutUser, loadProgress, saveProgress,
   resendVerification, checkEmailVerified, needsEmailVerification, isEstablishedProgress,
   publishLeaderboard, fetchLeaderboard,
-  lookupUsername, claimUsername, releaseUsername, listAnnouncements, getCourseAccess, requestCourseAccess, getCoursePublished,
+  lookupUsername, claimUsername, releaseUsername, listAnnouncements,
 } from "./auth.js";
 import {
   normalizeUsername, usernameProblem, suggestUsername,
@@ -3029,7 +3029,8 @@ function renderDailyControls() {
 // while rising up, staggered one after another. Header/bottom nav are
 // outside the tab pages and never move. Reduced-motion: instant.
 const TAB_ORDER = ["home", "path", "practice", "library", "grammar", "progress", "settings"];
-let currentTab = "home";
+let currentTab = TAB_ORDER.includes(location.hash.replace("#", ""))
+  ? location.hash.replace("#", "") : "home";
 
 function navBars() {
   return [document.querySelector(".tabs"), document.querySelector(".bottom-nav")].filter(Boolean);
@@ -3100,6 +3101,8 @@ function staggerIn(page) {
 function switchTab(name) {
   const changed = name !== currentTab;
   currentTab = name;
+  if (location.hash !== "#" + name)
+    history.replaceState(null, "", "#" + name);
   document.querySelectorAll(".tab").forEach((t) =>
     t.classList.toggle("active", t.dataset.tab === name));
   document.querySelectorAll(".tab-page").forEach((p) =>
@@ -3144,6 +3147,12 @@ function show(viewId) {
   }
   if (!already) animateIn($(viewId), "view-enter");
   if (viewId === "app-view") {
+    document.querySelectorAll(".tab").forEach((t) =>
+      t.classList.toggle("active", t.dataset.tab === currentTab));
+    document.querySelectorAll(".tab-page").forEach((pg) =>
+      pg.classList.toggle("hidden", pg.id !== "tab-" + currentTab));
+    if (currentTab === "path") renderPath();
+    if (currentTab === "grammar") renderGrammar();
     // Navs were display:none until now; place pills without sliding.
     requestAnimationFrame(() => positionIndicators(false));
     if (!already) staggerIn($("tab-" + currentTab));
@@ -5886,30 +5895,50 @@ function pathNodeLabel(node) {
     : `${meta.icon} ${meta.label}`;
 }
 
-let pathSeries = "tia"; // "tia" | "netzwerk" (private, admin-granted)
-let netzwerkAccess = null; let netzwerkStatus = ""; let netzwerkVisuals = null;
-let nwKapitel = Math.min(12, Math.max(1, Number(localStorage.getItem("dw-nw-kapitel") || 1) || 1));
-let nwChapters = null; // all A1 chapters, lazy-loaded with the course
-async function loadNwChapters() {
-  if (nwChapters) return nwChapters;
-  const parts = await Promise.all([
-    import("./nw-a1-k2-k4.js").then(m => m.NW_A1_K2_K4).catch(() => []),
-    import("./nw-a1-k5-k7.js").then(m => m.NW_A1_K5_K7).catch(() => []),
-    import("./nw-a1-k8-k10.js").then(m => m.NW_A1_K8_K10).catch(() => []),
-    import("./nw-a1-k11-k12.js").then(m => m.NW_A1_K11_K12).catch(() => []),
-  ]);
-  nwChapters = [NETZWERK_A1_K1, ...parts.flat()].sort((a, b) => a.kapitel - b.kapitel);
-  return nwChapters;
+let pathSeries = "tia"; // "tia" | "netzwerk" (open course, no access gate)
+let netzwerkVisuals = null;
+let nwLevel = ["A1", "A2", "B1"].includes(localStorage.getItem("dw-nw-level"))
+  ? localStorage.getItem("dw-nw-level") : "A1";
+const nwKapitelOf = (level) => Math.min(12, Math.max(1,
+  Number(localStorage.getItem("dw-nw-kapitel-" + level.toLowerCase()) ||
+    (level === "A1" ? localStorage.getItem("dw-nw-kapitel") : 1) || 1) || 1));
+let nwKapitel = nwKapitelOf(nwLevel);
+const nwChaptersByLevel = {}; // lazy-loaded per level with the course
+async function loadNwChapters(level) {
+  if (nwChaptersByLevel[level]) return nwChaptersByLevel[level];
+  const files = level === "A2"
+    ? [["./nw-a2-k1-k3.js", "NW_A2_K1_K3"], ["./nw-a2-k4-k6.js", "NW_A2_K4_K6"],
+       ["./nw-a2-k7-k9.js", "NW_A2_K7_K9"], ["./nw-a2-k10-k12.js", "NW_A2_K10_K12"]]
+    : [["./nw-a1-k2-k4.js", "NW_A1_K2_K4"], ["./nw-a1-k5-k7.js", "NW_A1_K5_K7"],
+       ["./nw-a1-k8-k10.js", "NW_A1_K8_K10"], ["./nw-a1-k11-k12.js", "NW_A1_K11_K12"]];
+  const parts = await Promise.all(files.map(([f, name]) =>
+    import(f).then(m => m[name] || []).catch(() => [])));
+  const chapters = (level === "A1" ? [NETZWERK_A1_K1, ...parts.flat()] : parts.flat())
+    .sort((a, b) => a.kapitel - b.kapitel);
+  nwChaptersByLevel[level] = chapters;
+  return chapters;
 }
 function seriesSelectorHtml() {
   return `<div class="grammar-levels path-levels" role="tablist" aria-label="Course series">
     <button class="grammar-level-btn${pathSeries === "tia" ? " active" : ""}" data-path-series="tia" type="button">Deutsch Tia</button>
-    <button class="grammar-level-btn${pathSeries === "netzwerk" ? " active" : ""}" data-path-series="netzwerk" type="button">Netzwerk neu 🔒</button>
+    <button class="grammar-level-btn${pathSeries === "netzwerk" ? " active" : ""}" data-path-series="netzwerk" type="button">Netzwerk neu</button>
   </div>`;
+}
+function nwLevelSelectorHtml() {
+  const meta = [["A1", "১২ Kapitel · তৈরি"], ["A2", "১২ Kapitel · তৈরি"], ["B1", "Coming soon"]];
+  return `<div class="nw-level-row" role="tablist" aria-label="Netzwerk level বাছো">${meta.map(([lv, sub]) =>
+    `<button class="nw-level-btn${nwLevel === lv ? " active" : ""}" type="button" role="tab"
+      aria-selected="${nwLevel === lv}" data-nw-level="${lv}"><strong>${lv}</strong><small>${sub}</small></button>`).join("")}</div>`;
 }
 function wireSeriesSelector(box) {
   box.querySelectorAll("[data-path-series]").forEach((b) =>
     b.addEventListener("click", () => { pathSeries = b.dataset.pathSeries; renderPath(); }));
+  box.querySelectorAll("[data-nw-level]").forEach((b) =>
+    b.addEventListener("click", () => {
+      nwLevel = b.dataset.nwLevel; nwKapitel = nwKapitelOf(nwLevel);
+      try { localStorage.setItem("dw-nw-level", nwLevel); } catch {}
+      delete box.dataset.nwOpen; renderNetzwerkPath(box);
+    }));
 }
 
 
@@ -5977,9 +6006,102 @@ function nwSummaryHtml(l) {
     ? `<ul class="nw-grammar-notes">${l.grammarNotes.map(([t, x]) => `<li><strong>${esc(t)}</strong><span>${esc(x)}</span></li>`).join("")}</ul>` : "";
   return `<div class="nw-summary"><div class="nw-summary-grid">${groups}</div>${grammar}${verbs}</div>`;
 }
+// Grammar detail box (orange contrast section): when a lesson teaches
+// a named grammar point, spell the rule out in detail in Bengali --
+// form, word order, common mistake -- instead of one thin line.
+const NW_GRAMMAR_DETAILS = [
+  [/Imperativ/i, "Imperativ — বিস্তারিত", [
+    "du (তুমি): verb-এর মূল রূপ, ending নেই, du শব্দটাও নেই — Komm! Lern! Mach Sport!",
+    "ihr (তোমরা): ihr-রূপটাই, pronoun ছাড়া — Kommt! Lernt! Macht Sport!",
+    "Sie (আপনি): infinitive + Sie — Kommen Sie! Lernen Sie! Machen Sie Sport!",
+    "Separable verb-এর prefix শেষে যায়: Steh auf! Ruf mich an! Stehen Sie auf!",
+    "e → i/ie বদল থাকে: Gib! Nimm! Lies! কিন্তু a → ä বদল থাকে না: Fahr! Schlaf gut!",
+    "sein অনিয়মিত: Sei ruhig! Seid leise! Seien Sie bitte ruhig!",
+    "নরম করতে bitte যোগ করো: Komm bitte her! Warten Sie bitte einen Moment!",
+    "ভুল যেটা হয়: du-এর সঙ্গে -st রাখা (Kommst!) — Imperativ-এ ending কেটে ফেলো।"]],
+  [/Perfekt/i, "Perfekt — বিস্তারিত", [
+    "গঠন: haben/sein (present রূপ) + Partizip II সবার শেষে — Ich habe gestern gelernt.",
+    "বেশিরভাগ verb-এ haben; যাওয়া/আসা/হওয়া জাতীয় নড়াচড়া ও অবস্থা বদলে sein — Ich bin gefahren.",
+    "Partizip II: ge- + মূল + -t (gelernt, gemacht); অনিয়মিত হলে -en (gefahren, gesehen)।",
+    "-ieren verb-এ ge- নেই: studiert, telefoniert। inseparable prefix-এও ge- নেই: bekommen, verstanden।",
+    "Separable verb-এ ge- মাঝখানে: aufgestanden, eingekauft।",
+    "কথা বলায় অতীত মানেই প্রায় সবসময় Perfekt; Präteritum মূলত লেখায় আর war/hatte/konnte-তে।"]],
+  [/Präteritum/i, "Präteritum — বিস্তারিত", [
+    "sein → war, haben → hatte, modal verb: konnte, musste, wollte, durfte, sollte।",
+    "কথা বলায় এই কয়টাই Präteritum-এ বলা হয়; বাকি verb-এ Perfekt ব্যবহার করো।",
+    "লেখা গল্প/খবরে সব verb Präteritum হতে পারে: Er ging nach Hause und schlief."]],
+  [/Nebensatz|weil|dass|wenn|als/i, "Nebensatz — বিস্তারিত", [
+    "weil (কারণ), dass (যে), wenn (যখন/যদি), als (যখন, অতীতে একবার) — এদের পরে verb সবার শেষে যায়।",
+    "Ich lerne Deutsch, weil ich in Deutschland arbeiten möchte. — möchte শেষে।",
+    "Nebensatz আগে এলে মূল বাক্যে verb দ্বিতীয় জায়গায়: Weil ich müde bin, gehe ich ins Bett.",
+    "Separable verb Nebensatz-এ জোড়া লেগে শেষে: …, weil ich um 6 Uhr aufstehe।"]],
+  [/Komparativ|Superlativ/i, "Komparativ / Superlativ — বিস্তারিত", [
+    "Komparativ: adjective + -er + als — Berlin ist größer als Dhaka. (than = als)",
+    "সমান হলে so … wie: Er ist so groß wie ich. (as … as = so … wie)",
+    "Superlativ: am + adjective + -sten — am größten, am schnellsten, am besten।",
+    "অনিয়মিত: gut → besser → am besten; viel → mehr → am meisten; gern → lieber → am liebsten।",
+    "এক স্বরের adjective-এ প্রায়ই Umlaut: alt → älter, jung → jünger, groß → größer।"]],
+  [/reflexiv/i, "Reflexive Verben — বিস্তারিত", [
+    "নিজের দিকে ফেরা কাজ: sich freuen, sich treffen, sich waschen।",
+    "Pronoun: mich, dich, sich, uns, euch, sich — Ich freue mich. Wir treffen uns.",
+    "কিছু verb-এ Dativ: Ich wasche mir die Hände. (mir, কারণ Hände Akkusativ)",
+    "Nebensatz-এ reflexive pronoun subject-এর পরেই থাকে, verb শেষে: …, weil ich mich freue।"]],
+  [/Wechselpräposition/i, "Wechselpräpositionen — বিস্তারিত", [
+    "in, an, auf, vor, hinter, neben, unter, über, zwischen — এই নয়টা দুই case নেয়।",
+    "Wo? (কোথায় আছে, স্থির) → Dativ: Das Buch liegt auf dem Tisch.",
+    "Wohin? (কোথায় রাখছো/যাচ্ছে, নড়াচড়া) → Akkusativ: Ich lege das Buch auf den Tisch.",
+    "স্থির verb: liegen, stehen, sitzen, hängen + Dativ। নড়াচড়ার verb: legen, stellen, setzen, hängen + Akkusativ।"]],
+  [/Konjunktiv|würde|könnte|sollte/i, "Konjunktiv II — বিস্তারিত", [
+    "ভদ্র অনুরোধ: Könnten Sie mir helfen? (আপনি কি সাহায্য করতে পারবেন?)",
+    "পরামর্শ: Du solltest mehr schlafen. Man sollte Pausen machen.",
+    "ইচ্ছা/কল্পনা: Ich würde gern in Berlin wohnen. Ich hätte gern einen Kaffee.",
+    "würde + infinitive শেষে; hätte/wäre মুখস্থ রূপ: Wenn ich Zeit hätte, würde ich reisen."]],
+  [/Relativsatz|Relativsätze/i, "Relativsätze — বিস্তারিত", [
+    "কোনটা বোঝাতে: Der Mann, der dort steht, ist mein Lehrer. (der = যিনি)",
+    "Relativpronomen আগের noun-এর gender/number মানে, কিন্তু case হয় নিজের বাক্যের কাজ অনুযায়ী।",
+    "Nominativ: der/die/das/die। Akkusativ: den/die/das/die — Das Buch, das ich lese, ist gut.",
+    "Verb সবার শেষে: …, die ich gestern gekauft habe।"]],
+  [/Dativ/i, "Dativ — বিস্তারিত", [
+    "কাকে/কার জন্য: Ich gebe dem Mann das Buch. (dem Mann = কাকে)",
+    "Article: der → dem, die → der, das → dem, plural → den (+ noun-এ -n, যদি না থাকে)।",
+    "Pronoun: mir, dir, ihm, ihr, uns, euch, ihnen/Ihnen।",
+    "সবসময় Dativ preposition: mit, nach, bei, seit, von, zu, aus, gegenüber।",
+    "Dativ verb: helfen, danken, gefallen, gehören, antworten — Ich helfe dir."]],
+  [/Akkusativ/i, "Akkusativ — বিস্তারিত", [
+    "কী/কাকে (সরাসরি object): Ich sehe den Mann. Ich kaufe einen Apfel.",
+    "শুধু masculine বদলায়: der → den, ein → einen, mein → meinen। die/das/plural একই থাকে।",
+    "Pronoun: mich, dich, ihn, sie, es, uns, euch, sie/Sie।",
+    "সবসময় Akkusativ preposition: durch, für, gegen, ohne, um।"]],
+];
+function nwGrammarDetailHtml(l) {
+  const text = `${l.title || ""} ${l.explain || ""}`;
+  const hit = NW_GRAMMAR_DETAILS.find(([re]) => re.test(text));
+  if (!hit) return "";
+  return `<div class="nw-grammar-detail"><h6>🟠 ${esc(hit[1])}</h6>
+    <ul>${hit[2].map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+}
+// "Gut zu wissen" (জেনে রাখো) orange contrast callout: the one thing
+// to carry away from the lesson, with orange arrow focus markers.
+function nwGutZuWissenHtml(l) {
+  const points = [];
+  if ((l.canDo || []).length) points.push(l.canDo[0]);
+  const w = (l.words || []).slice(0, 3).map(([de, b]) => `${de} = ${b}`).join(" · ");
+  if (w) points.push("মুখস্থ রাখো: " + w);
+  if ((l.examples || []).length) points.push("নিজের বাক্যে বলো: " + l.examples[0][0]);
+  if (!points.length) return "";
+  return `<aside class="nw-gut-zu-wissen"><h6>💡 Gut zu wissen <span>(জেনে রাখো)</span></h6>
+    <ul>${points.map(x => `<li>${esc(x)}</li>`).join("")}</ul></aside>`;
+}
 function nwGameHtml(l, i) {
   return (l.games || []).map((g, gi) => {
-    const head = `<header class="nw-game-head"><span class="nw-game-badge">অনুশীলনী ${bn(gi + 1)}</span><h6>${esc(g.title)}</h6>${g.instruction ? `<p>${esc(g.instruction)}</p>` : ""}</header>`;
+    const isListen = g.type === "listen" && (g.items || []).length;
+    const head = `<header class="nw-game-head"><span class="nw-game-badge">অনুশীলনী ${bn(gi + 1)}</span>
+      <div class="nw-game-title-row">${isListen
+        ? `<button class="nw-audio-sign" type="button" data-speak-text="${esc(g.items[0].say)}" data-nw-listen-play="${i}-${gi}-0" title="Audio চালাও" aria-label="Audio চালাও"><span aria-hidden="true">🎧</span></button>`
+        : ""}<h6>${esc(g.title)}</h6></div>
+      ${isListen
+        ? `<p class="nw-instruction">Hören Sie und wählen Sie. <span>(শুনে ঠিক option guess করো।)</span></p>`
+        : g.instruction ? `<p>${esc(g.instruction)}</p>` : ""}</header>`;
     let body = "";
     if (g.type === "match") {
       body = `<div class="nw-match-list">${g.left.map((left, li) => `<div class="nw-match-row"><strong>${esc(left)}</strong><select data-nw-match="${i}-${gi}-${li}" aria-label="${esc(left)}"><option value="">— বাছো —</option>${nwShuffled(g.right).map(([r, ri]) => `<option value="${ri}">${esc(r)}</option>`).join("")}</select><span class="nw-fb" data-nw-match-fb="${i}-${gi}-${li}"></span></div>`).join("")}</div>`;
@@ -5995,8 +6117,9 @@ function nwGameHtml(l, i) {
       // screen-reader users before they listen. Here aria-label/title
       // say only "শোনো"; the text lives in data-speak-text for playback.
       body = `<div class="nw-listen-list">${g.items.map((it, li2) => `<div class="nw-listen-card">
-        <p><button class="speak-btn" data-speak-text="${esc(it.say)}" type="button" title="শোনো" aria-label="শোনো"><span aria-hidden="true">🔊</span></button> <strong>${esc(it.q)}</strong></p>
-        <div class="nw-choice-row">${nwShuffled(it.options).map(([o, oi]) => `<button class="nw-choice" type="button" data-nw-listen="${i}-${gi}-${li2}-${oi}">${esc(o)}</button>`).join("")}</div>
+        <p class="nw-listen-q"><button class="nw-listen-play" data-speak-text="${esc(it.say)}" data-nw-listen-play="${i}-${gi}-${li2}" type="button" title="Audio শোনো" aria-label="Audio শোনো"><span aria-hidden="true">🎧</span> Audio শোনো</button> <strong>${esc(it.q)}</strong></p>
+        <small class="nw-listen-hint">আগে audio শোনো, তারপর option guess করো। দরকার হলে আবার শোনো।</small>
+        <div class="nw-choice-row">${nwShuffled(it.options).map(([o, oi]) => `<button class="nw-choice" type="button" disabled data-nw-listen="${i}-${gi}-${li2}-${oi}">${esc(o)}</button>`).join("")}</div>
         <span class="nw-fb" data-nw-listen-fb="${i}-${gi}-${li2}"></span></div>`).join("")}</div>`;
     } else if (g.type === "speak") {
       body = `<ol class="nw-speak-list">${(g.items || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
@@ -6015,11 +6138,17 @@ function nwMediaHtml(l, i) {
   if (!media.length) return "";
   const icon = { audio: "🎧", video: "🎬", html: "✏️", link: "🌐" };
   const label = { audio: "Audio", video: "Video", html: "Exercise", link: "Exercise" };
+  const instruction = {
+    audio: "Hören Sie genau zu. (মন দিয়ে শোনো, তারপর কাজটা করো।)",
+    video: "Sehen Sie das Video und markieren Sie. (Video দেখে mark করো।)",
+    html: "Üben Sie online. (Online অনুশীলন করো।)",
+    link: "Üben Sie online. (Online অনুশীলন করো।)",
+  };
   return `<div class="nw-media">
     <p class="nw-media-note">সব এই পেজের ভিতরেই চলবে — বাইরে যেতে হবে না। একটা একটা করে চালাও।</p>
     <div class="nw-media-list">${media.map((m, mi) => `<button class="nw-media-btn" type="button" data-nw-media="${i}-${mi}">
       <span class="nw-media-icon" aria-hidden="true">${icon[m.type] || "▶️"}</span>
-      <span class="nw-media-text"><strong>${esc(m.title)}</strong><small>${esc(m.desc || "")}</small></span>
+      <span class="nw-media-text"><strong>${esc(m.title)}</strong><small>${esc(m.desc || "")}</small><small class="nw-instruction">${esc(instruction[m.type] || "")}</small></span>
       <span class="nw-media-kind">${label[m.type] || "Media"}</span></button>`).join("")}</div>
     <div class="nw-media-player" data-nw-media-player="${i}"></div></div>`;
 }
@@ -6165,49 +6294,200 @@ function nwFbMark(el, ok, text) {
   const row = el.closest(".nw-match-row, .nw-check-row, .nw-fill-row, td");
   if (row) { row.classList.toggle("is-right", ok); row.classList.toggle("is-wrong", !ok); }
 }
-async function renderNetzwerkPath(box) {
-  box.innerHTML = seriesSelectorHtml() + `<p class="muted">Access check হচ্ছে…</p>`;
-  wireSeriesSelector(box);
-  const uid = user && user.uid;
-  if (netzwerkAccess === null && uid) {
-    try { const [a, published] = await Promise.all([
-        getCourseAccess(uid), getCoursePublished().catch(() => false)]);
-      netzwerkAccess = Boolean(a.netzwerk) || published;
-      netzwerkStatus = a.status || ""; }
-    catch { netzwerkAccess = false; }
+// Kapitel selector slider bar: drag the bar (or drag the row itself
+// with mouse/pen, swipe on touch, wheel on desktop) to scroll the
+// 12 Kapitel buttons. Click after a real drag is suppressed so a
+// scroll never accidentally opens a Kapitel.
+function nwWireKapitelSlider(box) {
+  const row = box.querySelector(".nw-kapitel-row");
+  const bar = box.querySelector(".nw-kapitel-slider");
+  if (!row || !bar) return;
+  const max = () => Math.max(0, row.scrollWidth - row.clientWidth);
+  const syncBar = () => {
+    const m = max();
+    bar.disabled = m <= 0;
+    bar.value = m ? String(Math.round(row.scrollLeft / m * 1000)) : "0";
+    bar.style.setProperty("--nw-slider-fill", (m ? row.scrollLeft / m * 100 : 0) + "%");
+  };
+  row.addEventListener("scroll", syncBar, { passive: true });
+  bar.addEventListener("input", () => { row.scrollLeft = Number(bar.value) / 1000 * max(); });
+  let drag = null, dragged = false;
+  row.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" || e.button > 0) return;
+    drag = { x: e.clientX, left: row.scrollLeft }; dragged = false;
+    row.classList.add("is-dragging");
+  });
+  row.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 6) dragged = true;
+    if (dragged) row.scrollLeft = drag.left - dx;
+  });
+  const endDrag = () => { drag = null; row.classList.remove("is-dragging"); };
+  row.addEventListener("pointerup", endDrag);
+  row.addEventListener("pointercancel", endDrag);
+  row.addEventListener("pointerleave", endDrag);
+  row.addEventListener("click", (e) => {
+    if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false; }
+  }, true);
+  row.addEventListener("wheel", (e) => {
+    if (max() <= 0 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault(); row.scrollLeft += e.deltaY;
+  }, { passive: false });
+  syncBar();
+  requestAnimationFrame(syncBar);
+}
+// Instant translator in the course top bar: paste/type a word and the
+// meaning opens in a popup over the chapter -- the student never
+// leaves the lesson. Local list first (German/Bengali/English/
+// Banglish + conjugated forms via searchWords), AI dictionary as
+// fallback for words outside the list.
+let nwTranslatorQuery = "";
+function nwTranslatorHtml() {
+  return `<div class="nw-translator" role="search">
+    <span class="nw-translator-icon" aria-hidden="true">🔍</span>
+    <input class="nw-translator-input" type="search" autocomplete="off"
+      placeholder="Word paste করো — অর্থ এখানেই দেখাবে" aria-label="Instant translator"
+      value="${esc(nwTranslatorQuery)}">
+    <button class="nw-translator-btn" type="button">অর্থ দেখো</button>
+    <div class="nw-translator-suggest" hidden></div>
+  </div>`;
+}
+function nwTranslatorCardHtml(w) {
+  return `<article class="nw-translator-card">
+    <div class="nw-translator-word">${w.article ? `<span class="art ${esc(w.article)}">${esc(w.article)}</span> ` : ""}<strong>${esc(displayWord(w))}</strong>
+      ${speakBtn(w.article ? `${w.article} ${w.word}` : w.word)}
+      <span class="nw-translator-level">${esc(w.level || "")}</span></div>
+    <p class="nw-translator-meaning">${esc(w.meaning || "")}</p>
+    ${w.english ? `<p class="nw-translator-english">EN: ${esc(w.english)}</p>` : ""}
+    ${w.plural && w.plural !== "—" ? `<p class="nw-translator-meta">Plural: ${esc(w.plural)}</p>` : ""}
+    ${w.example ? `<p class="nw-translator-example">${esc(w.example)} ${speakBtn(w.example)}<br><small>${esc(w.exampleBn || "")}</small></p>` : ""}
+  </article>`;
+}
+function openNwTranslatorPopup(html, trigger) {
+  document.querySelector(".nw-translator-popup")?.remove();
+  const overlay = document.createElement("div");
+  overlay.className = "nw-translator-popup";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", "শব্দের অর্থ");
+  overlay.innerHTML = `<div class="nw-translator-popup-card">
+    <header><strong>📖 শব্দের অর্থ</strong>
+      <button type="button" class="nw-translator-close" aria-label="বন্ধ করো">✕</button></header>
+    <div class="nw-translator-popup-body">${html}</div>
+    <button type="button" class="btn btn-primary nw-translator-continue">✅ Chapter-এ ফিরো</button>
+  </div>`;
+  document.body.appendChild(overlay);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  const close = () => {
+    overlay.remove(); document.body.style.overflow = prevOverflow;
+    document.removeEventListener("keydown", onKey);
+    trigger?.focus({ preventScroll: true });
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  overlay.querySelector(".nw-translator-close").addEventListener("click", close);
+  overlay.querySelector(".nw-translator-continue").addEventListener("click", close);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+  overlay.querySelector(".nw-translator-close").focus();
+  return overlay;
+}
+async function nwTranslatorLookup(query, trigger) {
+  const q = String(query || "").trim();
+  if (!q) return;
+  nwTranslatorQuery = q;
+  const hits = searchWords(q).slice(0, 3);
+  if (hits.length) {
+    openNwTranslatorPopup(hits.map(nwTranslatorCardHtml).join(""), trigger);
+    return;
   }
-  if (pathSeries !== "netzwerk") return;
-  if (!netzwerkAccess) {
-    box.innerHTML = seriesSelectorHtml() + `<section class="path-unit"><div class="unit-banner"><div>
-      <span class="unit-eyebrow">Private course</span><h3>🔒 Netzwerk neu series</h3>
-      <small>এই course-টা private। নিচে apply করলে admin approve করলে lesson গুলো খুলবে।</small>
-      <p>${netzwerkStatus === "pending"
-        ? "⏳ তোমার আবেদন admin-এর কাছে গেছে, অপেক্ষা করো।"
-        : netzwerkStatus === "rejected"
-          ? "আবেদনটা approve হয়নি। আবার apply করতে পারো।"
-          : ""}</p>
-      ${netzwerkStatus === "pending" ? "" :
-        `<button class="btn btn-primary" type="button" id="nw-apply">✉️ Ask admin — access চাই</button>`}
-      </div></div></section>`;
-    wireSeriesSelector(box);
-    document.getElementById("nw-apply")?.addEventListener("click", async (e) => {
-      e.target.disabled = true;
-      try { await requestCourseAccess(uid); netzwerkStatus = "pending"; }
-      catch { e.target.textContent = "আবার চেষ্টা করো"; e.target.disabled = false; return; }
-      renderPath();
-    });
+  const overlay = openNwTranslatorPopup(
+    `<p class="muted">“${esc(q)}” আমাদের list-এ নেই — Tia AI dictionary-তে খুঁজছে…</p>`, trigger);
+  const body = overlay.querySelector(".nw-translator-popup-body");
+  try {
+    const key = normalizeSearch(q);
+    let result = aiDictCache()[key];
+    if (!result) {
+      if (aiCountToday() >= AI_DAILY_LIMIT) throw new Error("quota");
+      const res = await fetch(window.dwApi ? window.dwApi("/api/ai") : "/api/ai", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dictionary", message: q,
+          context: { level: nwLevel === "B1" ? "A2" : nwLevel, source: "course-translator", answered: true } }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.dictionary) throw new Error(data.error || "fail");
+      bumpAiCount(currentAskOwner());
+      result = data.dictionary;
+      if (result.found) {
+        const all = aiDictCache(); all[key] = result;
+        try { localStorage.setItem("dw-ai-dict-v3", JSON.stringify(all)); } catch {}
+      }
+    }
+    if (!document.contains(overlay)) return;
+    body.innerHTML = result.found
+      ? nwTranslatorCardHtml({ ...result, level: result.level ? result.level + " (আনুমানিক)" : "AI" })
+      : `<p class="muted">“${esc(q)}” খুঁজে পাওয়া গেল না। বানানটা দেখে আবার paste করো।</p>`;
+  } catch {
+    if (document.contains(overlay))
+      body.innerHTML = `<p class="muted">এখন অর্থ আনা গেল না। একটু পরে আবার চেষ্টা করো।</p>`;
+  }
+}
+function nwWireTranslator(box) {
+  const input = box.querySelector(".nw-translator-input");
+  const btn = box.querySelector(".nw-translator-btn");
+  const suggest = box.querySelector(".nw-translator-suggest");
+  if (!input || !btn) return;
+  const go = () => nwTranslatorLookup(input.value, input);
+  btn.addEventListener("click", go);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  input.addEventListener("paste", () => setTimeout(go, 30));
+  input.addEventListener("input", () => {
+    nwTranslatorQuery = input.value;
+    const q = input.value.trim();
+    if (q.length < 2 || !suggest) { if (suggest) suggest.hidden = true; return; }
+    const hits = searchWords(q).slice(0, 5);
+    if (!hits.length) { suggest.hidden = true; return; }
+    suggest.innerHTML = hits.map((w, i) =>
+      `<button type="button" class="nw-translator-suggest-item" data-nw-suggest="${i}">
+        <strong>${w.article ? esc(w.article) + " " : ""}${esc(displayWord(w))}</strong>
+        <span>${esc(w.meaning)}</span><small>${esc(w.level)}</small></button>`).join("");
+    suggest.hidden = false;
+    suggest.querySelectorAll("[data-nw-suggest]").forEach((b) =>
+      b.addEventListener("click", () => {
+        suggest.hidden = true;
+        openNwTranslatorPopup(nwTranslatorCardHtml(hits[Number(b.dataset.nwSuggest)]), input);
+      }));
+  });
+  input.addEventListener("blur", () => setTimeout(() => { if (suggest) suggest.hidden = true; }, 180));
+}
+async function renderNetzwerkPath(box) {
+  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + nwTranslatorHtml() +
+    `<p class="muted">${nwLevel} course load হচ্ছে…</p>`;
+  wireSeriesSelector(box); nwWireTranslator(box);
+  if (nwLevel === "B1") {
+    box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + nwTranslatorHtml() +
+      `<section class="path-unit nw-course"><div class="nw-coming-soon">
+        <span class="nw-coming-badge">B1</span>
+        <h3>Coming soon 🚧</h3>
+        <p>B1 section এখনো বানানো হয়নি। A1 আর A2 শেষ করে আসো — B1 তৈরি হলে এখানেই Kapitel ধরে ধরে পাবে।</p>
+        <button class="btn btn-primary" type="button" data-nw-level="A2">A2 থেকে শুরু করো</button>
+      </div></section>`;
+    wireSeriesSelector(box); nwWireTranslator(box);
     return;
   }
   if (!netzwerkVisuals) { try { netzwerkVisuals = (await import("./netzwerk-visuals.js")).NETZWERK_VISUALS; } catch { netzwerkVisuals = {}; } }
-  const chapters = await loadNwChapters();
+  const chapters = await loadNwChapters(nwLevel);
   const k = chapters.find(c => c.kapitel === nwKapitel) || chapters[0];
   const summaryPage = Math.max(...k.lessons.map(l => l.page));
   const videoPage = summaryPage - 1;
-  const chapterImg = netzwerkVisuals["k" + k.kapitel] || "";
-  const kapitelSelector = `<div class="nw-kapitel-row" role="tablist" aria-label="Kapitel বাছো">${chapters.map(c => {
+  const chapterImg = netzwerkVisuals[(k.level === "A2" ? "a2k" : "k") + k.kapitel] || "";
+  const kapitelSelector = `<div class="nw-kapitel-wrap"><div class="nw-kapitel-row" role="tablist" aria-label="Kapitel বাছো">${chapters.map(c => {
     const cd = c.lessons.filter(l => (progress.netzwerkDone || []).includes(l.id)).length;
     return `<button class="nw-kapitel-btn${c.kapitel === k.kapitel ? " active" : ""}" type="button" role="tab" aria-selected="${c.kapitel === k.kapitel}" data-nw-kapitel="${c.kapitel}">Kapitel ${bn(c.kapitel)}<small>${bn(cd)}/${bn(c.lessons.length)}</small></button>`;
-  }).join("")}</div>`;
+  }).join("")}</div>
+  <input class="nw-kapitel-slider" type="range" min="0" max="1000" step="1" value="0"
+    aria-label="Kapitel selector slider — drag করে scroll করো"></div>`;
   const rawDone = new Set(progress.netzwerkDone || []);
   const legacy = { "nw-a1-k1-l1": "nw-a1-k1-2a", "nw-a1-k1-l3": "nw-a1-k1-7a", "nw-a1-k1-l9": "nw-a1-k1-6a" };
   Object.entries(legacy).forEach(([oldId, newId]) => { if (rawDone.has(oldId)) rawDone.add(newId); });
@@ -6215,8 +6495,8 @@ async function renderNetzwerkPath(box) {
   const openId = box.dataset.nwOpen || "";
   const nextIdx = k.lessons.findIndex(l => !done.has(l.id));
   const pct = Math.round(done.size / k.lessons.length * 100);
-  box.innerHTML = seriesSelectorHtml() + kapitelSelector + `<section class="path-unit nw-course"><div class="unit-banner nw-banner"><div class="nw-banner-main">
-    <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)} · Private course</span><h3>${esc(k.title)}</h3>${chapterImg ? `<figure class="nw-banner-img"><img src="${chapterImg}" alt="${esc(k.title)}" loading="lazy"></figure>` : ""}
+  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + nwTranslatorHtml() + kapitelSelector + `<section class="path-unit nw-course"><div class="unit-banner nw-banner"><div class="nw-banner-main">
+    <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)} · সবার জন্য খোলা</span><h3>${esc(k.title)}</h3>${chapterImg ? `<figure class="nw-banner-img"><img src="${chapterImg}" alt="${esc(k.title)}" loading="lazy"></figure>` : ""}
     <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — সব ধাপ খোলা আছে, serial ধরে আগাও, যেকোনোটা খুলতে পারো।</small>
     <div class="nw-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Kapitel progress"><span style="width:${pct}%"></span></div>
     <div class="nw-goal-chips">${(k.goals || []).map(g => `<span>${esc(g)}</span>`).join("")}</div></div>
@@ -6247,10 +6527,11 @@ async function renderNetzwerkPath(box) {
       ${l.scene ? `<p class="nw-scene"><strong>দৃশ্য:</strong> ${esc(l.scene)}</p>` : ""}
       ${(l.register||[]).length ? `<div class="nw-register-grid">${l.register.map(([t,x])=>`<div class="nw-register-card"><strong>${esc(t)}</strong><p>${esc(x)}</p></div>`).join("")}</div>` : ""}
       ${l.visual ? `<div class="nw-visual-board"><strong>${esc(l.visual.title)}</strong><div>${l.visual.items.map(([de,b])=>`<span><strong>${esc(de)}</strong> <small>${esc(b)}</small></span>`).join("")}</div></div>` : ""}
-      ${nwSec(++secNo, "বুঝে নাও", `<p class="nw-explain">${esc(l.explain)}</p>${nwSummaryHtml(l)}`)}
+      ${nwSec(++secNo, "🟠 Grammar — বুঝে নাও", `<p class="nw-explain">${esc(l.explain)}</p>${nwGrammarDetailHtml(l)}${nwSummaryHtml(l)}`, "nw-sec--grammar")}
       ${nwSec(++secNo, "Dialogue — শুনে শুনে বলো", (l.dialogue||[]).length ? `<div class="nw-dialogue">${l.dialogue.map(([who,de,b])=>`<div class="nw-bubble-row${who==="B"?" is-right":""}"><div class="nw-bubble"><span class="nw-speaker">${esc(who)}</span><p>${esc(de)} ${speakBtn(de)}</p><small>${esc(b)}</small></div></div>`).join("")}</div>` : "")}
       ${nwSec(++secNo, "উদাহরণ", `<div class="nw-example-grid">${l.examples.map(([de,b])=>`<div class="nw-example"><p><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}</p><small>${esc(b)}</small></div>`).join("")}</div>`)}
       ${nwSec(++secNo, "নতুন শব্দ", (l.words||[]).length ? `<div class="nw-word-grid">${l.words.map(([de,b])=>`<div class="nw-word"><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}<small>${esc(b)}</small></div>`).join("")}</div>` : "")}
+      ${nwGutZuWissenHtml(l)}
       ${isVideoPage ? "" : nwSec(++secNo, "শোনো ও দেখো", nwMediaHtml(l,i))}
       ${isVideoPage ? "" : nwSec(++secNo, "নিজে করো", nwGameHtml(l,i))}
       ${nwSec(++secNo, "ঝটপট check", `<div class="nw-practice-list">${l.practice.map((q,qi)=>`<div class="nw-practice"><p><strong>${esc(q.q)}</strong></p><div class="nw-choice-row">${nwShuffled(q.options).map(([o,oi])=>`<button class="nw-choice" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join("")}</div><span class="nw-fb" data-nw-feedback="${i}-${qi}" aria-live="polite"></span></div>`).join("")}</div>`)}
@@ -6268,12 +6549,13 @@ async function renderNetzwerkPath(box) {
       ${nwRoadmapHtml(k, l.id, done, nextIdx >= 0 ? k.lessons[nextIdx].id : "")}
       ${lessonBody}</article>`:""}`;
     }).join("")}</div></section>`;
-  wireSeriesSelector(box);
+  wireSeriesSelector(box); nwWireTranslator(box);
   const activeKap = box.querySelector(".nw-kapitel-btn.active");
   if (activeKap) activeKap.parentElement.scrollLeft = Math.max(0, activeKap.offsetLeft - 24);
+  nwWireKapitelSlider(box);
   box.querySelectorAll("[data-nw-kapitel]").forEach(b => b.addEventListener("click", () => {
     nwKapitel = Number(b.dataset.nwKapitel);
-    try { localStorage.setItem("dw-nw-kapitel", String(nwKapitel)); } catch {}
+    try { localStorage.setItem("dw-nw-kapitel-" + nwLevel.toLowerCase(), String(nwKapitel)); } catch {}
     delete box.dataset.nwOpen; renderNetzwerkPath(box);
   }));
   box.querySelectorAll("[data-nw-node]").forEach(b=>b.addEventListener("click",()=>{
@@ -6378,6 +6660,14 @@ async function renderNetzwerkPath(box) {
       nwChoiceFeedback(b, oi === q.answer,
         box.querySelector(`[data-nw-feedback="${li}-${qi}"]`),
         " ✅ ঠিক!", " ❌ আবার ভাবো");
+    }));
+  box.querySelectorAll("[data-nw-listen-play]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const card = b.closest(".nw-listen-card") ||
+        b.closest(".nw-game")?.querySelector(".nw-listen-card");
+      card?.querySelectorAll("[data-nw-listen]").forEach((o) => { o.disabled = false; });
+      const hint = card?.querySelector(".nw-listen-hint");
+      if (hint) hint.textContent = "এবার guess করো — কোনটা ঠিক?";
     }));
   box.querySelectorAll("[data-nw-listen]").forEach((b) =>
     b.addEventListener("click", () => {
@@ -7935,10 +8225,20 @@ function wireSetup() {
   });
 }
 
+window.addEventListener("hashchange", () => {
+  const name = location.hash.replace("#", "");
+  if (TAB_ORDER.includes(name) && name !== currentTab && progress?.setupDone)
+    switchTab(name);
+});
+
 // ---------- Tabs & settings ----------
 function wireApp() {
   document.querySelectorAll(".tab").forEach((tab) => {
-    tab.addEventListener("click", () => {
+    tab.addEventListener("click", (e) => {
+      // Real hrefs (#home, #path, ...): Ctrl/Cmd/Shift/middle click
+      // opens that tab in a new browser tab, untouched by us.
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button === 1) return;
+      e.preventDefault();
       if (progress && !progress.setupDone) { show("setup-view"); return; }
       if (tab.dataset.tab === "library") { openLibrary(); return; }
       switchTab(tab.dataset.tab);
