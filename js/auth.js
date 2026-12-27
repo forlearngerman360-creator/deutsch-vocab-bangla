@@ -1114,3 +1114,34 @@ export async function restoreUserProgress(uid) {
   });
   return restored;
 }
+
+// ---------- Private course access (admin-granted, per user) ----------
+// courseAccess/{uid} = { netzwerk: true, grantedAt }. Read: owner or
+// admin. Write: fresh admin only (rules) — users cannot self-grant.
+export async function getCourseAccess(uid) {
+  if (!FIREBASE_MODE || !uid) return {};
+  const { db, fsMod } = await loadFirebase();
+  const snap = await fsMod.getDoc(fsMod.doc(db, "courseAccess", uid));
+  return snap.exists() ? (snap.data() || {}) : {};
+}
+export async function setCourseAccess(uid, netzwerk) {
+  const { db, fsMod } = await loadFirebase();
+  await fsMod.setDoc(fsMod.doc(db, "courseAccess", uid),
+    { netzwerk: Boolean(netzwerk),
+      status: netzwerk ? "approved" : "rejected",
+      grantedAt: Date.now() }, { merge: true });
+}
+export async function requestCourseAccess(uid) {
+  const { db, fsMod } = await loadFirebase();
+  await fsMod.setDoc(fsMod.doc(db, "courseAccess", uid),
+    { netzwerk: false, status: "pending", requestedAt: Date.now() },
+    { merge: true });
+}
+export async function listCourseAccess() {
+  if (!FIREBASE_MODE) return {};
+  const { db, fsMod } = await loadFirebase();
+  const snap = await fsMod.getDocs(fsMod.collection(db, "courseAccess"));
+  const out = {};
+  snap.docs.forEach((d) => { out[d.id] = d.data() || {}; });
+  return out;
+}

@@ -78,6 +78,21 @@ service cloud.firestore {
                  '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+$'));
     }
 
+    match /courseAccess/{uid} {
+      allow read: if request.auth != null
+        && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow write: if (isFreshAdmin()
+          && request.resource.data.keys()
+               .hasOnly(['netzwerk', 'status', 'grantedAt', 'requestedAt'])
+          && request.resource.data.netzwerk is bool)
+        || (request.auth != null && request.auth.uid == uid
+          && request.resource.data.netzwerk == false
+          && request.resource.data.status == 'pending'
+          && request.resource.data.keys()
+               .hasOnly(['netzwerk', 'status', 'requestedAt', 'grantedAt']));
+    }
+
     match /users/{uid} {
       // Owner reads own doc; fresh admin may list/read all user docs
       // (Users tab: email list for announcements). Email field, when

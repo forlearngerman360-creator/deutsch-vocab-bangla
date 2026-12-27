@@ -2,13 +2,14 @@ import { WORDS, LEVELS } from "./data.js";
 import { COURSE } from "./course.js";
 import { COURSE_A2 } from "./course-a2.js";
 import { COURSE_B1 } from "./course-b1.js";
+import { NETZWERK_A1_K1 } from "./netzwerk-course.js";
 import { GRAMMAR, GRAMMAR_LEVELS, GRAMMAR_COMING_SOON } from "./grammar.js";
 import {
   FIREBASE_MODE, initAuth, signUp, signIn, signInGoogle, linkPassword,
   resetPassword, signOutUser, loadProgress, saveProgress,
   resendVerification, checkEmailVerified, needsEmailVerification, isEstablishedProgress,
   publishLeaderboard, fetchLeaderboard,
-  lookupUsername, claimUsername, releaseUsername, listAnnouncements,
+  lookupUsername, claimUsername, releaseUsername, listAnnouncements, getCourseAccess, requestCourseAccess,
 } from "./auth.js";
 import {
   normalizeUsername, usernameProblem, suggestUsername,
@@ -5885,10 +5886,92 @@ function pathNodeLabel(node) {
     : `${meta.icon} ${meta.label}`;
 }
 
+let pathSeries = "tia"; // "tia" | "netzwerk" (private, admin-granted)
+let netzwerkAccess = null; let netzwerkStatus = "";
+function seriesSelectorHtml() {
+  return `<div class="grammar-levels path-levels" role="tablist" aria-label="Course series">
+    <button class="grammar-level-btn${pathSeries === "tia" ? " active" : ""}" data-path-series="tia" type="button">Deutsch Tia</button>
+    <button class="grammar-level-btn${pathSeries === "netzwerk" ? " active" : ""}" data-path-series="netzwerk" type="button">Netzwerk neu 🔒</button>
+  </div>`;
+}
+function wireSeriesSelector(box) {
+  box.querySelectorAll("[data-path-series]").forEach((b) =>
+    b.addEventListener("click", () => { pathSeries = b.dataset.pathSeries; renderPath(); }));
+}
+async function renderNetzwerkPath(box) {
+  box.innerHTML = seriesSelectorHtml() + `<p class="muted">Access check হচ্ছে…</p>`;
+  wireSeriesSelector(box);
+  const uid = user && user.uid;
+  if (netzwerkAccess === null && uid) {
+    try { const a = await getCourseAccess(uid);
+      netzwerkAccess = Boolean(a.netzwerk); netzwerkStatus = a.status || ""; }
+    catch { netzwerkAccess = false; }
+  }
+  if (pathSeries !== "netzwerk") return;
+  if (!netzwerkAccess) {
+    box.innerHTML = seriesSelectorHtml() + `<section class="path-unit"><div class="unit-banner"><div>
+      <span class="unit-eyebrow">Private course</span><h3>🔒 Netzwerk neu series</h3>
+      <small>এই course-টা private। নিচে apply করলে admin approve করলে lesson গুলো খুলবে।</small>
+      <p>${netzwerkStatus === "pending"
+        ? "⏳ তোমার আবেদন admin-এর কাছে গেছে, অপেক্ষা করো।"
+        : netzwerkStatus === "rejected"
+          ? "আবেদনটা approve হয়নি। আবার apply করতে পারো।"
+          : ""}</p>
+      ${netzwerkStatus === "pending" ? "" :
+        `<button class="btn btn-primary" type="button" id="nw-apply">✉️ Ask admin — access চাই</button>`}
+      </div></div></section>`;
+    wireSeriesSelector(box);
+    document.getElementById("nw-apply")?.addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      try { await requestCourseAccess(uid); netzwerkStatus = "pending"; }
+      catch { e.target.textContent = "আবার চেষ্টা করো"; e.target.disabled = false; return; }
+      renderPath();
+    });
+    return;
+  }
+  const k = NETZWERK_A1_K1;
+  box.innerHTML = seriesSelectorHtml() + `<section class="path-unit"><div class="unit-banner"><div>
+    <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)}</span><h3>${esc(k.title)}</h3>
+    <small>বাংলায় detail explanation, উদাহরণ, শুনে practice — একটা একটা lesson শেষ করো।</small></div></div>
+    ${k.lessons.map((l, i) => `<div class="card" style="margin:12px 0;padding:16px">
+      <h4>Lesson ${bn(i + 1)} · ${esc(l.title)}</h4><p>${esc(l.explain)}</p>
+      ${l.examples.map(([de, b]) => `<p><strong>${esc(de)}</strong><br><small>${esc(b)}</small></p>`).join("")}
+      <p><button class="btn btn-small" type="button" data-nw-audio="${i}">🎧 শোনো (${esc(l.audio.title)})</button>
+      <audio controls preload="none" style="width:100%;margin-top:8px" data-nw-player="${i}"></audio></p>
+      ${l.practice.map((p, qi) => `<div data-nw-q="${i}-${qi}"><p><strong>${esc(p.q)}</strong></p>
+        ${p.options.map((o, oi) => `<button class="btn btn-small" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join(" ")}
+        <span data-nw-feedback="${i}-${qi}"></span></div>`).join("")}
+    </div>`).join("")}</section>`;
+  wireSeriesSelector(box);
+  box.querySelectorAll("[data-nw-audio]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const l = k.lessons[Number(b.dataset.nwAudio)];
+      const player = box.querySelector(`[data-nw-player="${b.dataset.nwAudio}"]`);
+      b.disabled = true; b.textContent = "🎧 Load হচ্ছে…";
+      try {
+        const r = await fetch("https://www.allango.net/api/asset/access/public/" +
+          `${encodeURIComponent(l.audio.type)}/${l.audio.assetId}`);
+        const data = await r.json();
+        const url = data.url || data.streamUrl || data.signedUrl;
+        if (!url) throw new Error("no-url");
+        player.src = url; await player.play();
+        b.textContent = `🎧 শোনো (${l.audio.title})`;
+      } catch { b.textContent = "🎧 আবার চেষ্টা করো"; }
+      b.disabled = false;
+    }));
+  box.querySelectorAll("[data-nw-opt]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const [li, qi, oi] = b.dataset.nwOpt.split("-").map(Number);
+      const p = k.lessons[li].practice[qi];
+      const fb = box.querySelector(`[data-nw-feedback="${li}-${qi}"]`);
+      fb.textContent = oi === p.answer ? " ✅ ঠিক!" : " ❌ আবার ভাবো";
+    }));
+}
 function renderPath() {
   $("tab-path")?.classList.remove("lesson-active");
   const box = $("path-content");
   if (!box || !progress) return;
+  if (pathSeries === "netzwerk") { renderNetzwerkPath(box); return; }
   ensurePathProgress();
   const level = effectivePathLevel();
   const units = pathUnits(level);
@@ -5902,7 +5985,7 @@ function renderPath() {
   const selectorHtml = `<div class="grammar-levels path-levels" role="tablist" aria-label="Learning Path level">
     ${levelCounts.map((c) => `<button class="grammar-level-btn${c.id === level ? " active" : ""}" data-path-level="${c.id}" type="button" role="tab" aria-selected="${c.id === level}">${c.id} <span class="grammar-level-count">${bn(c.done)}/${bn(c.total)}</span></button>`).join("")}
   </div>`;
-  box.innerHTML = selectorHtml + units.map((u) => {
+  box.innerHTML = seriesSelectorHtml() + selectorHtml + units.map((u) => {
     const nodes = u.nodes.map((node) => {
       const stage = node.stageIndex != null ? u.stages[node.stageIndex] : null;
       const stageHead = node.type === "lesson" && stage ? `
@@ -5958,6 +6041,7 @@ function renderPath() {
     const node = unit?.nodes.find((n) => n.id === b.dataset.pathNode);
     if (unit && node) startPathNode(unit, node);
   }));
+  wireSeriesSelector(box);
   box.querySelectorAll("[data-path-level]").forEach((b) =>
     b.addEventListener("click", () => {
       pathLevel = b.dataset.pathLevel;

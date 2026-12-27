@@ -29,7 +29,7 @@ import {
   createShelfBook, deleteShelfBook, listAllShelfEntries,
   listUsernames, putSharedBookMeta, renameSharedBook,
   deleteSharedBookMeta, deletePublicRequest, getFirebaseIdToken,
-  listAllUsers, restoreUserProgress,
+  listAllUsers, restoreUserProgress, listCourseAccess, setCourseAccess,
 } from "./auth.js";
 
 export const ADMIN_EMAIL = "forlearngerman360@gmail.com";
@@ -454,9 +454,11 @@ if (app) {
       state.users = [];
       Promise.all([listAllUsers().catch(() => []),
         listUsernames().catch(() => []),
-        fetchLeaderboard(weekKeyOf(), 500).catch(() => [])])
-        .then(([users, names, board]) => {
-          state.users = mergeAdminUsers(users, names, board);
+        fetchLeaderboard(weekKeyOf(), 500).catch(() => []),
+        listCourseAccess().catch(() => ({}))])
+        .then(([users, names, board, access]) => {
+          state.users = mergeAdminUsers(users, names, board)
+            .map((u) => ({ ...u, course: access[u.uid] || {} }));
           if (!users.length) state.error =
             "User email আনা গেল না — নতুন firestore.rules publish " +
             "করা আছে কিনা check করো।";
@@ -494,6 +496,14 @@ if (app) {
           <div class="meta">${bn(u.learned)} শব্দ · backup ${bn((u.backups||[]).length)}টা</div>
           ${(u.backups||[]).length ? `<button class="btn btn-small" type="button"
             data-restore-user="${esc(u.uid)}">♻️ Restore</button>` : ""}
+          ${u.course && u.course.netzwerk
+            ? `<span class="pill">Netzwerk ✓</span>
+               <button class="btn btn-small" type="button" data-course-reject="${esc(u.uid)}">Access সরাও</button>`
+            : u.course && u.course.status === "pending"
+              ? `<span class="pill">Netzwerk আবেদন ⏳</span>
+                 <button class="btn btn-small" type="button" data-course-approve="${esc(u.uid)}">✅ Approve</button>
+                 <button class="btn btn-small" type="button" data-course-reject="${esc(u.uid)}">❌ Reject</button>`
+              : `<button class="btn btn-small" type="button" data-course-approve="${esc(u.uid)}">Netzwerk access দাও</button>`}
           ${u.email ? `<button class="btn btn-small" type="button"
             data-copy-email="${esc(u.email)}">Copy</button>` : ""}
         </div>`).join("") || `<p class="muted">কোনো user পাওয়া গেল না।</p>`}</div>`;
@@ -646,6 +656,17 @@ if (app) {
         try { await restoreUserProgress(b.dataset.restoreUser);
           state.notice = "Backup থেকে restore হয়েছে।"; state.users = null;
         } catch (e) { state.error = "Restore হয়নি: " + (e.message || e); }
+        render();
+      }));
+    app.querySelectorAll("[data-course-approve],[data-course-reject]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        const uid = b.dataset.courseApprove || b.dataset.courseReject;
+        try { await setCourseAccess(uid, Boolean(b.dataset.courseApprove));
+          state.notice = b.dataset.courseApprove
+            ? "Netzwerk access দেওয়া হয়েছে।" : "Netzwerk access সরানো হয়েছে।";
+          state.users = null;
+        } catch (e) { state.error = "হয়নি: " + (e.message || e); }
         render();
       }));
     app.querySelectorAll("[data-copy-email]").forEach((b) =>
