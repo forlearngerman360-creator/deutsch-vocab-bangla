@@ -5901,10 +5901,23 @@ function wireSeriesSelector(box) {
 
 
 const NW_ART_COLOR = { der: "#2563eb", die: "#dc2626", das: "#059669" };
+// Teaching sections only (examples/words/bridge/summary): article colour
+// is a memory aid there. Quiz options must NEVER use this — the colour
+// itself answers "which one is die?" (Alamin, 2026-12-27). Quiz options
+// render as plain esc() text, and article questions hide the article in
+// the option words themselves (see netzwerk-course.js 1a).
 function nwArtHtml(text) {
   const m = String(text).match(/^(der|die|das)\s+(.+)$/);
   if (!m) return esc(text);
   return `<span style="color:${NW_ART_COLOR[m[1]]};font-weight:800">${m[1]}</span> ${esc(m[2])}`;
+}
+// Quiz options are shuffled at render time, keeping each option's
+// original index for the answer check. The authored data had the
+// correct practice answer in the middle 23/35 times (last only 2/35),
+// so position alone was a giveaway; shuffling kills that pattern for
+// practice, listening, mark and match-dropdown options alike.
+function nwShuffled(options) {
+  return shuffle(options.map((o, oi) => [o, oi]));
 }
 // Generated scene images live in netzwerk-visuals.js; this adds only
 // the task caption / word-bridge cards under the picture.
@@ -5951,17 +5964,21 @@ function nwGameHtml(l, i) {
     const head = `<header class="nw-game-head"><span class="nw-game-badge">অনুশীলনী ${bn(gi + 1)}</span><h6>${esc(g.title)}</h6>${g.instruction ? `<p>${esc(g.instruction)}</p>` : ""}</header>`;
     let body = "";
     if (g.type === "match") {
-      body = `<div class="nw-match-list">${g.left.map((left, li) => `<div class="nw-match-row"><strong>${esc(left)}</strong><select data-nw-match="${i}-${gi}-${li}" aria-label="${esc(left)}"><option value="">— বাছো —</option>${g.right.map((r, ri) => `<option value="${ri}">${esc(r)}</option>`).join("")}</select><span class="nw-fb" data-nw-match-fb="${i}-${gi}-${li}"></span></div>`).join("")}</div>`;
+      body = `<div class="nw-match-list">${g.left.map((left, li) => `<div class="nw-match-row"><strong>${esc(left)}</strong><select data-nw-match="${i}-${gi}-${li}" aria-label="${esc(left)}"><option value="">— বাছো —</option>${nwShuffled(g.right).map(([r, ri]) => `<option value="${ri}">${esc(r)}</option>`).join("")}</select><span class="nw-fb" data-nw-match-fb="${i}-${gi}-${li}"></span></div>`).join("")}</div>`;
     } else if (g.type === "mark") {
-      body = `<div class="nw-option-list">${g.options.map((o, oi) => `<label class="nw-check-row"><input type="checkbox" data-nw-mark="${i}-${gi}-${oi}"><span>${esc(o)}</span><span class="nw-fb" data-nw-mark-fb="${i}-${gi}-${oi}"></span></label>`).join("")}</div>`;
+      body = `<div class="nw-option-list">${nwShuffled(g.options).map(([o, oi]) => `<label class="nw-check-row"><input type="checkbox" data-nw-mark="${i}-${gi}-${oi}"><span>${esc(o)}</span><span class="nw-fb" data-nw-mark-fb="${i}-${gi}-${oi}"></span></label>`).join("")}</div>`;
     } else if (g.type === "fill") {
       body = `<div class="nw-fill-list">${g.items.map(([prompt], fi) => `<p class="nw-fill-row">${esc(prompt).replace("___", `<input data-nw-fill="${i}-${gi}-${fi}" autocomplete="off" placeholder="লেখো" aria-label="ফাঁকা জায়গা ${fi + 1}">`)} <span class="nw-fb" data-nw-fill-fb="${i}-${gi}-${fi}"></span></p>`).join("")}</div>`;
     } else if (g.type === "table") {
       body = `<div class="nw-table-wrap"><table class="nw-table nw-table--input">${g.columns ? `<thead><tr>${g.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>` : ""}<tbody>${g.rows.map((row, ri) => `<tr><th scope="row">${esc(row.label)}</th>${row.cells.map((cell, ci) => `<td><input data-nw-table="${i}-${gi}-${ri}-${ci}" autocomplete="off" placeholder="…" aria-label="${esc(row.label)} ${ci + 1}"><span class="nw-fb" data-nw-table-fb="${i}-${gi}-${ri}-${ci}"></span></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     } else if (g.type === "listen") {
+      // Listening button is hand-built, not speakBtn(): speakBtn puts the
+      // spoken text in aria-label, which would read the answer aloud to
+      // screen-reader users before they listen. Here aria-label/title
+      // say only "শোনো"; the text lives in data-speak-text for playback.
       body = `<div class="nw-listen-list">${g.items.map((it, li2) => `<div class="nw-listen-card">
-        <p>${speakBtn(it.say, "শোনো")} <strong>${esc(it.q)}</strong></p>
-        <div class="nw-choice-row">${it.options.map((o, oi) => `<button class="nw-choice" type="button" data-nw-listen="${i}-${gi}-${li2}-${oi}">${nwArtHtml(o)}</button>`).join("")}</div>
+        <p><button class="speak-btn" data-speak-text="${esc(it.say)}" type="button" title="শোনো" aria-label="শোনো"><span aria-hidden="true">🔊</span></button> <strong>${esc(it.q)}</strong></p>
+        <div class="nw-choice-row">${nwShuffled(it.options).map(([o, oi]) => `<button class="nw-choice" type="button" data-nw-listen="${i}-${gi}-${li2}-${oi}">${esc(o)}</button>`).join("")}</div>
         <span class="nw-fb" data-nw-listen-fb="${i}-${gi}-${li2}"></span></div>`).join("")}</div>`;
     } else if (g.type === "speak") {
       body = `<ol class="nw-speak-list">${(g.items || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
@@ -5989,28 +6006,51 @@ function nwMediaHtml(l, i) {
     <div class="nw-media-player" data-nw-media-player="${i}"></div></div>`;
 }
 
-// Publisher exercises must use the whole lesson width on phones.
-// Do NOT render them at a fixed desktop width and scale down: that made
-// the Wortschatz exercise collapse into a small block at the left on
-// Alamin's phone (2026-12-27). The frame itself is 100% x 100%; the
-// zoom button only expands the visible height.
+// Publisher exercises (Wortschatz üben, Onlineübung) are desktop-width
+// pages. In a phone-width iframe at 100% their stage only fills about
+// half the frame and the right side stays blank/cut (Alamin,
+// 2026-12-27). Same fix as the book reader (fitMediaFrame in
+// books.js): render the frame at desktop design width and scale it so
+// the scaled width equals the wrap width exactly -- content fills the
+// whole frame, no blank right side, nothing cut off. The zoom button
+// steps the scale up (wrap scrolls/pans) for reading; fullscreen and
+// rotation refit via ResizeObserver.
 function nwFitFrame(box) {
   const wrap = box.querySelector(".nw-frame-wrap");
   const frame = box.querySelector(".nw-frame");
   if (!wrap || !frame) return;
+  const DESIGN_W = 860;
   const apply = () => {
-    frame.style.width = "100%";
-    frame.style.height = "100%";
-    frame.style.transform = "none";
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return;
+    const fit = w / DESIGN_W;
+    const zoom = Number(wrap.dataset.zoom || 0);
+    const scale = zoom ? fit * zoom : fit;
+    frame.style.width = DESIGN_W + "px";
+    frame.style.height = Math.round(h / scale) + "px";
+    frame.style.transform = `scale(${scale})`;
+    wrap.classList.toggle("is-zoomed", !!zoom);
   };
   apply();
   requestAnimationFrame(apply);
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(apply);
+    ro.observe(wrap);
+    const mo = new MutationObserver(() => {
+      if (!document.contains(wrap)) { ro.disconnect(); mo.disconnect(); }
+    });
+    mo.observe(box, { childList: true });
+  }
   const zb = box.querySelector(".nw-frame-zoom");
   if (zb) zb.addEventListener("click", () => {
-    const expanded = wrap.classList.toggle("is-expanded");
-    zb.textContent = expanded ? "🔍 ছোট করো" : "🔍 বড় করে দেখো";
+    const steps = [0, 1.6, 2.4];
+    const cur = steps.indexOf(Number(wrap.dataset.zoom || 0));
+    const next = steps[(cur + 1) % steps.length];
+    wrap.dataset.zoom = next || "";
+    zb.textContent = next === 2.4 ? "🔍 পুরোটা দেখো"
+      : next ? "🔍 আরও বড় করে দেখো" : "🔍 বড় করে দেখো";
     apply();
-    if (expanded) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (next) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   const fs = box.querySelector(".nw-frame-fs");
   if (fs) fs.addEventListener("click", () => {
@@ -6112,7 +6152,7 @@ async function renderNetzwerkPath(box) {
       ${nwSec(++secNo, "নতুন শব্দ", (l.words||[]).length ? `<div class="nw-word-grid">${l.words.map(([de,b])=>`<div class="nw-word"><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}<small>${esc(b)}</small></div>`).join("")}</div>` : "")}
       ${nwSec(++secNo, "শোনো ও দেখো", nwMediaHtml(l,i))}
       ${nwSec(++secNo, "নিজে করো", nwGameHtml(l,i))}
-      ${nwSec(++secNo, "ঝটপট check", `<div class="nw-practice-list">${l.practice.map((q,qi)=>`<div class="nw-practice"><p><strong>${esc(q.q)}</strong></p><div class="nw-choice-row">${q.options.map((o,oi)=>`<button class="nw-choice" type="button" data-nw-opt="${i}-${qi}-${oi}">${nwArtHtml(o)}</button>`).join("")}</div><span class="nw-fb" data-nw-feedback="${i}-${qi}" aria-live="polite"></span></div>`).join("")}</div>`)}
+      ${nwSec(++secNo, "ঝটপট check", `<div class="nw-practice-list">${l.practice.map((q,qi)=>`<div class="nw-practice"><p><strong>${esc(q.q)}</strong></p><div class="nw-choice-row">${nwShuffled(q.options).map(([o,oi])=>`<button class="nw-choice" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join("")}</div><span class="nw-fb" data-nw-feedback="${i}-${qi}" aria-live="polite"></span></div>`).join("")}</div>`)}
       ${(l.canDo||[]).length ? `<div class="nw-cando"><h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
       <div class="nw-complete-bar"><span>${done.has(l.id) ? "এই ধাপ শেষ করা আছে ✓" : "সব হয়ে গেলে পরের ধাপ খুলবে"}</span><button class="btn btn-primary" type="button" data-nw-complete="${i}">${done.has(l.id) ? "✓ শেষ করা আছে" : "✅ Lesson শেষ করলাম"}</button></div>`;
       return `<div class="path-node-wrap" style="--off:${off}px">

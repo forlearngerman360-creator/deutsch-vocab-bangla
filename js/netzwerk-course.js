@@ -23,7 +23,7 @@ export const NETZWERK_A1_K1 = {
     media: [M("html","Wortschatz üben","Kapitel 1 · Aufgabe 1","1996toc20548")],
     games: [{type:"match",title:"🎮 Game: কোন ছবি, কোন শব্দ?",instruction:"ছবির বর্ণনার পাশে ঠিক জার্মান শব্দ বাছো। তারপর Check করো।",
       left:["১ · পিঠের ব্যাগ","২ · শিশুদের ঘর","৩ · মহাসড়ক","৪ · পানির বোতল","৫ · তোয়ালে","৬ · স্যুটকেস","৭ · নুডলস","৮ · মাখন-রুটি","৯ · অসুস্থ মানুষ"],
-      right:["die Flasche","der Kranke","das Butterbrot","der Rucksack","die Nudeln","der Kindergarten","das Handtuch","die Autobahn","der Koffer"],
+      right:["die Flasche","der Kranke","das Butterbrot","der Rucksack","die Nudeln","der Kindergarten","das Handtuch","die Autobahn","der Koffer","der Tisch"],
       answers:[3,5,7,0,6,8,4,2,1]},
       {type:"listen",title:"🎧 শুনে বাছো — কোন ছবি?",instruction:"প্রথমে 🔊 চাপো, মন দিয়ে শোনো। কোন নম্বর ছবির কথা বলল বাছো। না বুঝলে আবার শোনো — তাড়াহুড়া নেই।",
        items:[
@@ -33,7 +33,7 @@ export const NETZWERK_A1_K1 = {
         {say:"der Koffer",q:"article কোনটা শুনলে?",options:["der","die","das"],answer:0},
         {say:"die Autobahn",q:"article কোনটা শুনলে?",options:["der","die","das"],answer:1},
         {say:"das Butterbrot",q:"article কোনটা শুনলে?",options:["der","die","das"],answer:2}]}],
-    practice: [{q:"কোনটা die?",options:["der Koffer","die Flasche","das Handtuch"],answer:1},{q:"শিশুদের জায়গা?",options:["der Kindergarten","die Autobahn","der Rucksack"],answer:0}],
+    practice: [{q:"কোন শব্দের article die?",options:["Koffer","Flasche","Handtuch"],answer:1},{q:"শিশুদের জায়গা?",options:["der Kindergarten","die Autobahn","der Rucksack"],answer:0}],
     canDo:["৯টা ছবির শব্দ মেলাতে পারি","article-সহ শব্দ বলতে পারি"]
   }),
   L("1b", 9, "তোমার ভাষায় এই শব্দগুলো?", {
@@ -49,7 +49,7 @@ export const NETZWERK_A1_K1 = {
       {type:"listen",title:"🎧 শুনে উত্তর দাও",instruction:"🔊 শোনো, তারপর ঠিক বাংলা অর্থ/উত্তর বাছো। প্রতিটা দুইবার শুনে তারপর বাছাই করো।",
        items:[
         {say:"Wie heißt Flasche auf Bengali?",q:"কী জিজ্ঞেস করল?",options:["বাংলায় Flasche মানে কী?","তুমি কোথা থেকে এসেছো?","তোমার বয়স কত?"],answer:0},
-        {say:"Das heißt Koffer.",q:"কোন জিনিসের কথা?",options:["বোতল","স্যুটকেস","তোয়ালে"],answer:1},
+        {say:"Das ist ein Koffer.",q:"কোন জিনিসের কথা?",options:["বোতল","স্যুটকেস","তোয়ালে"],answer:1},
         {say:"der Rucksack",q:"বাংলা অর্থ?",options:["মহাসড়ক","নুডলস","পিঠের ব্যাগ"],answer:2},
         {say:"die Sprache",q:"বাংলা অর্থ?",options:["ভাষা","শহর","নাম"],answer:0}]}],
     media: [M("html","Wortschatz üben","Kapitel 1 · Aufgabe 1","1996toc20548")],
@@ -76,8 +76,8 @@ export const NETZWERK_A1_K1 = {
     examples: [["Wer bist du?","তুমি কে?"],["Wie heißt du?","তোমার নাম কী?"],["Ich bin Maya. / Ich heiße Maya.","আমি মায়া।"],["Wie geht's?","কেমন আছো? (ছোট রূপ)"]],
     words: [["Hallo","হ্যালো"],["Tschüss","বিদায় (বন্ধুকে)"],["bis bald","শীঘ্রই দেখা হবে"],["die Entschuldigung","মাফ করবেন/দুঃখিত"]],
     media: [A("1.01","Kapitel 1 · Aufgabe 2a","15315toc20639"),A("1.02","Kapitel 1 · Aufgabe 2a","15316toc20640"),A("1.03","Kapitel 1 · Aufgabe 2a","15317toc20641")],
-    games: [{type:"mark",title:"☑️ Mark করো: কোনগুলো informal?",instruction:"বন্ধুর সঙ্গে বলা যায় এমন বাক্যগুলোতে tick দাও।",options:["Hallo, Sara!","Wie heißt du?","Wie heißen Sie?","Tschüss! Bis bald!","Auf Wiedersehen, Frau Berger.","Wie geht es dir?"],answers:[0,1,3,5]},
-      {type:"match",title:"🎮 Dialogue মেলাও",instruction:"প্রশ্নের ঠিক উত্তর বাছো।",left:["Wie heißt du?","Wie geht es dir?","Wer bist du?","Tschüss!"],right:["Ciao! Bis bald!","Ich bin Maya.","Ich heiße Leon.","Danke, gut. Und dir?"],answers:[2,3,1,0]}],
+    games: [{type:"mark",title:"☑️ Mark করো: কোনগুলো informal?",instruction:"বন্ধুর সঙ্গে বলা যায় এমন বাক্যগুলোতে tick দাও।",options:["Hallo, Sara!","Wie heißt du?","Wie heißen Sie?","Tschüss! Bis bald!","Auf Wiedersehen, Frau Berger.","Wie geht es dir?","Guten Abend, Herr Wagner."],answers:[0,1,3,5]},
+      {type:"match",title:"🎮 Dialogue মেলাও",instruction:"প্রশ্নের ঠিক উত্তর বাছো।",left:["Wie heißt du?","Wie geht es dir?","Wer bist du?","Tschüss!"],right:["Ciao! Bis bald!","Ich bin Maya.","Ich heiße Leon.","Danke, gut. Und dir?","Ich wohne in Berlin."],answers:[2,3,1,0]}],
     practice: [{q:"বন্ধুকে বিদায়?",options:["Auf Wiedersehen","Tschüss","Guten Abend"],answer:1},{q:"নাম বুঝতে না পারলে?",options:["Entschuldigung, wie heißt du?","Wo wohnst du?","Wie alt bist du?"],answer:0}],
     canDo:["Hallo/Tschüss ঠিক জায়গায় বলতে পারি","du দিয়ে নাম ও কেমন আছো জিজ্ঞেস করতে পারি"]
   }),
@@ -114,7 +114,7 @@ export const NETZWERK_A1_K1 = {
     examples: [["Wie heißen Sie?","আপনার নাম কী?"],["Wie ist Ihr Name?","আপনার নাম কী?"],["Das ist Frau Berger.","ইনি মিসেস বের্গার।"],["Entschuldigung, wie heißen Sie?","মাফ করবেন, আপনার নাম?"]],
     words: [["Herr","জনাব"],["Frau","জনাবা"],["der Morgen","সকাল"],["der Abend","সন্ধ্যা"],["die Nacht","রাত"]],
     media: [A("1.04","Kapitel 1 · Aufgabe 3a","15318toc20642"),A("1.05","Kapitel 1 · Aufgabe 3a","15319toc20643"),A("1.06","Kapitel 1 · Aufgabe 3a","15320toc20644")],
-    games: [{type:"match",title:"🕐 সময় মেলাও",instruction:"সময়ের সঙ্গে শুভেচ্ছা মেলাও।",left:["সকাল ৮টা","দুপুর ১টা","সন্ধ্যা ৭টা","ঘুমানোর আগে","formal বিদায়"],right:["Gute Nacht","Auf Wiedersehen","Guten Tag","Guten Morgen","Guten Abend"],answers:[3,2,4,0,1]},
+    games: [{type:"match",title:"🕐 সময় মেলাও",instruction:"সময়ের সঙ্গে শুভেচ্ছা মেলাও।",left:["সকাল ৮টা","দুপুর ১টা","সন্ধ্যা ৭টা","ঘুমানোর আগে","formal বিদায়"],right:["Gute Nacht","Auf Wiedersehen","Guten Tag","Guten Morgen","Guten Abend","Bis bald!"],answers:[3,2,4,0,1]},
       {type:"mark",title:"☑️ Mark করো: formal কোনগুলো?",instruction:"শিক্ষক/অফিসে বলা যায় এমনগুলো tick দাও।",options:["Guten Tag, Frau Berger.","Hallo, Lena!","Wie geht es Ihnen?","Tschüss!","Auf Wiedersehen, Herr Wagner.","Wie heißt du?"],answers:[0,2,4]}],
     practice: [{q:"সন্ধ্যায় formal দেখা হলে?",options:["Gute Nacht","Guten Abend","Tschüss"],answer:1},{q:"Formal ‘কেমন আছেন?’",options:["Wie geht es dir?","Wie geht es Ihnen?","Wer bist du?"],answer:1}],
     canDo:["Sie দিয়ে formal পরিচয় দিতে পারি","সময় অনুযায়ী শুভেচ্ছা বাছতে পারি"]
@@ -141,7 +141,7 @@ export const NETZWERK_A1_K1 = {
     examples: [["Maya Sen — Stadtführerin","মায়া সেন — শহর গাইড"],["Sprachen: Bengali, Deutsch, Englisch","ভাষা"],["Berlin","থাকার শহর"]],
     words: [["kommen","আসা"],["wohnen","বাস করা"],["sprechen","বলা"],["die Stadt","শহর"],["das Land","দেশ"]],
     media: [A("1.07","Kapitel 1 · Aufgabe 4a","15321toc20645"),M("link","Onlineübung 1","Kapitel 1 · Aufgabe 4a","789370493092459184","https://einstufungstests.klett-sprachen.de/eks/netzwerk-neu/lektion.php?questname=netzwerk-neu&questclass=L1&questblock=1")],
-    games: [{type:"match",title:"🎮 প্রশ্ন–উত্তর মেলাও",instruction:"Profile অনুযায়ী উত্তর বাছো।",left:["Woher kommen Sie?","Welche Sprachen sprechen Sie?","Wo wohnen Sie?"],right:["Ich wohne in Berlin.","Ich spreche Bengali, Deutsch und Englisch.","Ich komme aus Bangladesch."],answers:[2,1,0]}],
+    games: [{type:"match",title:"🎮 প্রশ্ন–উত্তর মেলাও",instruction:"Profile অনুযায়ী উত্তর বাছো।",left:["Woher kommen Sie?","Welche Sprachen sprechen Sie?","Wo wohnen Sie?"],right:["Ich wohne in Berlin.","Ich spreche Bengali, Deutsch und Englisch.","Ich komme aus Bangladesch.","Ich heiße Maya Sen."],answers:[2,1,0]}],
     practice: [{q:"Ich komme ___ Bangladesch.",options:["in","aus","nach"],answer:1},{q:"Ich wohne ___ Berlin.",options:["aus","in","von"],answer:1}],
     canDo:["দেশ, শহর, ভাষা বলতে পারি"]
   }),
@@ -163,7 +163,7 @@ export const NETZWERK_A1_K1 = {
     examples: [["Das ist Frau Sen. Sie kommt aus Bangladesch.","তিনি বাংলাদেশ থেকে।"],["Das ist Karim. Er wohnt in Dhaka.","সে ঢাকায় থাকে।"]],
     words: [["er","সে (ছেলে)"],["sie","সে (মেয়ে)"]],
     media: [M("link","Onlineübung 2","Kapitel 1 · Aufgabe 4c","11350340279877477447","https://einstufungstests.klett-sprachen.de/eks/netzwerk-neu/lektion.php?questname=netzwerk-neu&questclass=L1&questblock=2")],
-    games: [{type:"fill",title:"✏️ Verb পূরণ করো",instruction:"wohnen/kommen/sein-এর ঠিক রূপ লেখো।",items:[["Das ist Frau Sen. Sie ___ aus Bangladesch. (kommen)","kommt"],["Sie ___ in Berlin. (wohnen)","wohnt"],["Karim ___ aus Dhaka. (kommen)","kommt"],["Er ___ in Chattogram. (wohnen)","wohnt"],["Ich ___ Student. (sein)","bin"],["Du ___ Studentin. (sein)","bist"]]}],
+    games: [{type:"fill",title:"✏️ Verb পূরণ করো",instruction:"wohnen/kommen/sein-এর ঠিক রূপ লেখো।",items:[["Das ist Frau Sen. Sie ___ aus Bangladesch. (kommen)","kommt"],["Frau Sen ___ in Berlin. (wohnen)","wohnt"],["Karim ___ aus Dhaka. (kommen)","kommt"],["Er ___ in Chattogram. (wohnen)","wohnt"],["Ich ___ Student. (sein)","bin"],["Du ___ Studentin. (sein)","bist"]]}],
     practice: [{q:"Sie (মেয়ে) ___ in Berlin.",options:["wohne","wohnst","wohnt"],answer:2}],
     canDo:["verb-এর শেষাংশ ঠিক বসাতে পারি"]
   }),
@@ -176,7 +176,7 @@ export const NETZWERK_A1_K1 = {
     words: [["das Interview","সাক্ষাৎকার"],["notieren","নোট করা"]],
     media: [V("Video 01","Kapitel 1 · Aufgabe 5a","1064toc20594-1"),V("Video 02","Kapitel 1 · Aufgabe 5a","1065toc20595-2")],
     games: [{type:"table",title:"📝 Interview note",instruction:"দুইজনের তথ্য লেখো। নিজে নিজে করলে দুইটা কাল্পনিক মানুষ নাও।",columns:["","Formal interview","Informal interview"],rows:[{label:"Name",cells:["",""]},{label:"Woher?",cells:["",""]},{label:"Wo?",cells:["",""]}],sample:"নিজের লেখা তথ্য জোরে পড়ো: Das ist … Er/Sie kommt aus … und wohnt in …"}],
-    practice: [{q:"Formal interview শুরু?",options:["Hallo! Wie heißt du?","Guten Tag. Wie heißen Sie?","Tschüss!"],answer:1}],
+    practice: [{q:"Formal interview শুরু?",options:["Guten Tag. Wie heißt du?","Guten Tag. Wie heißen Sie?","Hallo! Wie heißen Sie?"],answer:1}],
     canDo:["দুই রকম interview করতে পারি"]
   }),
   L("5b", 12, "সঙ্গীকে পরিচয় করাও — নাম guess করো", {
@@ -198,7 +198,7 @@ export const NETZWERK_A1_K1 = {
     examples: [["14 = vierzehn","চৌদ্দ"],["16 = sechzehn","ষোলো"],["17 = siebzehn","সতেরো"]],
     words: [["die Zahl","সংখ্যা"],["laut","জোরে"]],
     media: [A("1.08","Kapitel 1 · Aufgabe 6a","15322toc20646")],
-    games: [{type:"match",title:"🔢 সংখ্যা মেলাও",instruction:"অঙ্কের সঙ্গে জার্মান নাম মেলাও।",left:["7","12","14","16","17","20"],right:["zwanzig","siebzehn","sieben","vierzehn","zwölf","sechzehn"],answers:[2,4,3,5,1,0]}],
+    games: [{type:"match",title:"🔢 সংখ্যা মেলাও",instruction:"অঙ্কের সঙ্গে জার্মান নাম মেলাও।",left:["7","12","14","16","17","20"],right:["zwanzig","siebzehn","sieben","vierzehn","zwölf","sechzehn","achtzehn"],answers:[2,4,3,5,1,0]}],
     practice: [{q:"সতেরো?",options:["siebenzehn","siebzehn","sechzehn"],answer:1}],
     canDo:["০–২০ বলতে পারি"]
   }),
@@ -232,7 +232,7 @@ export const NETZWERK_A1_K1 = {
     examples: [["K-A-R-I-M","করিম বানান"],["W = we (ভে)","W-এর নাম"]],
     words: [["das Alphabet","বর্ণমালা"],["der Buchstabe","অক্ষর"],["buchstabieren","বানান করা"]],
     media: [A("1.11","Kapitel 1 · Aufgabe 7a","15325toc20649")],
-    games: [{type:"match",title:"🔤 অক্ষর মেলাও",instruction:"অক্ষরের জার্মান নাম বাছো।",left:["J","V","W","Z","ß","Y"],right:["fau","eszett","jot","üpsilon","we","tset"],answers:[2,0,4,5,1,3]}],
+    games: [{type:"match",title:"🔤 অক্ষর মেলাও",instruction:"অক্ষরের জার্মান নাম বাছো।",left:["J","V","W","Z","ß","Y"],right:["fau","eszett","jot","üpsilon","we","tset","el"],answers:[2,0,4,5,1,3]}],
     practice: [{q:"V-এর নাম?",options:["we","fau","tse"],answer:1}],
     canDo:["নাম বানান করতে পারি"]
   }),
@@ -255,7 +255,7 @@ export const NETZWERK_A1_K1 = {
     examples: [["Kannst du das buchstabieren?","বানান করে বলতে পারবে?"],["Können Sie das buchstabieren?","formal: বানান করে বলবেন?"]],
     words: [["verstehen","বোঝা"],["langsam","ধীরে"],["noch einmal","আরেকবার"]],
     media: [A("1.13","Kapitel 1 · Aufgabe 7c","15327toc20651"),M("link","Onlineübung 3","Kapitel 1 · Aufgabe 7c","3950342490943408266","https://einstufungstests.klett-sprachen.de/eks/netzwerk-neu/lektion.php?questname=netzwerk-neu&questclass=L1&questblock=3")],
-    games: [{type:"match",title:"🛟 Repair বাক্য মেলাও",instruction:"পরিস্থিতির জন্য ঠিক বাক্য বাছো।",left:["শুনতে পাইনি","আরেকবার শুনতে চাই","বুঝতে পারছি না","খুব দ্রুত বলছে"],right:["Das verstehe ich nicht.","Bitte ein bisschen langsamer.","Wie bitte?","Noch einmal, bitte."],answers:[2,3,0,1]}],
+    games: [{type:"match",title:"🛟 Repair বাক্য মেলাও",instruction:"পরিস্থিতির জন্য ঠিক বাক্য বাছো।",left:["শুনতে পাইনি","আরেকবার শুনতে চাই","বুঝতে পারছি না","খুব দ্রুত বলছে"],right:["Das verstehe ich nicht.","Bitte ein bisschen langsamer.","Wie bitte?","Noch einmal, bitte.","Ich heiße Maya."],answers:[2,3,0,1]}],
     practice: [{q:"‘ধীরে বলুন’?",options:["Noch einmal, bitte.","Bitte ein bisschen langsamer.","Wie heißt du?"],answer:1}],
     canDo:["বানান চাইতে ও দিতে পারি","না বুঝলে থামাতে পারি"]
   }),
@@ -283,8 +283,8 @@ export const NETZWERK_A1_K1 = {
     explain: "বেশিরভাগ দেশে article নেই: aus Bangladesch, aus Japan। কিন্তু aus der Schweiz, aus der Türkei, aus der Ukraine, aus den USA। ভাষার নাম সাধারণত বড় হাতের: Deutsch, Bengali, Englisch।",
     examples: [["Deutschland — Deutsch","জার্মানি — জার্মান"],["die Türkei — Türkisch","তুরস্ক — তুর্কি"],["Japan — Japanisch","জাপান — জাপানি"]],
     words: [["das Land","দেশ"],["mein Land","আমার দেশ"],["meine Sprache","আমার ভাষা"]],
-    games: [{type:"match",title:"🌍 দেশ–ভাষা মেলাও",instruction:"দেশের ভাষা বাছো।",left:["Deutschland","Österreich","die Schweiz","Frankreich","Italien","Spanien","die Türkei","Polen","Russland","Japan"],right:["Japanisch","Polnisch","Deutsch","Spanisch","Russisch","Französisch","Türkisch","Italienisch"],answers:[2,2,5,5,7,3,6,1,4,0]},
-      {type:"fill",title:"✏️ aus বসাও",instruction:"der/den দরকার হলে লেখো, না হলে শুধু দেশ।",items:[["Ich komme aus ___ Schweiz.","der"],["Ich komme aus ___ Türkei.","der"],["Ich komme aus ___ USA.","den"],["Ich komme aus ___ Bangladesch.","Bangladesch/Bangladesh"]]}],
+    games: [{type:"match",title:"🌍 দেশ–ভাষা মেলাও",instruction:"দেশের ভাষা বাছো।",left:["Deutschland","Österreich","die Schweiz","Frankreich","Italien","Spanien","die Türkei","Polen","Russland","Japan"],right:["Japanisch","Polnisch","Deutsch","Spanisch","Russisch","Französisch","Türkisch","Italienisch"],answers:[2,2,2,5,7,3,6,1,4,0]},
+      {type:"fill",title:"✏️ aus বসাও",instruction:"der/den দরকার হলে লেখো, না হলে শুধু দেশ।",items:[["Ich komme aus ___ Schweiz.","der"],["Ich komme aus ___ Türkei.","der"],["Ich komme aus ___ USA.","den"],["Ich komme ___ Bangladesch. (article ছাড়া)","aus"]]}],
     practice: [{q:"ঠিক কোনটা?",options:["aus Schweiz","aus der Schweiz","aus den Schweiz"],answer:1}],
     canDo:["দেশ–ভাষা জোড়া জানি","article-ওয়ালা দেশ চিনি"]
   }),
@@ -305,7 +305,7 @@ export const NETZWERK_A1_K1 = {
     explain: "Deutschland = জার্মানি, Österreich = অস্ট্রিয়া, die Schweiz = সুইজারল্যান্ড, Frankreich = ফ্রান্স, Italien = ইতালি, Spanien = স্পেন, die Türkei = তুরস্ক, Japan = জাপান, Ägypten = মিশর।",
     examples: [["Deutschland heißt auf Bengali „জার্মানি“.","জার্মানি"],["Die Türkei heißt „তুরস্ক“.","তুরস্ক"]],
     words: [["auf Bengali","বাংলায়"]],
-    games: [{type:"match",title:"🌍 বাংলা নাম মেলাও",instruction:"জার্মান দেশের বাংলা নাম বাছো।",left:["Deutschland","Österreich","die Schweiz","Frankreich","die Türkei","Ägypten"],right:["তুরস্ক","মিশর","জার্মানি","সুইজারল্যান্ড","ফ্রান্স","অস্ট্রিয়া"],answers:[2,5,3,4,0,1]}],
+    games: [{type:"match",title:"🌍 বাংলা নাম মেলাও",instruction:"জার্মান দেশের বাংলা নাম বাছো।",left:["Deutschland","Österreich","die Schweiz","Frankreich","die Türkei","Ägypten"],right:["তুরস্ক","মিশর","জার্মানি","সুইজারল্যান্ড","ফ্রান্স","অস্ট্রিয়া","জাপান"],answers:[2,5,3,4,0,1]}],
     practice: [{q:"Österreich মানে?",options:["অস্ট্রিয়া","সুইজারল্যান্ড","তুরস্ক"],answer:0}],
     canDo:["দেশের নাম দুই ভাষায় জানি"]
   }),
@@ -340,7 +340,7 @@ export const NETZWERK_A1_K1 = {
     examples: [["Sie ist neu hier.","সে এখানে নতুন"],["Er kommt aus …","সে … থেকে"],["Sie ist an der Uni.","সে বিশ্ববিদ্যালয়ে পড়ে"]],
     words: [["die Uni","বিশ্ববিদ্যালয়"],["wissen","জানা"]],
     media: [V("Video 02","Kapitel 1 · Aufgabe 10","1065toc20595-1")],
-    games: [{type:"match",title:"🎮 তথ্য মেলাও (নিজের dialogue থেকে)",instruction:"বাক্য শেষ করো।",left:["Maya ist neu. Sie ___","Jonas kommt ___","Lena wohnt ___","Paul ist ___"],right:["in Berlin.","an der Uni.","ist neu hier.","aus München."],answers:[2,3,0,1]}],
+    games: [{type:"match",title:"🎮 তথ্য মেলাও (নিজের dialogue থেকে)",instruction:"বাক্য শেষ করো।",left:["Maya ist neu. Sie ___","Jonas kommt ___","Lena wohnt ___","Paul ist ___"],right:["in Berlin.","an der Uni.","ist neu hier.","aus München.","aus Dhaka."],answers:[2,3,0,1]}],
     practice: [{q:"‘সে নতুন’?",options:["Sie ist neu.","Sie wohnt neu.","Sie kommt neu."],answer:0}],
     canDo:["video থেকে তথ্য মেলাতে পারি"]
   }),
@@ -362,7 +362,7 @@ export const NETZWERK_A1_K1 = {
     examples: [["Das ist Maya.","পরিচয় করানো"],["Woher kommst du denn?","কোথা থেকে এসেছো?"],["Und wie ist deine Nummer?","নম্বর চাওয়া"]],
     words: [["falsch","ভুল"],["denn","বাক্যে নরম ভাব আনে"]],
     media: [V("Video 01-03","Kapitel 1 · Aufgabe 12 · পুরো film","5725toc131740")],
-    games: [{type:"match",title:"🎬 বাক্য–কাজ মেলাও",instruction:"বাক্যটা কী কাজ করছে বাছো।",left:["Lena, das ist Maya.","Nein, da sind Sie hier falsch.","Woher kommst du denn?","Ah, du bist neu hier. Ich bin Jonas.","Und wie ist deine Nummer?"],right:["নম্বর চাওয়া","নিজের পরিচয়","পরিচয় করানো","ভুল জায়গা বলা","দেশ জিজ্ঞেস করা"],answers:[2,3,4,1,0]}],
+    games: [{type:"match",title:"🎬 বাক্য–কাজ মেলাও",instruction:"বাক্যটা কী কাজ করছে বাছো।",left:["Lena, das ist Maya.","Nein, da sind Sie hier falsch.","Woher kommst du denn?","Ah, du bist neu hier. Ich bin Jonas.","Und wie ist deine Nummer?"],right:["নম্বর চাওয়া","নিজের পরিচয়","পরিচয় করানো","ভুল জায়গা বলা","দেশ জিজ্ঞেস করা","ধন্যবাদ জানানো"],answers:[2,3,4,1,0]}],
     practice: [{q:"‘তুমি এখানে নতুন’?",options:["Du bist neu hier.","Du wohnst neu hier.","Du kommst neu hier."],answer:0}],
     canDo:["film দেখে বাক্যের কাজ বুঝতে পারি"]
   }),
@@ -394,9 +394,9 @@ export const NETZWERK_A1_K1 = {
     ]},
     media: [V("Video 01-03","Kapitel 1 · শেষে পুরো film আবার দেখো","5725toc131740")],
     words: [["grüßen","শুভেচ্ছা জানানো"],["sich vorstellen","পরিচয় দেওয়া"],["verabschieden","বিদায় নেওয়া"]],
-    games: [{type:"fill",title:"🏁 Final fill",instruction:"ঠিক শব্দ বসাও।",items:[["Hallo, ich ___ Maya. (heißen)","heiße"],["Wie ___ Sie? (heißen)","heißen"],["Er ___ aus Japan. (kommen)","kommt"],["Sie ___ in Berlin. (wohnen)","wohnt"],["Du ___ neu hier. (sein)","bist"],["Ich ___ Deutsch. (lernen)","lerne"]]},
-      {type:"mark",title:"☑️ কোনগুলো ঠিক?",instruction:"সঠিক বাক্যে tick দাও।",options:["Ich wohne in Dhaka.","Ich in Dhaka wohne.","Wie heißt du?","Wie du heißt?","Sie kommt aus der Schweiz.","Er spricht Deutsch."],answers:[0,2,4,5]}],
-    practice: [{q:"Formal বিদায়?",options:["Tschüss","Auf Wiedersehen","Hallo"],answer:1},{q:"Ich ___ aus Bangladesch.",options:["komme","kommst","kommt"],answer:0}],
+    games: [{type:"fill",title:"🏁 Final fill",instruction:"ঠিক শব্দ বসাও।",items:[["Hallo, ich ___ Maya. (heißen)","heiße"],["Wie ___ Sie? (heißen)","heißen"],["Er ___ aus Japan. (kommen)","kommt"],["Frau Berger ___ in Berlin. (wohnen)","wohnt"],["Du ___ neu hier. (sein)","bist"],["Ich ___ Deutsch. (lernen)","lerne"]]},
+      {type:"mark",title:"☑️ কোনগুলো ঠিক?",instruction:"সঠিক বাক্যে tick দাও।",options:["Ich wohne in Dhaka.","Ich in Dhaka wohne.","Wie heißt du?","Wie du heißt?","Sie kommt aus der Schweiz.","Er spricht Deutsch.","Ich komme in Bangladesch."],answers:[0,2,4,5]}],
+    practice: [{q:"Formal বিদায়?",options:["Tschüss","Auf Wiedersehen","Gute Nacht"],answer:1},{q:"Ich ___ aus Bangladesch.",options:["komme","kommst","kommt"],answer:0}],
     canDo:["Kapitel 1-এর পরিচয় পুরোটা বলতে পারি","du/Sie, W-Frage, verb table জানি"]
   })
   ]
