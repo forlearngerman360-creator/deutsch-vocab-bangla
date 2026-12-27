@@ -7,7 +7,7 @@
 // each deploy bumps VERSION so install precaches the new shell.
 // Images/fonts/Firebase CDN modules: stale-while-revalidate too.
 // API calls, Firebase and auth are never cached.
-const VERSION = "dw-v101";
+const VERSION = "dw-v102";
 const SHELL_CACHE = VERSION + "-shell";
 const RUNTIME_CACHE = VERSION + "-runtime";
 

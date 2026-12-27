@@ -6615,11 +6615,13 @@ function nwMediaHtml(l, i) {
   const words = (l.words || []).slice(0, 6);
   const audioCards = media.map((m, mi) => m.type !== "audio" ? "" : `
     <section class="nw-audio-task">
+      <p class="nw-audio-ribbon"><span aria-hidden="true">★</span> ORIGINAL AUDIO — অবশ্যই শুনো</p>
       <header class="nw-audio-task-head">
         <button class="nw-audio-sign" type="button" data-nw-media="${i}-${mi}"
           title="Original audio চালাও" aria-label="Original audio চালাও: ${esc(m.title)}"><span aria-hidden="true">🎧</span></button>
         <div><h6>${esc(m.title)} <span class="nw-audio-original">বইয়ের original voice</span></h6>
-        <small>${esc(m.desc || "")}</small></div>
+        <small>${esc(m.desc || "")}</small>
+        <p class="nw-audio-why">এটা বইয়ের আসল মানুষের voice — <strong>AI-generated না।</strong> আসল জার্মান উচ্চারণ শুনেই শেখো, তাই এই audio-টা বাদ দিও না।</p></div>
       </header>
       <p class="nw-instruction">Hören Sie genau zu und markieren Sie. <span>(মন দিয়ে শোনো, তারপর mark/guess করো।)</span></p>
       <ol class="nw-audio-steps">

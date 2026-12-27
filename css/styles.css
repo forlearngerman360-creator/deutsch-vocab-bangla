@@ -4077,19 +4077,32 @@ html[data-theme="dark"] .nw-grammar-table thead th{color:#fdba74}
 .nw-grammar-mistake{background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.28);border-radius:12px;padding:10px 13px}
 @media(max-width:560px){.nw-sec--grammar{padding:14px 12px}.nw-grammar-detail{padding:12px}.nw-grammar-table{font-size:.88rem}.nw-grammar-table th,.nw-grammar-table td{padding:8px}.nw-simple-steps span{font-size:.84rem}}
 
-/* Publisher audio task card: original voice + instruction + mark task */
-.nw-audio-task{background:var(--surface-soft);border:1.5px solid var(--primary);border-radius:16px;padding:14px 16px;margin:0 0 12px}
-.nw-audio-task-head{display:flex;align-items:center;gap:12px}
-.nw-audio-task-head h6{margin:0;font-size:1.02rem}
-.nw-audio-task-head small{color:var(--muted)}
-.nw-audio-original{font-size:.72rem;font-weight:700;color:var(--primary);border:1px solid var(--primary);border-radius:999px;padding:1px 8px;white-space:nowrap}
-.nw-audio-steps{margin:10px 0;padding-left:20px;line-height:1.6}
+/* Publisher audio task card: ORIGINAL voice, strong colour contrast
+   (deep indigo + gold) so students never skip it -- distinct from the
+   green course UI and the orange grammar section (Alamin 2026-12-27).
+   Dark card in both themes; all text inside is light. */
+.nw-audio-task{position:relative;overflow:hidden;background:linear-gradient(140deg,#1e1b4b,#312e81 55%,#4c1d95);border:2px solid #f59e0b;border-radius:18px;padding:16px 18px;margin:0 0 14px;color:#eef2ff;box-shadow:0 10px 26px rgba(49,46,129,.35)}
+.nw-audio-ribbon{display:inline-flex;align-items:center;gap:7px;margin:0 0 12px;background:#f59e0b;color:#1c1005;font-weight:900;font-size:.8rem;letter-spacing:.06em;border-radius:999px;padding:5px 14px}
+.nw-audio-task-head{display:flex;align-items:center;gap:14px}
+.nw-audio-task-head h6{margin:0;font-size:1.08rem;color:#fff}
+.nw-audio-task-head small{color:#c7d2fe}
+.nw-audio-original{font-size:.72rem;font-weight:800;color:#1c1005;background:#fbbf24;border-radius:999px;padding:2px 9px;white-space:nowrap;vertical-align:2px}
+.nw-audio-why{margin:6px 0 0;line-height:1.55;color:#e0e7ff;font-size:.94rem}
+.nw-audio-why strong{color:#fcd34d}
+.nw-audio-task .nw-audio-sign{width:58px;height:58px;font-size:1.5rem;background:linear-gradient(145deg,#fbbf24,#f59e0b);border:2px solid #fde68a;color:#1c1005;box-shadow:0 0 0 0 rgba(245,158,11,.55);animation:nw-audio-pulse 2.2s ease-out infinite}
+.nw-audio-task .nw-audio-sign:hover{filter:brightness(1.07)}
+@keyframes nw-audio-pulse{0%{box-shadow:0 0 0 0 rgba(245,158,11,.55)}70%{box-shadow:0 0 0 14px rgba(245,158,11,0)}100%{box-shadow:0 0 0 0 rgba(245,158,11,0)}}
+@media (prefers-reduced-motion:reduce){.nw-audio-task .nw-audio-sign{animation:none}}
+.nw-audio-task .nw-instruction{color:#fde68a;margin:14px 0 0}
+.nw-audio-task .nw-instruction span{color:#c7d2fe}
+.nw-audio-steps{margin:10px 0;padding-left:20px;line-height:1.65;color:#eef2ff}
+.nw-audio-steps strong{color:#fcd34d}
 .nw-audio-mark{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.nw-audio-mark-chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer;min-height:40px}
-.nw-audio-mark-chip:has(input:checked){border-color:var(--primary);background:var(--surface-hover)}
-.nw-audio-mark-chip small{color:var(--muted)}
-.nw-audio-mark-note{color:var(--muted)}
-@media (max-width:560px){.nw-audio-task{padding:12px}.nw-audio-mark-chip{padding:7px 10px}}
+.nw-audio-mark-chip{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);border:1.5px solid rgba(199,210,254,.55);color:#fff;border-radius:999px;padding:7px 12px;cursor:pointer;min-height:40px}
+.nw-audio-mark-chip:has(input:checked){border-color:#f59e0b;background:rgba(245,158,11,.28)}
+.nw-audio-mark-chip small{color:#c7d2fe}
+.nw-audio-mark-note{color:#c7d2fe}
+@media (max-width:560px){.nw-audio-task{padding:14px 13px}.nw-audio-mark-chip{padding:7px 10px}.nw-audio-task .nw-audio-sign{width:52px;height:52px;font-size:1.35rem}.nw-audio-task-head{gap:11px}}
 
 /* Interactive course: grammar side box (G), arrow annotations,
    fill-blanks, profile card (Alamin 2026-12-27). Desktop: explanation
