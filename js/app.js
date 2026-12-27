@@ -5935,9 +5935,11 @@ function wireSeriesSelector(box) {
     b.addEventListener("click", () => { pathSeries = b.dataset.pathSeries; renderPath(); }));
   box.querySelectorAll("[data-nw-level]").forEach((b) =>
     b.addEventListener("click", () => {
+      if (b.dataset.nwLevel === nwLevel) return;
       nwLevel = b.dataset.nwLevel; nwKapitel = nwKapitelOf(nwLevel);
       try { localStorage.setItem("dw-nw-level", nwLevel); } catch {}
-      delete box.dataset.nwOpen; renderNetzwerkPath(box);
+      delete box.dataset.nwOpen;
+      renderNetzwerkPath(box, { animateCourse: true });
     }));
 }
 
@@ -6829,7 +6831,7 @@ async function renderNetzwerkPath(box, options = {}) {
   }
   if (nwLevel === "B1") {
     box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() +
-      `<section class="path-unit nw-course"><div class="nw-coming-soon">
+      `<section class="path-unit nw-course${options.animateCourse ? " nw-course-enter" : ""}"><div class="nw-coming-soon">
         <span class="nw-coming-badge">B1</span>
         <h3>Coming soon 🚧</h3>
         <p>B1 section এখনো বানানো হয়নি। A1 আর A2 শেষ করে আসো — B1 তৈরি হলে এখানেই Kapitel ধরে ধরে পাবে।</p>
@@ -6844,12 +6846,13 @@ async function renderNetzwerkPath(box, options = {}) {
   const summaryPage = Math.max(...k.lessons.map(l => l.page));
   const videoPage = summaryPage - 1;
   const chapterImg = netzwerkVisuals[(k.level === "A2" ? "a2k" : "k") + k.kapitel] || "";
-  const kapitelDirection = Number(options.kapitelDirection) || 0;
-  const kapitelEnterStyle = kapitelDirection
-    ? ` style="--nw-enter-x:${kapitelDirection > 0 ? "28px" : "-28px"}"` : "";
-  const kapitelSelector = `<div class="nw-kapitel-wrap${kapitelDirection ? " nw-kapitel-enter" : ""}"${kapitelEnterStyle}><div class="nw-kapitel-row" role="tablist" aria-label="Kapitel বাছো">${chapters.map(c => {
+  // Kapitel/level change: selectors stay perfectly still (no sideways
+  // slide, no slider jump); only the course below gently fades in
+  // while rising a little (Alamin, 2026-12-27).
+  const animateCourse = !!options.animateCourse;
+  const kapitelSelector = `<div class="nw-kapitel-wrap"><div class="nw-kapitel-row" role="tablist" aria-label="Kapitel বাছো">${chapters.map(c => {
     const cd = c.lessons.filter(l => (progress.netzwerkDone || []).includes(l.id)).length;
-    return `<button class="nw-kapitel-btn${c.kapitel === k.kapitel ? " active" : ""}" type="button" role="tab" aria-selected="${c.kapitel === k.kapitel}" data-nw-kapitel="${c.kapitel}">Kapitel ${bn(c.kapitel)}<small>${bn(cd)}/${bn(c.lessons.length)}</small></button>`;
+    return `<button class="nw-kapitel-btn${c.kapitel === k.kapitel ? " active" + (animateCourse ? " is-just-selected" : "") : ""}" type="button" role="tab" aria-selected="${c.kapitel === k.kapitel}" data-nw-kapitel="${c.kapitel}">Kapitel ${bn(c.kapitel)}<small>${bn(cd)}/${bn(c.lessons.length)}</small></button>`;
   }).join("")}</div>
   <input class="nw-kapitel-slider" type="range" min="0" max="1000" step="1" value="0"
     aria-label="Kapitel selector slider — drag করে scroll করো"></div>`;
@@ -6860,7 +6863,7 @@ async function renderNetzwerkPath(box, options = {}) {
   const openId = box.dataset.nwOpen || "";
   const nextIdx = k.lessons.findIndex(l => !done.has(l.id));
   const pct = Math.round(done.size / k.lessons.length * 100);
-  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + kapitelSelector + `<section class="path-unit nw-course${kapitelDirection ? " nw-kapitel-enter" : ""}"${kapitelEnterStyle}><div class="unit-banner nw-banner"><div class="nw-banner-main">
+  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + kapitelSelector + `<section class="path-unit nw-course${animateCourse ? " nw-course-enter" : ""}"><div class="unit-banner nw-banner"><div class="nw-banner-main">
     <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)} · সবার জন্য খোলা</span><h3>${esc(k.title)}</h3>${chapterImg ? `<figure class="nw-banner-img"><img src="${chapterImg}" alt="${esc(k.title)}" loading="lazy"></figure>` : ""}
     <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — সব ধাপ খোলা আছে, serial ধরে আগাও, যেকোনোটা খুলতে পারো।</small>
     <div class="nw-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Kapitel progress"><span style="width:${pct}%"></span></div>
@@ -6906,7 +6909,7 @@ async function renderNetzwerkPath(box, options = {}) {
         ${isNext ? `<span class="nw-start-bubble">এখান থেকে</span>` : ""}
         <button class="path-node nw-node is-${st}${st === "done" ? " done" : st === "current" ? " current" : ""}" type="button" data-nw-node="${i}" aria-label="${esc(l.step)} ${esc(l.title)} — ${stText}, খোলা আছে"><span class="nw-node-step${l.step.length > 3 ? " nw-node-step--long" : ""}">${esc(l.step)}</span><span class="nw-node-status" aria-hidden="true">${sym}</span></button>
         <span class="path-node-label"><strong>${sym} ${esc(l.step)}</strong><small>${esc(l.title)}</small><small class="nw-node-state is-${st}">${stText}</small></span></div>
-      ${openId===l.id?`<article class="card nw-lesson" aria-label="${esc(l.step)} ${esc(l.title)}">
+      ${openId===l.id?`<article class="card nw-lesson nw-lesson-enter" aria-label="${esc(l.step)} ${esc(l.title)}">
       <header class="nw-lesson-head"><div><span class="nw-step-badge">${esc(l.step)}</span><span class="nw-page-label">পৃষ্ঠা ${bn(l.page)} · ধাপ ${bn(i+1)}/${bn(k.lessons.length)}</span>
       <h4>${esc(l.title)}</h4></div>
       <button class="nw-close" type="button" data-nw-close aria-label="Lesson বন্ধ করো">✕</button></header>
@@ -6937,7 +6940,7 @@ async function renderNetzwerkPath(box, options = {}) {
         visibleScroll = Math.min(maxKapitelScroll,
           btnRight - kapitelRow.clientWidth + 8);
       if (visibleScroll !== restoredScroll) {
-        if (kapitelDirection && !reducedMotion())
+        if (animateCourse && !reducedMotion())
           requestAnimationFrame(() =>
             kapitelRow.scrollTo({ left: visibleScroll, behavior: "smooth" }));
         else kapitelRow.scrollLeft = visibleScroll;
@@ -6956,11 +6959,10 @@ async function renderNetzwerkPath(box, options = {}) {
       b.classList.add("is-tapped");
       return;
     }
-    const direction = nextKapitel > nwKapitel ? 1 : -1;
     nwKapitel = nextKapitel;
     try { localStorage.setItem("dw-nw-kapitel-" + nwLevel.toLowerCase(), String(nwKapitel)); } catch {}
     delete box.dataset.nwOpen;
-    renderNetzwerkPath(box, { kapitelDirection: direction, focusKapitel: true });
+    renderNetzwerkPath(box, { animateCourse: true, focusKapitel: true });
   }));
   box.querySelectorAll("[data-nw-node]").forEach(b=>b.addEventListener("click",()=>{
     box.dataset.nwOpen = k.lessons[Number(b.dataset.nwNode)].id; renderNetzwerkPath(box)

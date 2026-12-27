@@ -3976,12 +3976,16 @@ html[data-theme="dark"] .nw-choice.is-wrong { background: rgba(220,38,38,.25); c
 .nw-kapitel-btn.active{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .nw-kapitel-btn.active small{color:rgba(255,255,255,.85)}
 .nw-kapitel-btn.is-tapped{animation:nwKapitelTap .32s ease}
-.nw-kapitel-enter{animation:nwKapitelEnter .38s cubic-bezier(.22,.8,.28,1) both}
-.nw-kapitel-enter .nw-kapitel-btn.active{animation:nwKapitelActivePop .38s cubic-bezier(.22,.8,.28,1) both}
-@keyframes nwKapitelEnter{from{opacity:0;transform:translateX(var(--nw-enter-x,28px))}to{opacity:1;transform:translateX(0)}}
-@keyframes nwKapitelActivePop{0%{transform:scale(.94)}55%{transform:scale(1.045)}100%{transform:scale(1)}}
+/* Kapitel/level change: selector row stays still; only the course
+   below fades in while rising slightly. Same gentle entrance when a
+   lesson page opens. No sideways slide anywhere. */
+.nw-course-enter{animation:nwCourseFadeRise .42s cubic-bezier(.22,.8,.28,1) backwards}
+.nw-lesson-enter{animation:nwCourseFadeRise .38s cubic-bezier(.22,.8,.28,1) backwards}
+.nw-kapitel-btn.is-just-selected{animation:nwKapitelActivePop .34s cubic-bezier(.22,.8,.28,1) backwards}
+@keyframes nwCourseFadeRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes nwKapitelActivePop{0%{transform:scale(.96)}55%{transform:scale(1.03)}100%{transform:scale(1)}}
 @keyframes nwKapitelTap{0%{transform:scale(1)}45%{transform:scale(.96)}100%{transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){.nw-kapitel-btn,.nw-kapitel-btn small{transition:none}.nw-kapitel-enter,.nw-kapitel-enter .nw-kapitel-btn.active,.nw-kapitel-btn.is-tapped{animation:none}.nw-kapitel-btn:hover,.nw-kapitel-btn:active{transform:none}}
+@media(prefers-reduced-motion:reduce){.nw-kapitel-btn,.nw-kapitel-btn small{transition:none}.nw-course-enter,.nw-lesson-enter,.nw-kapitel-btn.is-just-selected,.nw-kapitel-btn.is-tapped{animation:none}.nw-kapitel-btn:hover,.nw-kapitel-btn:active{transform:none}}
 .nw-banner-img{margin:12px 0 4px}
 .nw-banner-img img{width:100%;max-height:300px;object-fit:cover;display:block;border-radius:18px;border:1px solid var(--line)}
 @media(max-width:560px){.nw-kapitel-btn{min-width:68px;padding:8px 10px}.nw-banner-img img{max-height:210px}}
