@@ -6835,30 +6835,18 @@ function nwMediaHtml(l, i) {
   // + (Bengali), then the listening task itself in the same card --
   // first listen only, second listen mark the words you recognised,
   // then do the exercises right below (Alamin, 2026-12-27).
-  const words = (l.words || []).slice(0, 6);
   const audioCards = media.map((m, mi) => m.type !== "audio" ? "" : `
     <section class="nw-audio-task">
-      <p class="nw-audio-ribbon"><span aria-hidden="true">★</span> ORIGINAL AUDIO — অবশ্যই শুনো</p>
-      <header class="nw-audio-task-head">
-        <button class="nw-audio-sign" type="button" data-nw-media="${i}-${mi}"
-          title="Original audio চালাও" aria-label="Original audio চালাও: ${esc(m.title)}"><span aria-hidden="true">🎧</span></button>
-        <div><h6>${esc(m.title)} <span class="nw-audio-original">বইয়ের original voice</span></h6>
-        <small>${esc(m.desc || "")}</small>
-        <p class="nw-audio-why">এটা বইয়ের আসল মানুষের voice — <strong>AI-generated না।</strong> আসল জার্মান উচ্চারণ শুনেই শেখো, তাই এই audio-টা বাদ দিও না।</p></div>
-      </header>
-      <p class="nw-instruction">Hören Sie genau zu und markieren Sie. <span>(মন দিয়ে শোনো, তারপর mark/guess করো।)</span></p>
-      <ol class="nw-audio-steps">
-        <li><strong>প্রথমবার:</strong> 🎧 চেপে শুধু শোনো — কিছু লিখো না। কে বলছে, কোথায়, কী নিয়ে — বোঝার চেষ্টা করো।</li>
-        <li><strong>দ্বিতীয়বার:</strong> আবার শুনে নিচের শব্দগুলোর মধ্যে যেগুলো শুনতে পেলে mark করো।</li>
-        <li><strong>তারপর:</strong> এই card-এর নিচের অনুশীলনীগুলো করো — audio না শুনে guess কোরো না।</li>
-      </ol>
-      ${m.task ? `<div class="nw-audio-exact"><p><strong>${esc(m.task.q)}</strong></p>
-        <div class="nw-audio-mark">${m.task.options.map((o,oi)=>`<label class="nw-audio-mark-chip"><input type="checkbox" data-nw-audio-opt="${i}-${mi}-${oi}"> <span>${esc(o)}</span> <span data-nw-audio-fb="${i}-${mi}-${oi}"></span></label>`).join("")}</div>
-        <button class="btn btn-small" type="button" data-nw-audio-check="${i}-${mi}">✓ Check করো</button>
-        <strong data-nw-audio-score="${i}-${mi}" aria-live="polite"></strong></div>` : ""}
-      ${!m.task && words.length ? `<div class="nw-audio-mark" role="group" aria-label="শুনতে পাওয়া শব্দ mark করো">${words.map(([de, b], wi) =>
-        `<label class="nw-audio-mark-chip"><input type="checkbox" data-nw-audio-mark="${i}-${mi}-${wi}"> <span>${esc(de)} <small>${esc(b)}</small></span></label>`).join("")}</div>
-      <small class="nw-audio-mark-note">সব শব্দ audio-তে নাও থাকতে পারে — যেটা সত্যি শুনলে শুধু সেটাই mark করো।</small>` : ""}
+      <button class="nw-audio-row" type="button" data-nw-media="${i}-${mi}"
+        aria-label="Original audio চালাও: ${esc(m.title)}">
+        <span class="nw-audio-play" aria-hidden="true">▶</span>
+        <span class="nw-audio-meta">
+          <strong>${esc(m.title)} <span class="nw-audio-original">★ Original voice</span></strong>
+          <small>${esc(m.desc || "বইয়ের আসল মানুষের voice — AI-generated না")}</small>
+          <small class="nw-instruction">Hören Sie genau zu und markieren Sie. <span>(শুনে mark/guess করো — tap করলেই player খুলবে)</span></small>
+        </span>
+        <span class="nw-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </button>
     </section>`).join("");
   const other = media.map((m, mi) => m.type === "audio" ? "" : `<button class="nw-media-btn" type="button" data-nw-media="${i}-${mi}">
       <span class="nw-media-icon" aria-hidden="true">${icon[m.type] || "▶️"}</span>
@@ -6945,6 +6933,76 @@ function nwFitFrame(box, m) {
     else if (card.requestFullscreen) card.requestFullscreen().catch(() => {});
     setTimeout(apply, 350);
   });
+}
+
+// Original-audio bottom-sheet player (like the book reader popup):
+// tap the audio row -> sheet rises from the bottom with the player,
+// speed controls and the check/mark options inside, so the student
+// listens and answers in one place (Alamin, 2026-12-27).
+function nwAudioTaskHtml(l, m, li, mi) {
+  const words = (l.words || []).slice(0, 6);
+  if (m.task) return `<div class="nw-audio-exact"><p><strong>${esc(m.task.q)}</strong></p>
+    <div class="nw-audio-mark">${m.task.options.map((o,oi)=>`<label class="nw-audio-mark-chip"><input type="checkbox" data-nw-audio-opt="${li}-${mi}-${oi}"> <span>${esc(o)}</span> <span data-nw-audio-fb="${li}-${mi}-${oi}"></span></label>`).join("")}</div>
+    <button class="btn btn-small" type="button" data-nw-audio-check="${li}-${mi}">✓ Check করো</button>
+    <strong data-nw-audio-score="${li}-${mi}" aria-live="polite"></strong></div>`;
+  if (!words.length) return "";
+  return `<p class="nw-audio-sheet-q"><strong>দ্বিতীয়বার শুনে যেগুলো শুনতে পেলে mark করো:</strong></p>
+    <div class="nw-audio-mark" role="group" aria-label="শুনতে পাওয়া শব্দ mark করো">${words.map(([de, b], wi) =>
+      `<label class="nw-audio-mark-chip"><input type="checkbox" data-nw-audio-mark="${li}-${mi}-${wi}"> <span>${esc(de)} <small>${esc(b)}</small></span></label>`).join("")}</div>
+    <small class="nw-audio-mark-note">সব শব্দ audio-তে নাও থাকতে পারে — যেটা সত্যি শুনলে শুধু সেটাই mark করো।</small>`;
+}
+function openNwAudioSheet(l, m, li, mi, trigger) {
+  document.querySelector(".nw-audio-sheet-wrap")?.remove();
+  const overlay = document.createElement("div");
+  overlay.className = "nw-audio-sheet-wrap";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", m.title);
+  overlay.innerHTML = `<div class="nw-audio-sheet">
+    <div class="nw-audio-sheet-grab" aria-hidden="true"></div>
+    <header class="nw-audio-sheet-head">
+      <span class="nw-eq is-live" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <div><strong>${esc(m.title)} <span class="nw-audio-original">★ Original voice</span></strong>
+      <small>বইয়ের আসল মানুষের voice — AI-generated না। আসল উচ্চারণ শুনেই শেখো।</small></div>
+      <button type="button" class="nw-audio-sheet-close" aria-label="Player বন্ধ করো">✕</button>
+    </header>
+    <p class="nw-instruction">Hören Sie genau zu und markieren Sie. <span>(মন দিয়ে শোনো, তারপর mark/guess করো।)</span></p>
+    <ol class="nw-audio-steps">
+      <li><strong>প্রথমবার:</strong> শুধু শোনো — কে বলছে, কোথায়, কী নিয়ে বোঝো।</li>
+      <li><strong>দ্বিতীয়বার:</strong> শুনে নিচে mark/guess করো, তারপর Check।</li>
+    </ol>
+    <div class="nw-audio-sheet-player"><p class="nw-audio-loading">⏳ Audio load হচ্ছে…</p></div>
+    ${nwAudioTaskHtml(l, m, li, mi)}
+    <button type="button" class="nw-audio-sheet-done">✅ শেষ — lesson-এ ফিরো</button>
+  </div>`;
+  document.body.appendChild(overlay);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  const close = () => {
+    overlay.querySelector("audio")?.pause();
+    overlay.remove();
+    document.body.style.overflow = prevOverflow;
+    document.removeEventListener("keydown", onKey);
+    if (trigger) trigger.focus({ preventScroll: true });
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  overlay.querySelector(".nw-audio-sheet-close").addEventListener("click", close);
+  overlay.querySelector(".nw-audio-sheet-done").addEventListener("click", close);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+  // Exact-task check inside the sheet.
+  overlay.querySelector("[data-nw-audio-check]")?.addEventListener("click", () => {
+    const t = m.task; let right = 0;
+    t.options.forEach((_, oi) => {
+      const input = overlay.querySelector(`[data-nw-audio-opt="${li}-${mi}-${oi}"]`);
+      const ok = input.checked === t.answers.includes(oi); if (ok) right++;
+      nwFbMark(overlay.querySelector(`[data-nw-audio-fb="${li}-${mi}-${oi}"]`), ok, ok ? "✅" : "❌");
+    });
+    const sc = overlay.querySelector(`[data-nw-audio-score="${li}-${mi}"]`);
+    if (sc) sc.textContent = ` ${bn(right)}/${bn(t.options.length)} ঠিক${right === t.options.length ? " 🎉" : " — আবার শুনে দেখো"}`;
+    if (right === t.options.length) sfx.correct(); else sfx.wrong();
+  });
+  return overlay;
 }
 // Popup exercise window: header with close, exercise filling the
 // window, footer with zoom/fullscreen and a continue button that
@@ -7382,7 +7440,9 @@ async function renderNetzwerkPath(box, options = {}) {
       const m = (l.media || [l.audio])[mi];
       const playerBox = box.querySelector(`[data-nw-media-player="${li}"]`);
       const oldLabel = b.innerHTML;
-      b.disabled = true; b.textContent = "⏳ Load হচ্ছে…";
+      // Audio: sheet rises at once (loading state inside), URL fills in.
+      const sheet = m.type === "audio" ? openNwAudioSheet(l, m, li, mi, b) : null;
+      b.disabled = true; if (!sheet) b.textContent = "⏳ Load হচ্ছে…";
       try {
         let url = m.url || "";
         if (m.assetId && m.type !== "link") {
@@ -7393,8 +7453,14 @@ async function renderNetzwerkPath(box, options = {}) {
         }
         if (!url) throw new Error("no-url");
         if (m.type === "audio") {
-          playerBox.innerHTML = `<div class="nw-player-card"><audio controls autoplay preload="auto"></audio>${nwSpeedHtml()}<p>${esc(m.title)} চলছে</p></div>`; nwWireSpeed(playerBox);
-          const el = playerBox.querySelector("audio"); el.src = url; await el.play();
+          const slot = sheet.querySelector(".nw-audio-sheet-player");
+          slot.innerHTML = `<audio controls autoplay preload="auto"></audio>${nwSpeedHtml()}`;
+          nwWireSpeed(slot);
+          const el = slot.querySelector("audio"); el.src = url;
+          const eq = sheet.querySelector(".nw-eq");
+          el.addEventListener("play", () => eq.classList.add("is-playing"));
+          el.addEventListener("pause", () => eq.classList.remove("is-playing"));
+          await el.play().catch(() => {});
         } else if (m.type === "video") {
           playerBox.innerHTML = `<div class="nw-player-card nw-player-card--video"><video controls autoplay playsinline preload="auto"></video>${nwSpeedHtml()}<p>${esc(m.title)} চলছে</p></div>`; nwWireSpeed(playerBox);
           const el = playerBox.querySelector("video");
@@ -7410,21 +7476,13 @@ async function renderNetzwerkPath(box, options = {}) {
         }
         b.innerHTML = oldLabel;
       } catch {
-        b.textContent = "↻ আবার চেষ্টা করো";
-        if (playerBox) playerBox.innerHTML = `<p>Media load হয়নি। আবার button চাপো।</p>`;
+        if (sheet) sheet.querySelector(".nw-audio-sheet-player").innerHTML =
+          `<p class="nw-audio-loading">Audio load হয়নি। Sheet বন্ধ করে আবার tap করো।</p>`;
+        else { b.textContent = "↻ আবার চেষ্টা করো";
+          if (playerBox) playerBox.innerHTML = `<p>Media load হয়নি। আবার button চাপো।</p>`; }
       }
       b.disabled = false;
     }));
-  box.querySelectorAll("[data-nw-audio-check]").forEach(b=>b.addEventListener("click",()=>{
-    const [li,mi]=b.dataset.nwAudioCheck.split("-").map(Number);
-    const t=k.lessons[li].media[mi].task; let right=0;
-    t.options.forEach((_,oi)=>{const input=box.querySelector(`[data-nw-audio-opt="${li}-${mi}-${oi}"]`);
-      const ok=input.checked===t.answers.includes(oi); if(ok)right++;
-      nwFbMark(box.querySelector(`[data-nw-audio-fb="${li}-${mi}-${oi}"]`),ok,ok?"✅":"❌");});
-    const sc=box.querySelector(`[data-nw-audio-score="${li}-${mi}"]`);
-    if(sc)sc.textContent=` ${bn(right)}/${bn(t.options.length)} ঠিক${right===t.options.length?" 🎉":" — আবার শুনে দেখো"}`;
-    if(right===t.options.length)sfx.correct();else sfx.wrong();
-  }));
   const nwNorm = (v) => String(v || "").toLowerCase().trim()
     .replace(/[.,!?;:]/g, "").replace(/\s+/g, " ");
   box.querySelectorAll("[data-nw-check]").forEach((b) =>
