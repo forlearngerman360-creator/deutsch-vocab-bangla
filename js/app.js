@@ -6006,28 +6006,40 @@ function nwMediaHtml(l, i) {
     <div class="nw-media-player" data-nw-media-player="${i}"></div></div>`;
 }
 
-// Publisher exercises (Wortschatz üben, Onlineübung) are desktop-width
-// pages. In a phone-width iframe at 100% their stage only fills about
-// half the frame and the right side stays blank/cut (Alamin,
-// 2026-12-27). Same fix as the book reader (fitMediaFrame in
-// books.js): render the frame at desktop design width and scale it so
-// the scaled width equals the wrap width exactly -- content fills the
-// whole frame, no blank right side, nothing cut off. The zoom button
-// steps the scale up (wrap scrolls/pans) for reading; fullscreen and
-// rotation refit via ResizeObserver.
-function nwFitFrame(box) {
+// Publisher exercises open in a popup window (like the book reader),
+// not inline in the lesson card (Alamin, 2026-12-27): inline, the
+// exercise stage sat in the left half with blank right/bottom.
+// Dimensions measured from the publisher page itself: Wortschatz üben
+// is a Bootstrap flip-card page -- at an 860px iframe viewport its
+// col-md-7 column is only ~420px wide (half the frame, blank right),
+// but below the 576px breakpoint the column is full width and the
+// card is 300px tall (.inner{height:300px}), whole page ~450px.
+// So render html exercises at 560x450 and scale that box to the popup
+// width: content fills the popup, no blank right or bottom. Link
+// exercises (Onlineübung) are responsive desktop pages: 860 wide,
+// height follows the popup.
+function nwFitFrame(box, m) {
   const wrap = box.querySelector(".nw-frame-wrap");
   const frame = box.querySelector(".nw-frame");
   if (!wrap || !frame) return;
-  const DESIGN_W = 860;
+  const isCard = !m || m.type === "html";
+  const DESIGN_W = isCard ? 560 : 860;
+  const DESIGN_H = 450;
   const apply = () => {
-    const w = wrap.clientWidth, h = wrap.clientHeight;
-    if (!w || !h) return;
-    const fit = w / DESIGN_W;
+    const w = wrap.clientWidth;
+    if (!w) return;
     const zoom = Number(wrap.dataset.zoom || 0);
-    const scale = zoom ? fit * zoom : fit;
+    const scale = (w / DESIGN_W) * (zoom || 1);
     frame.style.width = DESIGN_W + "px";
-    frame.style.height = Math.round(h / scale) + "px";
+    if (isCard) {
+      frame.style.height = DESIGN_H + "px";
+      // Wrap is exactly as tall as the scaled exercise: no blank bottom.
+      wrap.style.height = Math.round(DESIGN_H * scale) + "px";
+    } else {
+      const h = wrap.clientHeight;
+      if (!h) return;
+      frame.style.height = Math.round(h / scale) + "px";
+    }
     frame.style.transform = `scale(${scale})`;
     wrap.classList.toggle("is-zoomed", !!zoom);
   };
@@ -6039,7 +6051,7 @@ function nwFitFrame(box) {
     const mo = new MutationObserver(() => {
       if (!document.contains(wrap)) { ro.disconnect(); mo.disconnect(); }
     });
-    mo.observe(box, { childList: true });
+    mo.observe(document.body, { childList: true });
   }
   const zb = box.querySelector(".nw-frame-zoom");
   if (zb) zb.addEventListener("click", () => {
@@ -6050,15 +6062,56 @@ function nwFitFrame(box) {
     zb.textContent = next === 2.4 ? "🔍 পুরোটা দেখো"
       : next ? "🔍 আরও বড় করে দেখো" : "🔍 বড় করে দেখো";
     apply();
-    if (next) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   const fs = box.querySelector(".nw-frame-fs");
   if (fs) fs.addEventListener("click", () => {
-    const card = box.querySelector(".nw-player-card--frame");
+    const card = box.querySelector(".nw-exercise-popup-card") || box;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else if (card && card.requestFullscreen) card.requestFullscreen().catch(() => {});
+    else if (card.requestFullscreen) card.requestFullscreen().catch(() => {});
     setTimeout(apply, 350);
   });
+}
+// Popup exercise window: header with close, exercise filling the
+// window, footer with zoom/fullscreen and a continue button that
+// closes the popup and returns to the lesson where the student was.
+function openNwExercisePopup(m, url, trigger, playerBox) {
+  document.querySelector(".nw-exercise-popup")?.remove();
+  const overlay = document.createElement("div");
+  overlay.className = "nw-exercise-popup";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", m.title);
+  overlay.innerHTML = `<div class="nw-exercise-popup-card">
+    <header class="nw-exercise-popup-head">
+      <strong>✏️ ${esc(m.title)}<small>${esc(m.desc || "")}</small></strong>
+      <button type="button" class="nw-exercise-close" aria-label="Exercise বন্ধ করো">✕</button>
+    </header>
+    <div class="nw-frame-wrap"><iframe class="nw-frame" src="${esc(url)}"
+      title="${esc(m.title)}" allowfullscreen
+      allow="autoplay; fullscreen; encrypted-media"></iframe></div>
+    <footer class="nw-frame-bar">
+      <button type="button" class="nw-frame-zoom">🔍 বড় করে দেখো</button>
+      <button type="button" class="nw-frame-fs">⛶ পুরো screen</button>
+      <button type="button" class="nw-exercise-continue">✅ শেষ — lesson-এ ফিরো</button>
+    </footer></div>`;
+  document.body.appendChild(overlay);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  if (playerBox) playerBox.innerHTML =
+    `<p class="nw-exercise-note">Exercise popup window-এ খুলেছে। শেষ করে ✕ বা “lesson-এ ফিরো” চাপলেই এখানে ফিরবে। আবার খুলতে উপরের button চাপো।</p>`;
+  const close = () => {
+    overlay.remove();
+    document.body.style.overflow = prevOverflow;
+    document.removeEventListener("keydown", onKey);
+    if (trigger) { trigger.scrollIntoView({ block: "center" }); trigger.focus({ preventScroll: true }); }
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  overlay.querySelector(".nw-exercise-close").addEventListener("click", close);
+  overlay.querySelector(".nw-exercise-continue").addEventListener("click", close);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+  nwFitFrame(overlay, m);
+  overlay.querySelector(".nw-exercise-close").focus();
 }
 // Quiz feedback: tick/cross on the chosen button + right/wrong sound
 // (same sfx as the rest of the app, respects the sound toggle).
@@ -6208,8 +6261,7 @@ async function renderNetzwerkPath(box) {
           });
           el.src = url; await el.play().catch(() => {});
         } else {
-          playerBox.innerHTML = `<div class="nw-player-card nw-player-card--frame"><div class="nw-frame-wrap"><iframe class="nw-frame" src="${esc(url)}" title="${esc(m.title)}" allowfullscreen></iframe></div><p class="nw-frame-bar"><button type="button" class="nw-frame-zoom">🔍 বড় করে দেখো</button><button type="button" class="nw-frame-fs">⛶ পুরো screen</button><span>${esc(m.title)} — এই পেজের ভিতরেই অনুশীলন করো।</span></p></div>`;
-          nwFitFrame(playerBox);
+          openNwExercisePopup(m, url, b, playerBox);
         }
         b.innerHTML = oldLabel;
       } catch {

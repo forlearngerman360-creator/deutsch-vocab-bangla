@@ -3800,17 +3800,30 @@ iframe.nw-frame { filter: none; }
 .nw-player-card p { margin: 9px 2px 0; color: var(--muted); font-weight: 600; }
 .nw-player-card audio { width: 100%; display: block; }
 .nw-player-card video { width: 100%; display: block; border-radius: 12px; background: #000; }
-.nw-frame-wrap { position: relative; width: 100%; overflow: auto; -webkit-overflow-scrolling: touch; height: min(78dvh, 680px); min-height: 520px; border-radius: 12px; background: #fff; }
-/* Width/height/transform are set by nwFitFrame (860px design width
-   scaled to fill the wrap); origin must be top-left or the scaled
+/* Exercise popup window (like the book reader): dim backdrop, card
+   centred, exercise fills the card. Inline in the lesson the stage
+   sat in the left half with blank right/bottom (Alamin, 2026-12-27). */
+.nw-exercise-popup { position: fixed; inset: 0; z-index: 160; display: grid; place-items: center; padding: 14px; background: rgba(4, 18, 10, .66); backdrop-filter: blur(3px); }
+.nw-exercise-popup-card { width: min(680px, 100%); max-height: calc(100dvh - 28px); display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: rgba(10, 26, 17, .97); color: #eafff1; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 22px 54px rgba(0,0,0,.55); }
+.nw-exercise-popup-card:fullscreen { width: 100%; max-height: none; border-radius: 0; }
+.nw-exercise-popup-head { display: flex; align-items: center; gap: 10px; }
+.nw-exercise-popup-head strong { flex: 1; min-width: 0; font-size: 1.02rem; }
+.nw-exercise-popup-head small { display: block; opacity: .75; font-weight: 400; }
+.nw-exercise-close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,.12); color: #eafff1; font-size: 1.05rem; cursor: pointer; }
+.nw-exercise-close:hover { background: rgba(255,255,255,.22); }
+.nw-exercise-note { margin: 0; color: var(--muted); font-weight: 600; line-height: 1.55; }
+/* Height is set by nwFitFrame to the scaled exercise height exactly
+   (html flip-card exercises) so there is no blank bottom; link
+   exercises flex to fill the popup. Origin top-left or the scaled
    exercise drifts and leaves a blank side. */
-.nw-player-card iframe.nw-frame { border: 0; background: #fff; display: block; transform-origin: top left; }
-.nw-player-card--frame:fullscreen { background: var(--surface); padding: 12px; display: flex; flex-direction: column; }
-.nw-player-card--frame:fullscreen .nw-frame-wrap { flex: 1; width: 100%; min-height: 0; height: auto; }
+.nw-frame-wrap { position: relative; width: 100%; overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; background: #fff; }
+.nw-exercise-popup .nw-frame-wrap { flex: 0 1 auto; min-height: 0; height: min(70dvh, 640px); }
+iframe.nw-frame { border: 0; background: #fff; display: block; transform-origin: top left; }
 .nw-frame-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.nw-frame-bar span { flex: 1; min-width: 160px; }
-.nw-frame-zoom, .nw-frame-fs { flex: none; min-height: 40px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 800; cursor: pointer; }
-.nw-frame-zoom:hover, .nw-frame-fs:hover { background: var(--primary-soft); }
+.nw-frame-zoom, .nw-frame-fs { flex: none; min-height: 44px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.1); color: #eafff1; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 800; cursor: pointer; }
+.nw-frame-zoom:hover, .nw-frame-fs:hover { background: rgba(255,255,255,.2); }
+.nw-exercise-continue { flex: 1; min-width: 180px; min-height: 48px; border: 0; border-radius: 999px; background: var(--primary); color: #fff; font: inherit; font-weight: 900; cursor: pointer; padding: 10px 16px; }
+.nw-exercise-continue:hover { filter: brightness(1.08); }
 .nw-game { border: 1px solid var(--line-strong); border-radius: 17px; padding: 17px; margin-bottom: 14px; background: var(--surface); }
 .nw-game:last-child { margin-bottom: 0; }
 .nw-game-head { margin-bottom: 13px; }
@@ -3885,11 +3898,10 @@ html[data-theme="dark"] .nw-choice.is-wrong { background: rgba(220,38,38,.25); c
   .nw-complete-bar { bottom: 84px; }
   .nw-complete-bar .btn { width: 100%; }
   .nw-continue { width: 100%; }
-  .nw-player-card--frame { margin-left: -14px; margin-right: -14px; padding: 0; border-left: 0; border-right: 0; border-radius: 0; }
-  .nw-frame-wrap { width: 100%; height: 78dvh; min-height: 560px; border-radius: 0; }
-  .nw-player-card--frame .nw-frame-bar { padding: 0 12px 12px; }
   .nw-player-card { padding: 9px; border-radius: 14px; }
-  .nw-player-card--frame { padding: 0; }
+  .nw-exercise-popup { padding: 8px; }
+  .nw-exercise-popup-card { width: 100%; max-height: calc(100dvh - 16px); border-radius: 18px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+  .nw-exercise-continue { flex-basis: 100%; }
   .nw-media-btn { gap: 10px; padding: 11px 12px; }
   .nw-media-kind { display: none; }
   .nw-media-icon { width: 40px; height: 40px; }
