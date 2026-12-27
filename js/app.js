@@ -5932,19 +5932,31 @@ async function renderNetzwerkPath(box) {
     return;
   }
   const k = NETZWERK_A1_K1;
+  const done = new Set(progress.netzwerkDone || []);
+  const openId = box.dataset.nwOpen || "";
   box.innerHTML = seriesSelectorHtml() + `<section class="path-unit"><div class="unit-banner"><div>
     <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)}</span><h3>${esc(k.title)}</h3>
-    <small>বাংলায় detail explanation, উদাহরণ, শুনে practice — একটা একটা lesson শেষ করো।</small></div></div>
-    ${k.lessons.map((l, i) => `<div class="card" style="margin:12px 0;padding:16px">
-      <h4>Lesson ${bn(i + 1)} · ${esc(l.title)}</h4><p>${esc(l.explain)}</p>
-      ${l.examples.map(([de, b]) => `<p><strong>${esc(de)}</strong><br><small>${esc(b)}</small></p>`).join("")}
-      <p><button class="btn btn-small" type="button" data-nw-audio="${i}">🎧 শোনো (${esc(l.audio.title)})</button>
-      <audio controls preload="none" style="width:100%;margin-top:8px" data-nw-player="${i}"></audio></p>
-      ${l.practice.map((p, qi) => `<div data-nw-q="${i}-${qi}"><p><strong>${esc(p.q)}</strong></p>
-        ${p.options.map((o, oi) => `<button class="btn btn-small" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join(" ")}
-        <span data-nw-feedback="${i}-${qi}"></span></div>`).join("")}
-    </div>`).join("")}</section>`;
+    <small>${bn(done.size)}/${bn(k.lessons.length)} lesson শেষ — একটা একটা করে আগাও, শেষ হলে পরেরটা খুলবে।</small></div></div>
+    <div>${k.lessons.map((l,i)=>{
+      const unlocked = i===0 || done.has(k.lessons[i-1].id) || done.has(l.id);
+      const off = [0,44,74,44,0,-44,-74,-44][i%8];
+      return `<div class="path-node-wrap" style="transform:translateX(${off}px)">
+        <button class="path-node${done.has(l.id)?" done":""}" type="button" data-nw-node="${i}" ${unlocked?"":"disabled"} aria-label="${esc(l.title)}">${done.has(l.id)?"✓":unlocked?bn(i+1):"🔒"}</button>
+        <small>${esc(l.title)}</small></div>
+      ${openId===l.id?`<div class="card" style="margin:12px 0;padding:16px"><h4>Lesson ${bn(i+1)} · ${esc(l.title)}</h4><p>${esc(l.explain)}</p>
+      ${l.examples.map(([de,b])=>`<p><strong>${esc(de)}</strong><br><small>${esc(b)}</small></p>`).join("")}
+      ${l.audio?`<p><button class="btn btn-small" type="button" data-nw-audio="${i}">🎧 শোনো (${esc(l.audio.title)})</button>
+      <audio controls preload="none" style="width:100%;margin-top:8px" data-nw-player="${i}"></audio></p>`:""}
+      ${l.practice.map((q,qi)=>`<div><p><strong>${esc(q.q)}</strong></p>${q.options.map((o,oi)=>`<button class="btn btn-small" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join(" ")} <span data-nw-feedback="${i}-${qi}"></span></div>`).join("")}
+      <p><button class="btn btn-primary" type="button" data-nw-complete="${i}">✅ Lesson শেষ করলাম</button></p></div>`:""}`;
+    }).join("")}</div></section>`;
   wireSeriesSelector(box);
+  box.querySelectorAll("[data-nw-node]").forEach(b=>b.addEventListener("click",()=>{
+    box.dataset.nwOpen = k.lessons[Number(b.dataset.nwNode)].id; renderNetzwerkPath(box); }));
+  box.querySelectorAll("[data-nw-complete]").forEach(b=>b.addEventListener("click",()=>{
+    const l=k.lessons[Number(b.dataset.nwComplete)];
+    progress.netzwerkDone=[...new Set([...(progress.netzwerkDone||[]),l.id])];
+    delete box.dataset.nwOpen; persist(); renderNetzwerkPath(box); }));
   box.querySelectorAll("[data-nw-audio]").forEach((b) =>
     b.addEventListener("click", async () => {
       const l = k.lessons[Number(b.dataset.nwAudio)];
@@ -5964,9 +5976,9 @@ async function renderNetzwerkPath(box) {
   box.querySelectorAll("[data-nw-opt]").forEach((b) =>
     b.addEventListener("click", () => {
       const [li, qi, oi] = b.dataset.nwOpt.split("-").map(Number);
-      const p = k.lessons[li].practice[qi];
-      const fb = box.querySelector(`[data-nw-feedback="${li}-${qi}"]`);
-      fb.textContent = oi === p.answer ? " ✅ ঠিক!" : " ❌ আবার ভাবো";
+      const q = k.lessons[li].practice[qi];
+      box.querySelector(`[data-nw-feedback="${li}-${qi}"]`).textContent =
+        oi === q.answer ? " ✅ ঠিক!" : " ❌ আবার ভাবো";
     }));
 }
 function renderPath() {
