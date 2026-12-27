@@ -1,8 +1,8 @@
 // Private Netzwerk neu — ORIGINAL lessons, no book text/images copied.
 export const NETZWERK_A1_K1 = { id:'nw-a1-k1', level:'A1', kapitel:1, title:'Guten Tag! — পরিচয়', lessons:[
-{id:'nw-a1-k1-l1',title:'শুভেচ্ছা',explain:'দিনের সময় অনুযায়ী শুভেচ্ছা: সকালে Guten Morgen, দিনে Guten Tag, সন্ধ্যায় Guten Abend, ঘুমানোর আগে Gute Nacht। বন্ধুদের Hallo। বিদায়: Auf Wiedersehen (ভদ্র), Tschüss (বন্ধু)।',examples:[['Guten Morgen!', 'শুভ সকাল!'], ['Guten Abend, Frau Rahman.', 'শুভ সন্ধ্যা।'], ['Tschüss, bis morgen!', 'বিদায়, কাল দেখা হবে!']],audio:{type:'audio',title:'Audio 1.01',assetId:'978-3-12-607156-7/15315toc20639'},practice:[
+{id:'nw-a1-k1-l1',title:'শুভেচ্ছা',explain:'শুভেচ্ছা দুই জিনিসে বদলায়: সময় আর মানুষটা কে। সকালে Guten Morgen, দিনে Guten Tag, সন্ধ্যায় Guten Abend, ঘুমানোর আগে Gute Nacht। অপরিচিত/বড়/অফিসে এই ভদ্র রূপ + Sie। বন্ধু/সমবয়সীর কাছে Hallo, Hi, আর বিদায়ে Tschüss। ভদ্র বিদায় Auf Wiedersehen। কেমন আছো: ভদ্র Wie geht es Ihnen?, বন্ধু Wie geht es dir? উত্তর: Gut, danke. Und Ihnen/dir?',examples:[['Guten Morgen, Herr Karim. Wie geht es Ihnen?','ভদ্র: শুভ সকাল, কেমন আছেন?'],['Hallo, Tanvir! Wie geht es dir?','বন্ধু: হ্যালো, কেমন আছো?'],['Guten Abend, Frau Rahman.','শুভ সন্ধ্যা।'],['Auf Wiedersehen, bis morgen!','ভদ্র বিদায়, কাল দেখা হবে।'],['Tschüss!','বন্ধুকে বিদায়।'],['Gute Nacht, schlaf gut!','শুভ রাত্রি, ভালো ঘুমাও।']],audio:{type:'audio',title:'Audio 1.01',assetId:'978-3-12-607156-7/15315toc20639'},practice:[
 {q:'সন্ধ্যায়?',options:['Guten Morgen', 'Guten Abend', 'Gute Nacht'],answer:1},
-{q:'বন্ধুকে বিদায়?',options:['Auf Wiedersehen', 'Tschüss', 'Guten Tag'],answer:1},
+{q:'বন্ধুকে বিদায়?',options:['Auf Wiedersehen', 'Tschüss', 'Guten Tag'],answer:1},{q:'অফিসে বসকে সকালে?',options:['Hallo!', 'Guten Morgen!', 'Tschüss!'],answer:1},{q:'বন্ধুকে কেমন আছো?',options:['Wie geht es Ihnen?', 'Wie geht es dir?', 'Wie heißen Sie?'],answer:1},
 ]},
 {id:'nw-a1-k1-l2',title:'নাম বলা ও জিজ্ঞেস করা',explain:'Ich heiße … / Mein Name ist …। ভদ্রভাবে Wie heißen Sie?, বন্ধুকে Wie heißt du?। পরিচিত হয়ে Freut mich। Herr = জনাব, Frau = জনাবা।',examples:[['Ich heiße Rafik.', 'আমার নাম রফিক।'], ['Wie heißen Sie?', 'আপনার নাম কী?'], ['Freut mich!', 'পরিচিত হয়ে খুশি হলাম!']],audio:null,practice:[
 {q:'আমার নাম নুসরাত',options:['Ich heiße Nusrat.', 'Ich bin heiße Nusrat.', 'Mein heiße Nusrat.'],answer:0},
@@ -61,4 +61,13 @@ const PAGE_LAYER = {
 'nw-a1-k1-l10':{goal:'বয়স বলতে আর form-এর তথ্য বুঝতে পারবে।',flow:[['বলো','Wie alt …? — নিজের বয়স দিয়ে উত্তর দাও।'],['form পড়ো','Name, Vorname, Adresse — কোন ঘরে কী, বোঝো।'],['পূরণ করো','নিজের তথ্য দিয়ে মনে মনে form পূরণ করো।']],visual:{title:'Form',items:[['Name','পদবি'],['Vorname','প্রথম নাম'],['Adresse','ঠিকানা'],['Telefonnummer','ফোন'],['E-Mail','ইমেইল'],['Land / Sprache','দেশ / ভাষা']]},dialogue:[['A','Wie alt sind Sie?','বয়স কত?'],['B','Ich bin einundzwanzig Jahre alt.','২১ বছর।']],words:[['alt','বয়সী'],['das Jahr','বছর'],['der Vorname','প্রথম নাম']],canDo:['বয়স বলতে পারি','form-এর ঘর বুঝি']},
 'nw-a1-k1-l11':{goal:'পুরো পরিচয় একটানা বলতে পারবে — Kapitel 1 শেষ।',flow:[['সাজাও','শুভেচ্ছা → নাম → দেশ → শহর → পেশা → ভাষা → বয়স।'],['বলো','আয়নার সামনে পুরোটা একবার বলো।'],['পরীক্ষা','নিচের checkpoint practice শেষ করো।']],visual:{title:'পরিচয়ের সিঁড়ি',items:[['1 👋 Guten Tag!','শুভেচ্ছা'],['2 Ich heiße …','নাম'],['3 Ich komme aus …','দেশ'],['4 Ich wohne in …','শহর'],['5 Ich bin …','পেশা'],['6 Ich spreche …','ভাষা']]},dialogue:[['A','Guten Tag, ich heiße Rafik.','নাম রফিক।'],['A','Ich komme aus Bangladesch und wohne in Dhaka.','দেশ ও শহর।'],['A','Ich bin Student und spreche ein bisschen Deutsch.','পেশা ও ভাষা।']],words:[['und','এবং'],['auch','ও/এছাড়া']],canDo:['পুরো পরিচয় বলতে পারি']},
 };
+
+const SCENE_LAYER={
+'nw-a1-k1-l1':{scene:'🌅 সকালের রাস্তা: দোকানদারকে ভদ্র শুভেচ্ছা, পাশে বন্ধুকে Hallo — একই সকাল, দুই রকম বলা।',register:[['👔 ভদ্র (Sie)','Guten Morgen / Guten Tag / Guten Abend · Wie geht es Ihnen? · Auf Wiedersehen'],['😊 বন্ধু (du)','Hallo / Hi · Wie geht es dir? · Tschüss'],['🌙 রাতে','Gute Nacht শুধু ঘুমানোর আগে, সন্ধ্যায় দেখা হলে Guten Abend']]},
+'nw-a1-k1-l2':{scene:'🤝 নতুন class-এ পরিচয়: শিক্ষককে Sie, পাশের ছাত্রকে du।',register:[['👔 ভদ্র','Wie heißen Sie? — Ich heiße …'],['😊 বন্ধু','Wie heißt du? — Ich heiße …']]},
+'nw-a1-k1-l4':{scene:'🗺️ মানচিত্রের সামনে সবাই নিজের দেশ দেখাচ্ছে।',register:[['👔 ভদ্র','Woher kommen Sie?'],['😊 বন্ধু','Woher kommst du?']]},
+'nw-a1-k1-l5':{scene:'🏠 নতুন বাসার ঠিকানা বন্ধুকে পাঠাচ্ছো।',register:[['👔 ভদ্র','Wo wohnen Sie?'],['😊 বন্ধু','Wo wohnst du?']]},
+'nw-a1-k1-l11':{scene:'🎤 সবার সামনে নিজের পুরো পরিচয় দিচ্ছো।',register:[['👔 ভদ্র শুরু','Guten Tag, mein Name ist …'],['😊 বন্ধু শুরু','Hallo, ich heiße …']]},
+};
+Object.entries(SCENE_LAYER).forEach(([id,v])=>{const l=NETZWERK_A1_K1.lessons.find(x=>x.id===id); if(l) Object.assign(l,v);});
 NETZWERK_A1_K1.lessons.forEach((l,i)=>Object.assign(l,{page:i+1},PAGE_LAYER[l.id]||{}));
