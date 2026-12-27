@@ -3936,3 +3936,10 @@ html[data-theme="dark"] .nw-choice.is-wrong { background: rgba(220,38,38,.25); c
 .nw-node-state.is-done { color: #b45309; }
 .nw-node-state.is-current { color: var(--primary-ink); }
 .nw-roadmap-chip.is-todo { opacity: .75; }
+.nw-page-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:820px;margin:26px auto 6px;padding:12px 16px;border-radius:16px;background:var(--surface);border:1px solid var(--line);text-align:left}
+.nw-page-head .nw-page-no{flex:none;font-weight:900;color:#fff;background:var(--primary);border-radius:999px;padding:5px 12px}
+.nw-page-head strong{color:var(--headline)}
+.nw-page-head small{color:var(--muted);font-weight:700;margin-left:auto}
+.nw-page-head.is-video{border-color:#f2b705;background:linear-gradient(135deg,var(--surface),rgba(242,183,5,.14))}
+.nw-page-head.is-video .nw-page-no{background:#b45309}
+@media(max-width:560px){.nw-page-head{margin:20px 2px 4px;padding:11px 12px}.nw-page-head small{margin-left:0;width:100%}}

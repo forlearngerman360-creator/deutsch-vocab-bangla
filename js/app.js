@@ -6215,8 +6215,12 @@ async function renderNetzwerkPath(box) {
       const off = [0,44,74,44,0,-44,-74,-44][i%8];
       const img = netzwerkVisuals[l.imageKey||l.id];
       let secNo = 0;
+      const isVideoPage = ["9","10","11","12"].includes(l.step);
+      const pageHead = (i === 0 || k.lessons[i-1].page !== l.page)
+        ? `<div class="nw-page-head${l.page===16?" is-video":""}"><span class="nw-page-no">পৃষ্ঠা ${bn(l.page)}</span><strong>${l.page===16?"🎬 Video পৃষ্ঠা — 9 · 10 · 11 · 12":l.page===17?"📋 Kurz und klar — সারাংশ পৃষ্ঠা":"বইয়ের এই পৃষ্ঠার কাজ"}</strong><small>${k.lessons.filter(x=>x.page===l.page).map(x=>esc(x.step)).join(" · ")}</small></div>` : "";
       const lessonBody = `
       ${nwSec(++secNo, "এই ধাপের goal", l.goal ? `<p class="nw-goal-text">${esc(l.goal)}</p>` : "")}
+      ${isVideoPage ? nwSec(++secNo, "🎬 Video দেখো — তারপর mark করো", nwMediaHtml(l,i) + nwGameHtml(l,i)) : ""}
       ${nwSec(++secNo, "কীভাবে আগাবে", (l.flow||[]).length ? `<ol class="nw-flow">${l.flow.map(([t,x])=>`<li><strong>${esc(t)}</strong><span>${esc(x)}</span></li>`).join("")}</ol>` : "")}
       ${nwVectorHtml(l)}
       ${l.scene ? `<p class="nw-scene"><strong>দৃশ্য:</strong> ${esc(l.scene)}</p>` : ""}
@@ -6226,17 +6230,17 @@ async function renderNetzwerkPath(box) {
       ${nwSec(++secNo, "Dialogue — শুনে শুনে বলো", (l.dialogue||[]).length ? `<div class="nw-dialogue">${l.dialogue.map(([who,de,b])=>`<div class="nw-bubble-row${who==="B"?" is-right":""}"><div class="nw-bubble"><span class="nw-speaker">${esc(who)}</span><p>${esc(de)} ${speakBtn(de)}</p><small>${esc(b)}</small></div></div>`).join("")}</div>` : "")}
       ${nwSec(++secNo, "উদাহরণ", `<div class="nw-example-grid">${l.examples.map(([de,b])=>`<div class="nw-example"><p><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}</p><small>${esc(b)}</small></div>`).join("")}</div>`)}
       ${nwSec(++secNo, "নতুন শব্দ", (l.words||[]).length ? `<div class="nw-word-grid">${l.words.map(([de,b])=>`<div class="nw-word"><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}<small>${esc(b)}</small></div>`).join("")}</div>` : "")}
-      ${nwSec(++secNo, "শোনো ও দেখো", nwMediaHtml(l,i))}
-      ${nwSec(++secNo, "নিজে করো", nwGameHtml(l,i))}
+      ${isVideoPage ? "" : nwSec(++secNo, "শোনো ও দেখো", nwMediaHtml(l,i))}
+      ${isVideoPage ? "" : nwSec(++secNo, "নিজে করো", nwGameHtml(l,i))}
       ${nwSec(++secNo, "ঝটপট check", `<div class="nw-practice-list">${l.practice.map((q,qi)=>`<div class="nw-practice"><p><strong>${esc(q.q)}</strong></p><div class="nw-choice-row">${nwShuffled(q.options).map(([o,oi])=>`<button class="nw-choice" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join("")}</div><span class="nw-fb" data-nw-feedback="${i}-${qi}" aria-live="polite"></span></div>`).join("")}</div>`)}
       ${(l.canDo||[]).length ? `<div class="nw-cando"><h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
       <div class="nw-complete-bar"><span>${done.has(l.id) ? "এই ধাপ শেষ করা আছে ✓" : "শেষ করলে ✓ হবে — বাকি ধাপগুলোও খোলা আছে"}</span><button class="btn btn-primary" type="button" data-nw-complete="${i}">${done.has(l.id) ? "✓ শেষ করা আছে" : "✅ Lesson শেষ করলাম"}</button></div>`;
-      return `<div class="path-node-wrap" style="--off:${off}px">
+      return `${pageHead}<div class="path-node-wrap" style="--off:${off}px">
         ${isNext ? `<span class="nw-start-bubble">এখান থেকে</span>` : ""}
         <button class="path-node nw-node is-${st}${st === "done" ? " done" : st === "current" ? " current" : ""}" type="button" data-nw-node="${i}" aria-label="${esc(l.step)} ${esc(l.title)} — ${stText}, খোলা আছে"><span class="nw-node-step${l.step.length > 3 ? " nw-node-step--long" : ""}">${esc(l.step)}</span><span class="nw-node-status" aria-hidden="true">${sym}</span></button>
         <span class="path-node-label"><strong>${sym} ${esc(l.step)}</strong><small>${esc(l.title)}</small><small class="nw-node-state is-${st}">${stText}</small></span></div>
       ${openId===l.id?`<article class="card nw-lesson" aria-label="${esc(l.step)} ${esc(l.title)}">
-      <header class="nw-lesson-head"><div><span class="nw-step-badge">${esc(l.step)}</span><span class="nw-page-label">ধাপ ${bn(i+1)}/${bn(k.lessons.length)}</span>
+      <header class="nw-lesson-head"><div><span class="nw-step-badge">${esc(l.step)}</span><span class="nw-page-label">পৃষ্ঠা ${bn(l.page)} · ধাপ ${bn(i+1)}/${bn(k.lessons.length)}</span>
       <h4>${esc(l.title)}</h4></div>
       <button class="nw-close" type="button" data-nw-close aria-label="Lesson বন্ধ করো">✕</button></header>
       ${img?`<figure class="nw-hero"><img src="${img}" alt="${esc(l.title)}" loading="lazy"></figure>`:""}
