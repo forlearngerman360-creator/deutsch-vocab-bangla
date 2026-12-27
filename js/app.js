@@ -5906,47 +5906,23 @@ function nwArtHtml(text) {
   if (!m) return esc(text);
   return `<span style="color:${NW_ART_COLOR[m[1]]};font-weight:800">${m[1]}</span> ${esc(m[2])}`;
 }
-// Original flat-vector scenes (drawn here, no book artwork): numbered
-// picture cards for 1a so students match by looking, like a textbook page.
+// Generated scene images live in netzwerk-visuals.js; this adds only
+// the task caption / word-bridge cards under the picture.
 function nwVectorHtml(l) {
+  // Scene pictures are original AI-generated images (netzwerk-visuals.js),
+  // shown large at the top of the lesson; here only the task caption/cards.
   if (l.vector === "objects9") {
-    const P = [
-      `<rect x="30" y="18" width="40" height="52" rx="14" fill="#f59e0b"/><rect x="40" y="42" width="20" height="20" rx="6" fill="#b45309"/><path d="M38 18q12-14 24 0" stroke="#92400e" stroke-width="5" fill="none"/><rect x="24" y="30" width="8" height="26" rx="4" fill="#d97706"/><rect x="68" y="30" width="8" height="26" rx="4" fill="#d97706"/>`,
-      `<circle cx="80" cy="16" r="9" fill="#facc15"/><path d="M14 42 50 16 86 42Z" fill="#dc2626"/><rect x="22" y="42" width="56" height="34" fill="#fef3c7"/><rect x="43" y="54" width="14" height="22" fill="#92400e"/><rect x="28" y="48" width="10" height="10" fill="#7dd3fc"/><rect x="62" y="48" width="10" height="10" fill="#7dd3fc"/><circle cx="34" cy="70" r="4" fill="#22c55e"/><circle cx="68" cy="70" r="4" fill="#ec4899"/>`,
-      `<path d="M38 80 47 22h6l9 58Z" fill="#475569"/><path d="M50 74v-8M50 58v-8M50 42v-8" stroke="#fff" stroke-width="3"/><rect x="8" y="10" width="34" height="20" rx="4" fill="#2563eb"/><text x="25" y="25" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">A1</text><rect x="22" y="30" width="4" height="34" fill="#64748b"/><circle cx="76" cy="58" r="12" fill="#22c55e"/><rect x="74" y="66" width="4" height="14" fill="#92400e"/>`,
-      `<rect x="44" y="8" width="12" height="10" rx="2" fill="#0369a1"/><path d="M44 18h12l4 12v40a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6V30Z" fill="#7dd3fc"/><path d="M40 46h20v24a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6Z" fill="#0284c7"/><rect x="43" y="52" width="14" height="12" rx="2" fill="#fff"/>`,
-      `<rect x="14" y="14" width="72" height="5" rx="2" fill="#94a3b8"/><path d="M26 19h48v44q0 8-8 8H34q-8 0-8-8Z" fill="#38bdf8"/><path d="M26 58h48M26 66h48" stroke="#fff" stroke-width="4"/><path d="M38 19v44M62 19v44" stroke="#0284c7" stroke-width="3" opacity=".5"/>`,
-      `<rect x="40" y="10" width="20" height="10" rx="5" fill="none" stroke="#7c2d12" stroke-width="4"/><rect x="18" y="22" width="64" height="46" rx="9" fill="#b45309"/><rect x="18" y="40" width="64" height="6" fill="#92400e"/><rect x="30" y="22" width="6" height="46" fill="#78350f"/><rect x="64" y="22" width="6" height="46" fill="#78350f"/><circle cx="30" cy="74" r="5" fill="#334155"/><circle cx="70" cy="74" r="5" fill="#334155"/><rect x="44" y="50" width="13" height="10" rx="2" fill="#facc15" transform="rotate(-8 50 55)"/>`,
-      `<path d="M36 34q4-16 14-16t14 16" stroke="#f59e0b" stroke-width="5" fill="none"/><path d="M40 36q10-12 20 0" stroke="#fbbf24" stroke-width="5" fill="none"/><path d="M58 8l14 26M68 6l10 28" stroke="#92400e" stroke-width="4"/><path d="M14 40h72q-4 30-36 30T14 40Z" fill="#dc2626"/><path d="M14 40h72l-2 8H16Z" fill="#fff"/>`,
-      `<path d="M22 30q-8-18 12-20h32q20 2 12 20l-4 8v34H26V38Z" fill="#d97706"/><path d="M28 34q-6-14 10-16h24q16 2 10 16l-3 6v26H31V40Z" fill="#fde68a"/><rect x="38" y="34" width="26" height="12" rx="3" fill="#facc15" transform="rotate(-6 51 40)"/>`,
-      `<rect x="10" y="52" width="80" height="18" rx="6" fill="#e2e8f0"/><rect x="10" y="42" width="24" height="16" rx="6" fill="#fff"/><circle cx="30" cy="40" r="11" fill="#fbbf24"/><path d="M22 38q8-6 16 0" stroke="#92400e" stroke-width="4" fill="none"/><path d="M40 48h50v22H40Z" fill="#60a5fa"/><path d="M40 58h50" stroke="#2563eb" stroke-width="4"/><rect x="72" y="14" width="6" height="26" rx="3" fill="#fff" stroke="#94a3b8"/><circle cx="75" cy="44" r="6" fill="#dc2626"/><path d="M75 20v20" stroke="#dc2626" stroke-width="3"/>`];
-    const caps = ["পিঠের ব্যাগ","শিশুদের ঘর","মহাসড়ক","বোতল","তোয়ালে","স্যুটকেস","নুডলস","মাখন-রুটি","অসুস্থ মানুষ"];
     return `<div style="background:rgba(34,197,94,.07);border-radius:16px;padding:12px;margin:10px 0">
-      <strong>🖼️ ছবি দেখো — কোনটা কোন শব্দ?</strong>
-      <p class="muted" style="margin:4px 0 10px">আগে শুধু ছবি দেখে অনুমান করো। তারপর নিচের game-এ মেলাও, শেষে 🔊 শুনে article-সহ বলো।
+      <strong>🖼️ উপরের ছবি দেখো — কোনটা কোন শব্দ?</strong>
+      <p class="muted" style="margin:4px 0 0">৯টা numbered ছবি আগে চুপ করে দেখো, অনুমান করো। তারপর নিচের game-এ মেলাও, শেষে 🔊 শুনে article-সহ বলো।
       <span style="color:${NW_ART_COLOR.der};font-weight:800">der</span> ·
       <span style="color:${NW_ART_COLOR.die};font-weight:800">die</span> ·
-      <span style="color:${NW_ART_COLOR.das};font-weight:800">das</span></p>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${P.map((p, i) =>
-        `<figure style="margin:0;background:#fff;border-radius:14px;padding:8px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.08)">
-          <svg viewBox="0 0 100 84" style="width:100%;height:auto;display:block" role="img" aria-label="${caps[i]}">${p}</svg>
-          <figcaption><strong>${bn(i + 1)}</strong> · ${caps[i]}</figcaption></figure>`).join("")}</div></div>`;
+      <span style="color:${NW_ART_COLOR.das};font-weight:800">das</span></p></div>`;
   }
   if (l.vector === "bridge") {
-    const person = (x, skin, shirt, hair) => `<g transform="translate(${x} 0)">
-      <circle cx="30" cy="34" r="15" fill="${skin}"/><path d="M15 32q2-18 15-18t15 18q-7-8-15-8t-15 8Z" fill="${hair}"/>
-      <path d="M12 96q0-34 18-34t18 34Z" fill="${shirt}"/><circle cx="24" cy="34" r="2" fill="#1f2937"/><circle cx="36" cy="34" r="2" fill="#1f2937"/>
-      <path d="M24 42q6 5 12 0" stroke="#1f2937" stroke-width="2.4" fill="none"/></g>`;
     return `<div style="background:rgba(59,130,246,.07);border-radius:16px;padding:12px;margin:10px 0">
       <strong>🌉 শব্দের সেতু — Deutsch ⇄ বাংলা</strong>
-      <svg viewBox="0 0 340 118" style="width:100%;height:auto;display:block;margin-top:6px" role="img" aria-label="দুই ছাত্র শব্দ বিনিময় করছে">
-        <rect x="52" y="6" width="118" height="34" rx="14" fill="#fff"/><path d="M78 40l-4 12 18-12Z" fill="#fff"/>
-        <text x="111" y="28" font-size="13" font-weight="bold" text-anchor="middle" fill="#166534">die Flasche?</text>
-        <rect x="182" y="6" width="118" height="34" rx="14" fill="#dcfce7"/><path d="M268 40l4 12-18-12Z" fill="#dcfce7"/>
-        <text x="241" y="28" font-size="14" font-weight="bold" text-anchor="middle" fill="#166534">বোতল!</text>
-        ${person(18, "#b45309", "#16a34a", "#111827")}${person(262, "#fbbf24", "#2563eb", "#92400e")}
-        <path d="M86 92q84-30 168 0" stroke="#f59e0b" stroke-width="5" fill="none" stroke-dasharray="2 9" stroke-linecap="round"/>
-      </svg>
+      <p class="muted" style="margin:4px 0 10px">উপরের ছবির দুই ছাত্রের মতো তুমিও শব্দ বিনিময় করো: “die Flasche?” — “বোতল!”</p>
       <div style="display:grid;gap:8px">${(l.bridge || []).map(([de, b, note]) =>
         `<p style="margin:0;background:rgba(255,255,255,.55);border-radius:12px;padding:9px 12px">
           <strong>${nwArtHtml(de)}</strong> ${speakBtn(de)} ⇄ <strong>${esc(b)}</strong><br><small>${esc(note)}</small></p>`).join("")}</div></div>`;
@@ -6103,7 +6079,7 @@ async function renderNetzwerkPath(box) {
           });
           el.src = url; await el.play().catch(() => {});
         } else {
-          playerBox.innerHTML = `<iframe src="${esc(url)}" title="${esc(m.title)}" style="width:100%;height:520px;border:0;border-radius:14px;background:#fff" loading="lazy" allowfullscreen></iframe><p class="muted">${esc(m.title)} — এই পেজের ভিতরেই অনুশীলন করো।</p>`;
+          playerBox.innerHTML = `<iframe class="nw-frame" src="${esc(url)}" title="${esc(m.title)}" style="width:100%;height:min(78vh,640px);min-height:480px;border:0;border-radius:14px;background:#fff;display:block" allowfullscreen></iframe><p class="muted">${esc(m.title)} — এই পেজের ভিতরেই অনুশীলন করো।</p>`;
         }
         b.innerHTML = oldLabel;
       } catch {

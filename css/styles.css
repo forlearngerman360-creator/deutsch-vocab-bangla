@@ -3713,3 +3713,12 @@ html[data-theme="dark"] .goal-icon { color: #7ee2a8; }
   color: inherit; font-size: .9rem; cursor: pointer; line-height: 1;
 }
 .announce-close:hover { background: rgba(127, 127, 127, .14); }
+
+/* Course exercise iframe (Wortschatz üben etc.): the liquid-glass
+   backdrop-filter on .card blurs the framed exercise in Chromium, so a
+   card holding an iframe drops the glass filter and goes solid. */
+.card:has(iframe.nw-frame), html.liquid-on .card:has(iframe.nw-frame) {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: var(--surface);
+}
+iframe.nw-frame { filter: none; }

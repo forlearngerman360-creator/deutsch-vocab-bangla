@@ -4,7 +4,7 @@ const ISBN = "978-3-12-607156-7";
 const M = (type, title, desc, id, url = "") => ({ type, title, desc, assetId: `${ISBN}/${id}`, url });
 const A = (n, desc, id) => M("audio", `Audio ${n}`, desc, id);
 const V = (title, desc, id) => M("video", title, desc, id);
-const IMAGE_BY_STEP = {"1a":"objects","1b":"objects","1c":"names","2a":"informal","2b":"circle","2c":"names","3a":"office","3b":"formal","4a":"map","4b":"circle","4c":"writing","5a":"circle","5b":"kitchen","6a":"numbers","6b":"writing","6c":"kitchen","7a":"alphabet","7b":"writing","7c":"names","8a":"map","8b":"map","8c":"kitchen","8d":"map","8e":"writing","9":"wgdoor","10":"kitchen","11":"writing","12":"wgdoor","summary":"map"};
+const IMAGE_BY_STEP = {"1a":"objects","1b":"bridge","1c":"names","2a":"informal","2b":"circle","2c":"names","3a":"office","3b":"formal","4a":"map","4b":"circle","4c":"writing","5a":"circle","5b":"kitchen","6a":"numbers","6b":"writing","6c":"kitchen","7a":"alphabet","7b":"writing","7c":"names","8a":"map","8b":"map","8c":"kitchen","8d":"map","8e":"writing","9":"wgdoor","10":"kitchen","11":"writing","12":"wgdoor","summary":"map"};
 const L = (step, page, title, data) => ({ id: `nw-a1-k1-${step}`, step, page, title, imageKey: IMAGE_BY_STEP[step], ...data });
 
 export const NETZWERK_A1_K1 = {
@@ -372,6 +372,7 @@ export const NETZWERK_A1_K1 = {
     explain: "শুভেচ্ছা: Hallo / Guten Morgen / Guten Tag / Guten Abend। বিদায়: Tschüss / Auf Wiedersehen / Gute Nacht। পরিচয়: Wer bist du? Wie heißt du? Wie heißen Sie? Ich bin/heiße … Mein Name ist … Das ist Herr/Frau …। তথ্য: Wo wohnst du? Woher kommst du? Welche Sprachen sprichst du? Wie ist deine/Ihre Nummer? কেমন আছো: Wie geht's dir? Wie geht es Ihnen? — Danke, sehr gut/gut/ganz gut. Und dir/Ihnen?",
     dialogue: [["A","Guten Tag, ich heiße Nadia Rahman. Ich komme aus Bangladesch und wohne in Dhaka.","পুরো পরিচয়"],["A","Ich spreche Bengali und Englisch und lerne Deutsch.","ভাষা"],["A","Meine Nummer ist null eins sieben … Auf Wiedersehen!","নম্বর ও বিদায়"]],
     examples: [["W-Frage: Wie heißt du? / Wo wohnst du? / Woher kommst du?","প্রশ্নে verb দ্বিতীয়"],["Aussagesatz: Ich heiße … / Ich wohne in … / Ich komme aus …","বাক্যে verb দ্বিতীয়"],["sein: bin, bist, ist, sind","হওয়া"],["heißen: heiße, heißt, heißt, heißen","নাম হওয়া"],["kommen: komme, kommst, kommt, kommen","আসা"],["wohnen: wohne, wohnst, wohnt, wohnen","থাকা"]],
+    media: [V("Video 01-03","Kapitel 1 · শেষে পুরো film আবার দেখো","5725toc131740")],
     words: [["grüßen","শুভেচ্ছা জানানো"],["sich vorstellen","পরিচয় দেওয়া"],["verabschieden","বিদায় নেওয়া"]],
     games: [{type:"fill",title:"🏁 Final fill",instruction:"ঠিক শব্দ বসাও।",items:[["Hallo, ich ___ Maya. (heißen)","heiße"],["Wie ___ Sie? (heißen)","heißen"],["Er ___ aus Japan. (kommen)","kommt"],["Sie ___ in Berlin. (wohnen)","wohnt"],["Du ___ neu hier. (sein)","bist"],["Ich ___ Deutsch. (lernen)","lerne"]]},
       {type:"mark",title:"☑️ কোনগুলো ঠিক?",instruction:"সঠিক বাক্যে tick দাও।",options:["Ich wohne in Dhaka.","Ich in Dhaka wohne.","Wie heißt du?","Wie du heißt?","Sie kommt aus der Schweiz.","Er spricht Deutsch."],answers:[0,2,4,5]}],
