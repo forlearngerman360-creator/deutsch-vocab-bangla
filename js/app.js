@@ -5943,11 +5943,19 @@ async function renderNetzwerkPath(box) {
       return `<div class="path-node-wrap" style="transform:translateX(${off}px)">
         <button class="path-node${done.has(l.id)?" done":""}" type="button" data-nw-node="${i}" ${unlocked?"":"disabled"} aria-label="${esc(l.title)}">${done.has(l.id)?"✓":unlocked?bn(i+1):"🔒"}</button>
         <small>${esc(l.title)}</small></div>
-      ${openId===l.id?`<div class="card" style="margin:12px 0;padding:16px"><h4>Lesson ${bn(i+1)} · ${esc(l.title)}</h4><p>${esc(l.explain)}</p>
+      ${openId===l.id?`<div class="card" style="margin:12px 0;padding:16px;text-align:left"><h4>📖 পৃষ্ঠা ধাপ ${bn(l.page||i+1)} · ${esc(l.title)}</h4>
+      ${l.goal?`<p style="background:rgba(34,197,94,.12);border-radius:12px;padding:10px 12px"><strong>🎯 এই পেজের goal:</strong> ${esc(l.goal)}</p>`:""}
+      ${(l.flow||[]).length?`<h5>👩‍🏫 Teacher flow — ধাপে ধাপে</h5><ol>${l.flow.map(([t,x])=>`<li><strong>${esc(t)}:</strong> ${esc(x)}</li>`).join("")}</ol>`:""}
+      ${l.visual?`<div style="border:2px dashed rgba(34,197,94,.45);border-radius:16px;padding:12px;margin:10px 0"><strong>🖼️ ${esc(l.visual.title)}</strong><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${l.visual.items.map(([de,b])=>`<span style="background:rgba(34,197,94,.10);border-radius:999px;padding:6px 12px"><strong>${esc(de)}</strong> <small>${esc(b)}</small></span>`).join("")}</div></div>`:""}
+      <p>${esc(l.explain)}</p>
+      ${(l.dialogue||[]).length?`<h5>💬 Dialogue</h5>${l.dialogue.map(([who,de,b])=>`<p style="margin:6px 0;${who==="B"?"text-align:right":""}"><span style="display:inline-block;background:rgba(59,130,246,.12);border-radius:14px;padding:8px 12px"><strong>${esc(who)}:</strong> ${esc(de)}<br><small>${esc(b)}</small></span></p>`).join("")}`:""}
+      <h5>✏️ উদাহরণ</h5>
       ${l.examples.map(([de,b])=>`<p><strong>${esc(de)}</strong><br><small>${esc(b)}</small></p>`).join("")}
+      ${(l.words||[]).length?`<h5>📚 নতুন শব্দ</h5><p>${l.words.map(([de,b])=>`<span style="display:inline-block;margin:3px;background:rgba(251,191,36,.15);border-radius:999px;padding:5px 11px"><strong>${esc(de)}</strong> = ${esc(b)}</span>`).join("")}</p>`:""}
       ${l.audio?`<p><button class="btn btn-small" type="button" data-nw-audio="${i}">🎧 শোনো (${esc(l.audio.title)})</button>
       <audio controls preload="none" style="width:100%;margin-top:8px" data-nw-player="${i}"></audio></p>`:""}
       ${l.practice.map((q,qi)=>`<div><p><strong>${esc(q.q)}</strong></p>${q.options.map((o,oi)=>`<button class="btn btn-small" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join(" ")} <span data-nw-feedback="${i}-${qi}"></span></div>`).join("")}
+      ${(l.canDo||[]).length?`<h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:""}
       <p><button class="btn btn-primary" type="button" data-nw-complete="${i}">✅ Lesson শেষ করলাম</button></p></div>`:""}`;
     }).join("")}</div></section>`;
   wireSeriesSelector(box);
