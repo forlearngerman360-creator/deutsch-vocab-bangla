@@ -6315,15 +6315,23 @@ function nwWireKapitelSlider(box) {
   row.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "touch" || e.button > 0) return;
     drag = { x: e.clientX, left: row.scrollLeft }; dragged = false;
-    row.classList.add("is-dragging");
+    // Do NOT add .is-dragging yet: it sets pointer-events:none on the
+    // Kapitel buttons, so a plain click would lose its target before
+    // pointerup and never fire (Kapitel click broken, 2026-12-27).
+    // The class goes on only once a real drag starts (below).
   });
   row.addEventListener("pointermove", (e) => {
     if (!drag) return;
     const dx = e.clientX - drag.x;
-    if (Math.abs(dx) > 6) dragged = true;
+    if (Math.abs(dx) > 6) { dragged = true; row.classList.add("is-dragging"); }
     if (dragged) row.scrollLeft = drag.left - dx;
   });
-  const endDrag = () => { drag = null; row.classList.remove("is-dragging"); };
+  const endDrag = () => {
+    drag = null; row.classList.remove("is-dragging");
+    // A drag released outside the row fires no click to consume the
+    // suppression flag; clear it shortly so the next real click works.
+    if (dragged) setTimeout(() => { dragged = false; }, 350);
+  };
   row.addEventListener("pointerup", endDrag);
   row.addEventListener("pointercancel", endDrag);
   row.addEventListener("pointerleave", endDrag);
@@ -6337,21 +6345,44 @@ function nwWireKapitelSlider(box) {
   syncBar();
   requestAnimationFrame(syncBar);
 }
-// Instant translator in the course top bar: paste/type a word and the
-// meaning opens in a popup over the chapter -- the student never
-// leaves the lesson. Local list first (German/Bengali/English/
-// Banglish + conjugated forms via searchWords), AI dictionary as
-// fallback for words outside the list.
+// Instant translator: a small search button in the site top bar
+// opens this bar; paste/type a word and the meaning opens in a
+// popup over the current page -- the student never leaves the
+// lesson. Local list first (German/Bengali/English/Banglish +
+// conjugated forms via searchWords), AI dictionary as fallback.
 let nwTranslatorQuery = "";
-function nwTranslatorHtml() {
-  return `<div class="nw-translator" role="search">
-    <span class="nw-translator-icon" aria-hidden="true">🔍</span>
-    <input class="nw-translator-input" type="search" autocomplete="off"
-      placeholder="Word paste করো — অর্থ এখানেই দেখাবে" aria-label="Instant translator"
-      value="${esc(nwTranslatorQuery)}">
-    <button class="nw-translator-btn" type="button">অর্থ দেখো</button>
-    <div class="nw-translator-suggest" hidden></div>
-  </div>`;
+function closeHeaderTranslator() {
+  const bar = $("translator-bar");
+  const toggle = $("translator-toggle");
+  if (!bar || bar.classList.contains("hidden")) return;
+  bar.classList.add("hidden");
+  toggle?.setAttribute("aria-expanded", "false");
+  bar.querySelector(".nw-translator-suggest")?.setAttribute("hidden", "");
+}
+function wireHeaderTranslator() {
+  const bar = $("translator-bar");
+  const toggle = $("translator-toggle");
+  if (!bar || !toggle) return;
+  nwWireTranslator(bar);
+  toggle.addEventListener("click", () => {
+    const opening = bar.classList.contains("hidden");
+    if (!opening) { closeHeaderTranslator(); return; }
+    bar.classList.remove("hidden");
+    toggle.setAttribute("aria-expanded", "true");
+    const input = bar.querySelector(".nw-translator-input");
+    input.value = nwTranslatorQuery;
+    input.focus(); input.select();
+  });
+  bar.querySelector(".nw-translator-bar-close")?.addEventListener("click", () => {
+    closeHeaderTranslator(); toggle.focus({ preventScroll: true });
+  });
+  bar.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { closeHeaderTranslator(); toggle.focus({ preventScroll: true }); }
+  });
+  document.addEventListener("click", (e) => {
+    if (!bar.classList.contains("hidden") && !bar.contains(e.target) && !toggle.contains(e.target))
+      closeHeaderTranslator();
+  });
 }
 function nwTranslatorCardHtml(w) {
   return `<article class="nw-translator-card">
@@ -6438,7 +6469,7 @@ function nwWireTranslator(box) {
   const btn = box.querySelector(".nw-translator-btn");
   const suggest = box.querySelector(".nw-translator-suggest");
   if (!input || !btn) return;
-  const go = () => nwTranslatorLookup(input.value, input);
+  const go = () => { const q = input.value; closeHeaderTranslator(); nwTranslatorLookup(q, $("translator-toggle")); };
   btn.addEventListener("click", go);
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
   input.addEventListener("paste", () => setTimeout(go, 30));
@@ -6456,24 +6487,26 @@ function nwWireTranslator(box) {
     suggest.querySelectorAll("[data-nw-suggest]").forEach((b) =>
       b.addEventListener("click", () => {
         suggest.hidden = true;
-        openNwTranslatorPopup(nwTranslatorCardHtml(hits[Number(b.dataset.nwSuggest)]), input);
+        const card = nwTranslatorCardHtml(hits[Number(b.dataset.nwSuggest)]);
+        closeHeaderTranslator();
+        openNwTranslatorPopup(card, $("translator-toggle"));
       }));
   });
   input.addEventListener("blur", () => setTimeout(() => { if (suggest) suggest.hidden = true; }, 180));
 }
 async function renderNetzwerkPath(box) {
-  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + nwTranslatorHtml() +
+  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() +
     `<p class="muted">${nwLevel} course load হচ্ছে…</p>`;
-  wireSeriesSelector(box); nwWireTranslator(box);
+  wireSeriesSelector(box);
   if (nwLevel === "B1") {
-    box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + nwTranslatorHtml() +
+    box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() +
       `<section class="path-unit nw-course"><div class="nw-coming-soon">
         <span class="nw-coming-badge">B1</span>
         <h3>Coming soon 🚧</h3>
         <p>B1 section এখনো বানানো হয়নি। A1 আর A2 শেষ করে আসো — B1 তৈরি হলে এখানেই Kapitel ধরে ধরে পাবে।</p>
         <button class="btn btn-primary" type="button" data-nw-level="A2">A2 থেকে শুরু করো</button>
       </div></section>`;
-    wireSeriesSelector(box); nwWireTranslator(box);
+    wireSeriesSelector(box);
     return;
   }
   if (!netzwerkVisuals) { try { netzwerkVisuals = (await import("./netzwerk-visuals.js")).NETZWERK_VISUALS; } catch { netzwerkVisuals = {}; } }
@@ -6495,7 +6528,7 @@ async function renderNetzwerkPath(box) {
   const openId = box.dataset.nwOpen || "";
   const nextIdx = k.lessons.findIndex(l => !done.has(l.id));
   const pct = Math.round(done.size / k.lessons.length * 100);
-  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + nwTranslatorHtml() + kapitelSelector + `<section class="path-unit nw-course"><div class="unit-banner nw-banner"><div class="nw-banner-main">
+  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + kapitelSelector + `<section class="path-unit nw-course"><div class="unit-banner nw-banner"><div class="nw-banner-main">
     <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)} · সবার জন্য খোলা</span><h3>${esc(k.title)}</h3>${chapterImg ? `<figure class="nw-banner-img"><img src="${chapterImg}" alt="${esc(k.title)}" loading="lazy"></figure>` : ""}
     <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — সব ধাপ খোলা আছে, serial ধরে আগাও, যেকোনোটা খুলতে পারো।</small>
     <div class="nw-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Kapitel progress"><span style="width:${pct}%"></span></div>
@@ -6549,7 +6582,7 @@ async function renderNetzwerkPath(box) {
       ${nwRoadmapHtml(k, l.id, done, nextIdx >= 0 ? k.lessons[nextIdx].id : "")}
       ${lessonBody}</article>`:""}`;
     }).join("")}</div></section>`;
-  wireSeriesSelector(box); nwWireTranslator(box);
+  wireSeriesSelector(box);
   const activeKap = box.querySelector(".nw-kapitel-btn.active");
   if (activeKap) activeKap.parentElement.scrollLeft = Math.max(0, activeKap.offsetLeft - 24);
   nwWireKapitelSlider(box);
@@ -8459,6 +8492,7 @@ $("brand-home").addEventListener("click", () => {
 $("demo-banner").classList.toggle("hidden", FIREBASE_MODE);
 wireTheme();
 wireSound();
+wireHeaderTranslator();
 wireAuth();
 wireSetup();
 wireApp();

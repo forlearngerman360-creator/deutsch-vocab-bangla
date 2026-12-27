@@ -183,6 +183,9 @@
       </span>
     </button>
     <div class="header-actions">
+      <button id="translator-toggle" class="theme-toggle" type="button" aria-label="শব্দের অর্থ খোঁজো" aria-expanded="false" aria-controls="translator-bar" title="শব্দের অর্থ খোঁজো">
+        <span aria-hidden="true">🔍</span>
+      </button>
       <button id="sound-toggle" class="theme-toggle" type="button" aria-label="Sound বন্ধ করো" title="Sound on / off">
         <span id="sound-icon" aria-hidden="true">🔊</span>
       </button>
@@ -198,6 +201,14 @@
         <button id="logout-btn" class="btn btn-ghost btn-small">Logout</button>
       </div>
     </div>
+  </div>
+  <div id="translator-bar" class="nw-translator-bar hidden" role="search">
+    <span class="nw-translator-icon" aria-hidden="true">🔍</span>
+    <input class="nw-translator-input" type="search" autocomplete="off"
+      placeholder="Word paste করো — অর্থ এখানেই দেখাবে" aria-label="Instant translator">
+    <button class="nw-translator-btn" type="button">অর্থ দেখো</button>
+    <button class="nw-translator-bar-close" type="button" aria-label="Search বন্ধ করো">✕</button>
+    <div class="nw-translator-suggest" hidden></div>
   </div>
 </header>
 
