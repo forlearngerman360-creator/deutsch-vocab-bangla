@@ -6033,7 +6033,7 @@ const NW_GRAMMAR_DETAILS = [
     "লেখায় সব verb হতে পারে: Er ging nach Hause und schlief."],
     "ich/er/sie/es একই রূপ: ich war, er war। du warst, wir waren।",
     "সব verb Präteritum-এ বলতে যাওয়া — মুখে Perfekt-ই স্বাভাবিক।"],
-  [/Nebensatz|weil|dass|wenn|als/i, "Nebensatz", "দুই বাক্য জোড়া দেওয়া — কারণ, শর্ত, সময় বোঝাতে।", "শুধু ছোট বাক্যে কথা বললে শিশুর মতো শোনায়; কারণ/শর্ত বলতে Nebensatz লাগবেই, পরীক্ষায়ও বাধ্যতামূলক।", [
+  [/Nebensatz|weil দিয়ে|weil-এর|dass দিয়ে|wenn দিয়ে|als \/ wenn|als\/wenn|weil.*verb শেষে/i, "Nebensatz", "দুই বাক্য জোড়া দেওয়া — কারণ, শর্ত, সময় বোঝাতে।", "শুধু ছোট বাক্যে কথা বললে শিশুর মতো শোনায়; কারণ/শর্ত বলতে Nebensatz লাগবেই, পরীক্ষায়ও বাধ্যতামূলক।", [
     "weil (কারণ), dass (যে), wenn (যখন/যদি), als (অতীতে একবার যখন) — পরে verb সবার শেষে।",
     "Ich lerne Deutsch, weil ich in Deutschland arbeiten möchte.",
     "Nebensatz আগে এলে মূল বাক্যে verb দ্বিতীয়: Weil ich müde bin, gehe ich ins Bett.",
@@ -6061,7 +6061,7 @@ const NW_GRAMMAR_DETAILS = [
     "স্থির: liegen/stehen/sitzen + Dativ। নড়াচড়া: legen/stellen/setzen + Akkusativ।"],
     "in dem = im, in das = ins, an dem = am, an das = ans — contraction মুখস্থ।",
     "শুধু verb দেখে case ঠিক করা — প্রশ্ন Wo/Wohin দিয়ে ভাবো।"],
-  [/Konjunktiv|würde|könnte|sollte/i, "Konjunktiv II", "ভদ্রতা, পরামর্শ, ইচ্ছা আর কল্পনা — যা বাস্তব নয় বা নরম করে বলা।", "সরাসরি আদেশ রূঢ় শোনায়; অফিস/দোকানে Könnten Sie…? বললেই ভদ্র।", [
+  [/Konjunktiv|Könnten Sie|würde gern|hätte gern|könnte|sollte দিয়ে|পরামর্শ.*sollte/i, "Konjunktiv II", "ভদ্রতা, পরামর্শ, ইচ্ছা আর কল্পনা — যা বাস্তব নয় বা নরম করে বলা।", "সরাসরি আদেশ রূঢ় শোনায়; অফিস/দোকানে Könnten Sie…? বললেই ভদ্র।", [
     "ভদ্র অনুরোধ: Könnten Sie mir helfen?",
     "পরামর্শ: Du solltest mehr schlafen.",
     "ইচ্ছা: Ich würde gern in Berlin wohnen. Ich hätte gern einen Kaffee.",
@@ -6092,24 +6092,24 @@ const NW_GRAMMAR_DETAILS = [
     "Ending noun-এর gender/case অনুযায়ী: mein Bruder, meine Schwester, meinen Bruder (Akk)।"],
     "sein/ihr গুলিয়ে ফেলা সবচেয়ে সাধারণ ভুল — মালিক ছেলে হলে sein, মেয়ে হলে ihr।",
     "মালিক না দেখে noun দেখে sein/ihr বাছা।"],
-  [/W-Frage/i, "W-Fragen", "কে, কী, কোথায়, কখন — তথ্য জানতে প্রশ্ন করা।", "প্রশ্ন করতে না পারলে কথাই এগোয় না; পরিচয়ের প্রথম ধাপই W-Frage।", [
+  [/W-Frage|W-শব্দ|Fragewörter|Woher|Wohin/i, "W-Fragen", "কে, কী, কোথায়, কখন — তথ্য জানতে প্রশ্ন করা।", "প্রশ্ন করতে না পারলে কথাই এগোয় না; পরিচয়ের প্রথম ধাপই W-Frage।", [
     "Wer কে, Was কী, Wo কোথায়, Woher কোথা থেকে, Wohin কোথায় (যাওয়া), Wann কখন, Wie কেমন/কীভাবে, Warum কেন।",
     "W-শব্দ প্রথমে, verb দ্বিতীয়: Wo wohnst du? Wie heißt du?"],
     "Wie viel (কত), Wie lange (কতক্ষণ), Welche (কোনটা)।",
     "verb শেষে পাঠানো W-Frage-এ — verb দ্বিতীয়ই থাকে।"],
-  [/Artikel/i, "Artikel (der/die/das)", "প্রতিটা noun-এর লিঙ্গ-চিহ্ন — der ছেলে, die মেয়ে, das নিরপেক্ষ।", "Article ভুল হলে case, pronoun, adjective ending — সব ভুল হয়। শব্দের সঙ্গে article মুখস্থ করো।", [
+  [/Artikel|der\/das\/die|ein\/eine|ein, eine|der, das, die|article-সহ|article table/i, "Artikel (der/die/das)", "প্রতিটা noun-এর লিঙ্গ-চিহ্ন — der ছেলে, die মেয়ে, das নিরপেক্ষ।", "Article ভুল হলে case, pronoun, adjective ending — সব ভুল হয়। শব্দের সঙ্গে article মুখস্থ করো।", [
     "মানুষ: der Mann, die Frau। -ung/-heit/-keit/-ion সবসময় die। -chen/-lein সবসময় das।",
     "Plural-এ সব die: die Männer, die Frauen, die Kinder।",
     "ein/eine অনির্দিষ্ট, kein/keine নেই বোঝাতে।"],
     "রঙ দিয়ে মনে রাখো: der নীল, die লাল, das সবুজ — এই site-এও তাই।",
     "শব্দ একা মুখস্থ করা article ছাড়া।"],
-  [/Negation|nicht|kein/i, "Negation (nicht / kein)", "না বলা — নেই বোঝাতে kein, বাকি সব না-তে nicht।", "না বলতে না পারলে সবকিছুতেই হ্যাঁ বলতে হয়!", [
+  [/Negation|kein\/keine|nicht বনাম kein|kein.*nicht|nicht.*kein/i, "Negation (nicht / kein)", "না বলা — নেই বোঝাতে kein, বাকি সব না-তে nicht।", "না বলতে না পারলে সবকিছুতেই হ্যাঁ বলতে হয়!", [
     "Noun-এর আগে kein: Ich habe kein Geld. Das ist kein Problem.",
     "Verb/adjective/জায়গা না করতে nicht: Ich komme nicht. Das ist nicht gut.",
     "nicht সাধারণত শেষের দিকে, যেটা না করছো তার আগে।"],
     "kein-এর ending ein-এর মতোই: keinen, keine, keinem।",
     "সব জায়গায় nicht বসানো noun-এর আগে।"],
-  [/Adjektivendung/i, "Adjektivendungen", "Noun-এর আগে adjective-এর ending gender/case অনুযায়ী বদলায়।", "der große Mann, ein großer Mann — ending-ই বলে দেয় noun-টা কোন case-এ।", [
+  [/Adjektivendung|Adjektiv-ending|Adjektiv nach|adjective-এর ending/i, "Adjektivendungen", "Noun-এর আগে adjective-এর ending gender/case অনুযায়ী বদলায়।", "der große Mann, ein großer Mann — ending-ই বলে দেয় noun-টা কোন case-এ।", [
     "der/die/das-এর পর দুর্বল ending: der große Mann, die große Frau, das große Kind।",
     "ein-এর পর masculine Nominativ-এ -er: ein großer Mann; neuter-এ -es: ein großes Kind।",
     "Article না থাকলে শক্ত ending: großer Mann, kaltes Wasser।"],
@@ -6120,12 +6120,131 @@ const NW_GRAMMAR_DETAILS = [
     "wegen des Wetters, trotz des Regens, während des Kurses।"],
     "মুখের কথায় অনেকে von + Dativ বলে, কিন্তু পরীক্ষায় Genitiv-ই চাই।",
     "noun-এ -s দিতে ভুলে যাওয়া masculine/neuter-এ।"],
-  [/Infinitiv/i, "Infinitiv mit zu", "দুই verb জোড়া দেওয়া — করতে চাই, ভুলে গেছি জাতীয় বাক্য।", "Ich habe vergessen, dich anzurufen — এমন বাক্য রোজকার।", [
+  [/Infinitiv mit zu|zu \+ infinitive|um … zu|um \.\.\. zu/i, "Infinitiv mit zu", "দুই verb জোড়া দেওয়া — করতে চাই, ভুলে গেছি জাতীয় বাক্য।", "Ich habe vergessen, dich anzurufen — এমন বাক্য রোজকার।", [
     "zu + infinitive শেষে: Es ist wichtig, Deutsch zu lernen.",
     "Trennbar-এ zu মাঝখানে: aufzustehen, einzukaufen।",
     "Modal verb-এর পর zu হয় না: Ich kann schwimmen. (zu ছাড়া)"],
     "um … zu (জন্য/উদ্দেশ্য): Ich lerne Deutsch, um in Deutschland zu arbeiten.",
     "modal-এর পর zu বসানো।"],
+  [/Präsens|verb-এর রূপ|verb table|ich -e|du -st|Verb বসাও|verb বদলায়/i, "Präsens (এখনকার verb)", "এখন বা রোজ যা হয়, তা বলা। verb মানে কাজের শব্দ — খাওয়া, যাওয়া, পড়া।", "নিজের কথা বলতে গেলেই Präsens লাগে: আমি কোথায় থাকি, কী করি, কী পছন্দ করি।", [
+    "আগে মানুষটা দেখো: ich, du, er/sie, wir, ihr, sie/Sie।",
+    "সাধারণ ending: ich -e, du -st, er/sie -t, wir -en, ihr -t, sie/Sie -en।",
+    "কিছু verb-এর মাঝের স্বর বদলায়: lesen → du liest, sprechen → er spricht, fahren → du fährst।",
+    "arbeiten/öffnen জাতীয় verb-এ বাড়তি e আসে: du arbeitest, er arbeitet।"],
+    "একটা verb শিখলে ছয়টা রূপ একসঙ্গে মুখে বলো। শুধু চোখে পড়লে মুখে আসবে না।",
+    "সবার জন্য একই রূপ বলা — মানুষ বদলালে verb-এর শেষও বদলায়।"],
+  [/sein\/haben|sein ও haben|war, hatte/i, "sein / haben", "sein মানে হওয়া/থাকা, haben মানে থাকা/পাওয়া। এই দুইটা জার্মানের সবচেয়ে কাজের verb।", "পরিচয়, পেশা, বয়স, ক্ষুধা, সময় — সব জায়গায় এই দুইটা ঘুরে ফিরে আসে।", [
+    "sein: ich bin, du bist, er/sie ist, wir sind, ihr seid, sie/Sie sind।",
+    "haben: ich habe, du hast, er/sie hat, wir haben, ihr habt, sie/Sie haben।",
+    "পেশা বলতে sein, article ছাড়া: Ich bin Student. Ich bin Lehrerin.",
+    "ক্ষুধা/তৃষ্ণা/সময়ে haben: Ich habe Hunger. Ich habe Zeit."],
+    "অতীতে war/hatte: Ich war krank. Ich hatte keine Zeit.",
+    "বাংলা ভেবে Ich bin Hunger বলা — ক্ষুধায় haben হবে।"],
+  [/verb দ্বিতীয়|বাক্যের অবস্থান|Satzbau|verb সবসময় দ্বিতীয়/i, "Satzbau (বাক্য সাজানো)", "জার্মান বাক্যে verb প্রায় সবসময় দ্বিতীয় জায়গায় বসে। এটা জার্মানের বড় নিয়ম।", "শব্দ জানলেও বাক্য সাজাতে না পারলে কথা আটকে যায়। এই এক নিয়মে অনেক বাক্য ঠিক হয়ে যায়।", [
+    "সাধারণ বাক্য: Ich lerne heute Deutsch. (আমি আজ জার্মান শিখছি।)",
+    "সময় আগে এলে verb তবু দ্বিতীয়: Heute lerne ich Deutsch.",
+    "জায়গা আগে এলেও একই: In Berlin wohne ich.",
+    "W-প্রশ্নেও verb দ্বিতীয়: Wo wohnst du? Wann kommst du?"],
+    "Modal/trennbar/Perfekt-এ দ্বিতীয় verb-টা শেষে যায়, কিন্তু মূল verb দ্বিতীয় জায়গাতেই থাকে।",
+    "সময় আগে বসিয়ে তারপর ich বসানো: Heute ich lerne — ভুল।"],
+  [/হ্যাঁ\/না প্রশ্ন|Ja\/Nein/i, "Ja/Nein-Fragen", "যে প্রশ্নের উত্তর হ্যাঁ বা না, সেখানে verb সবার আগে আসে।", "দোকান, অফিস, বন্ধু — অনুমতি আর তথ্য চাইতে এই প্রশ্ন রোজ লাগে।", [
+    "Verb প্রথমে: Gehst du ins Kino? Kommst du morgen?",
+    "উত্তর ছোট হলেও চলবে: Ja. / Nein. তারপর এক লাইন যোগ করো।",
+    "না-বাচক উত্তরে doch আসতে পারে: — Kommst du nicht? — Doch, ich komme."],
+    "ভদ্র করতে bitte যোগ করো: Kannst du mir bitte helfen?",
+    "W-প্রশ্নের মতো সাজানো: Du gehst ins Kino? — এটা অবাক হওয়ার সুর, সাধারণ প্রশ্ন নয়।"],
+  [/du বনাম Sie|du\/Sie|formal.*informal|informal.*formal/i, "du / Sie", "du মানে তুমি — বন্ধু, পরিবার, সহপাঠী। Sie মানে আপনি — অপরিচিত, শিক্ষক, অফিস।", "ভুল মানুষকে du বললে অভদ্র শোনাতে পারে। জার্মানিতে এই পার্থক্য খুব গুরুত্বপূর্ণ।", [
+    "du-এর সঙ্গে verb-এর du-রূপ: Wie heißt du? Wo wohnst du?",
+    "Sie-এর সঙ্গে infinitive-এর মতো রূপ: Wie heißen Sie? Wo wohnen Sie?",
+    "Sie সবসময় বড় হাতের S দিয়ে লেখা হয়।",
+    "সন্দেহ হলে Sie বলো — ভদ্র থাকা নিরাপদ।"],
+    "নাম ধরে ডাকলে formal-এ Herr/Frau + পদবি: Guten Tag, Frau Berger.",
+    "Sie লিখতে গিয়ে ছোট s — sie মানে তারা/সে (মেয়ে), অর্থ বদলে যায়।"],
+  [/Zahlen|সংখ্যা|Ordinalzahl/i, "Zahlen / Ordinalzahlen", "সংখ্যা দিয়ে দাম, বয়স, ফোন, তারিখ, সময় — সব বলা হয়।", "বাজারে দাম, অফিসে তারিখ, ফোনে নম্বর — সংখ্যা ছাড়া একদিনও চলে না।", [
+    "০–১২ মুখস্থ: null, eins, zwei, drei, vier, fünf, sechs, sieben, acht, neun, zehn, elf, zwölf।",
+    "১৩–১৯: dreizehn, vierzehn … neunzehn। খেয়াল: sechzehn, siebzehn।",
+    "২১ থেকে উল্টো: einundzwanzig = এক-আর-বিশ। আগে একক, পরে দশক।",
+    "তারিখে Ordinalzahl: am ersten, am zweiten, am dritten, am siebten, am zwanzigsten।"],
+    "ফোন নম্বর একটা একটা অঙ্কে বলো। দামে Komma: 2,50 = zwei Euro fünfzig।",
+    "২১-কে বাংলার মতো আগে বিশ বলা — জার্মানে আগে এক।"],
+  [/Plural|plural-এর|plural মুখস্থ|plural-এ সব/i, "Plural (বহুবচন)", "একটা জিনিস অনেকগুলো হলে noun-এর শেষ বদলায়।", "বই, মানুষ, ঘর — অনেকগুলো বলতে গেলেই plural লাগে, আর plural-এ article সবসময় die।", [
+    "পাঁচ ধরনের শেষ: -e, -(e)n, -er, -s, আর বদল নেই।",
+    "অনেক noun-এ Umlaut আসে: der Arzt → die Ärzte, das Buch → die Bücher।",
+    "মেয়েদের পেশা -in → -innen: Lehrerin → Lehrerinnen।",
+    "নতুন noun শিখলে তিনটা একসঙ্গে: article + noun + plural।"],
+    "Dictionary-তে plural ছোট করে লেখা থাকে — সেটা দেখার অভ্যাস করো।",
+    "সব plural-এ -s লাগানো — জার্মানে -s সবচেয়ে কম ব্যবহৃত হয়।"],
+  [/Zeitangaben|Uhrzeit|ঘড়ির সময়|halb acht|am Montag|um drei/i, "Zeitangaben (সময় বলা)", "কখন হবে, কটা বাজে — দিন, ঘণ্টা, তারিখ বলার নিয়ম।", "Termin, ট্রেন, ক্লাস, কাজ — সময় ভুল বুঝলে সব এলোমেলো হয়ে যায়।", [
+    "দিন/দিনের অংশে am: am Montag, am Vormittag। কিন্তু রাতে: in der Nacht।",
+    "ঘড়ির সময়ে um: um drei Uhr, um halb acht।",
+    "মাস/ঋতুতে im: im Januar, im Sommer।",
+    "halb acht মানে ৭:৩০ — আটটার পথে অর্ধেক। এটা সবচেয়ে বড় ফাঁদ।"],
+    "Official সময় ২৪ ঘণ্টায়: 14:45 = vierzehn Uhr fünfundvierzig।",
+    "halb acht-কে ৮:৩০ ভাবা।"],
+  [/Ortsangaben|Wohin|Woher|zu, bei, aus|beim Chef|zum Chef/i, "Ortsangaben (জায়গা বলা)", "কোথায় যাচ্ছো, কোথায় আছো, কোথা থেকে আসছো — তিন প্রশ্ন, তিন ধরনের preposition।", "ঠিকানা, অফিস, বাসা, দোকান — জায়গা বলতে না পারলে পথেই আটকে যাবে।", [
+    "Wohin? মানুষের কাছে zu: zum Chef, zur Ärztin। শহর/দেশে nach/in।",
+    "Wo? মানুষের কাছে bei: beim Chef, bei der Chefin। ভবনের ভিতরে in: im Haus, in der Bank।",
+    "Woher? জায়গা থেকে aus: aus dem Haus। মানুষের কাছ থেকে von: vom Chef।",
+    "ছোট রূপ মুখস্থ: zum, zur, beim, vom, im, am, ins, ans।"],
+    "দোকান/প্রতিষ্ঠানে প্রায়ই in + Dativ/Akkusativ: in der Bäckerei, in die Bäckerei।",
+    "মানুষের কাছে যেতে in বলা — মানুষের কাছে zu/bei হবে।"],
+  [/und \/ oder \/ aber|und\/oder\/aber|denn|deshalb|trotzdem/i, "Sätze verbinden (বাক্য জোড়া)", "ছোট ছোট বাক্য জুড়ে বড় কথা বলা — আর, অথবা, কিন্তু, কারণ, তাই।", "শুধু ছোট বাক্যে কথা বললে বাচ্চাদের মতো শোনায়। জোড়া দিলেই কথা স্বাভাবিক হয়।", [
+    "und (আর), oder (অথবা), aber (কিন্তু), denn (কারণ) — verb-এর জায়গা বদলায় না।",
+    "deshalb (তাই) আর trotzdem (তবুও)-এর পর verb দ্বিতীয়: Ich bin müde, deshalb gehe ich ins Bett.",
+    "weil (কারণ)-এর পর verb শেষে: Ich gehe ins Bett, weil ich müde bin."],
+    "একই কথা তিনভাবে বলা যায় — denn, weil, deshalb। তিনটাই শিখলে কথা নমনীয় হয়।",
+    "deshalb-এর পর ich বসিয়ে verb তৃতীয় করা।"],
+  [/welcher|dieser/i, "welcher / dieser", "welcher মানে কোনটা, dieser মানে এইটা। দোকানে জিনিস বাছতে লাগে।", "পোশাক, জুতা, বই কিনতে গিয়ে কোনটা/এইটা বলতেই হয়।", [
+    "Nominativ: welcher/dieser (der), welche/diese (die), welches/dieses (das)।",
+    "Akkusativ-এ শুধু masculine বদলায়: welchen/diesen Mantel।",
+    "Dativ: welchem/diesem, welcher/dieser, welchem/diesem, plural welchen/diesen।"],
+    "উত্তরেও একই শব্দ ফিরিয়ে বলা যায়: — Welchen Mantel? — Diesen hier.",
+    "সব জায়গায় welche বলা — gender দেখতে হবে।"],
+  [/Pronomen man|Indefinitpronomen|jemand|niemand/i, "man / jemand / niemand", "নাম না জানা মানুষের কথা বলা — লোকে বলে, কেউ, কেউ না।", "শহরে কী করা যায়, নিয়ম কী — এসব বলতে man সবচেয়ে কাজের শব্দ।", [
+    "man-এর সঙ্গে er/sie-রূপ: Man kann hier gut essen. Man fährt mit dem Bus.",
+    "jemand = কেউ, niemand = কেউ না। দুটোই singular।",
+    "জিনিসের জন্য: alles (সব), etwas (কিছু), nichts (কিছু না)।"],
+    "man-এর Dativ einem, Akkusativ einen: Das hilft einem. Man sieht einen selten.",
+    "man-এর সঙ্গে wir-রূপ বলা।"],
+  [/werden/i, "werden", "হয়ে ওঠা/হওয়া বোঝানো verb — পেশা, বয়স, অবস্থা বদল।", "আমি নার্স হতে চাই, সে ডাক্তার হয়েছে — স্বপ্ন আর বদলের কথা werden দিয়ে।", [
+    "Präsens: ich werde, du wirst, er/sie wird, wir werden, ihr werdet, sie/Sie werden।",
+    "পেশা: Ich werde Krankenpfleger. Sie wird Ärztin.",
+    "Adjective-এর সঙ্গে: Es wird kalt. Ich werde müde.",
+    "বয়স: Morgen werde ich 20."],
+    "অতীতে wurde / ist geworden: Er ist Arzt geworden.",
+    "পেশার আগে article বসানো: Ich werde ein Arzt — সাধারণত article থাকে না।"],
+  [/Was für ein/i, "Was für ein/e …?", "কী ধরনের — জিনিসটার ধরন জানতে চাওয়া।", "কী ধরনের বই, কেমন গাড়ি — ধরন জিজ্ঞেস করতে এই প্রশ্ন লাগে।", [
+    "Nominativ: Was für ein Mann? Was für eine Frau? Was für ein Kind?",
+    "Akkusativ: Was für einen Mantel suchst du?",
+    "Plural-এ ein থাকে না: Was für Bücher liest du?"],
+    "উত্তরে adjective আসে: Einen warmen Mantel. Ein spannendes Buch.",
+    "plural-এও eine বসানো।"],
+  [/Verb \+ Präposition|verb\+Präposition|Präposition.*verb|sich freuen auf|warten auf/i, "Verb + Präposition", "কিছু verb-এর সঙ্গে নির্দিষ্ট preposition জোড়া বেঁধে থাকে। জোড়া হিসেবেই মুখস্থ করতে হয়।", "অপেক্ষা করা, মনে করা, যত্ন নেওয়া — preposition ভুল হলে বাক্যটাই ভুল শোনায়।", [
+    "sich freuen auf + Akkusativ: Ich freue mich auf den Urlaub.",
+    "sich erinnern an + Akkusativ: Ich erinnere mich an den Tag.",
+    "warten auf + Akkusativ: Wir warten auf den Bus.",
+    "sprechen mit + Dativ: Ich spreche mit dem Lehrer."],
+    "প্রতিটা জোড়া একটা নিজের বাক্য দিয়ে শেখো, শুধু তালিকা পড়ে নয়।",
+    "বাংলা/ইংরেজি ভেবে preposition বাছা।"],
+  [/wo\(r\)|Worüber|Worauf|Woran|Präposition.*W-Frage/i, "wo(r)- / da(r)- Wörter", "জিনিস নিয়ে প্রশ্নে wo + preposition জুড়ে যায়: Worauf? Woran?", "কীসের জন্য অপেক্ষা করছো, কী নিয়ে ভাবছো — এসব প্রশ্নে এই গঠন লাগে।", [
+    "স্বরধ্বনির আগে r আসে: worauf, woran, worüber। নাহলে womit, wofür।",
+    "মানুষ হলে আলাদা: Auf wen wartest du? Mit wem sprichst du?",
+    "উত্তরেও da(r)-: Darauf warte ich. Damit arbeite ich."],
+    "Verb-এর preposition-টাই প্রশ্নে আসে — আগে verb-এর জোড়া জানতে হবে।",
+    "মানুষের জন্য Worauf বলা।"],
+  [/Indirekte|indirekte Fragen|ob-Fragen/i, "Indirekte Fragen", "অন্যের প্রশ্ন নিজের বাক্যে বলা — সে জিজ্ঞেস করলো, কেন…", "ভদ্রভাবে তথ্য চাইতে আর অন্যের কথা বলতে এটা লাগে।", [
+    "W-প্রশ্নে W-শব্দ থাকে, verb শেষে: Er fragt, warum der Zug steht.",
+    "হ্যাঁ/না প্রশ্নে ob: Sie fragt, ob der Bus kommt.",
+    "ভদ্র শুরু: Können Sie mir sagen, wo der Bahnhof ist?"],
+    "মূল বাক্য আগে, তারপর comma, তারপর প্রশ্ন-অংশ।",
+    "verb দ্বিতীয় জায়গায় রেখে দেওয়া।"],
+  [/verb \+ gern|gern মানে|mögen ও|mögen:|পছন্দের ধাপ|gern \/ mögen/i, "gern / mögen", "পছন্দ বলার দুই উপায় — কাজ পছন্দ হলে gern, জিনিস পছন্দ হলে mögen।", "শখ আর খাবারের পছন্দ বলা পরিচয়ের প্রথম ধাপ।", [
+    "কাজের সঙ্গে gern: Ich schwimme gern. Ich lese gern.",
+    "জিনিসের সঙ্গে mögen: Ich mag Schokolade. Ich mag Musik.",
+    "mögen-এর রূপ: ich mag, du magst, er/sie mag, wir mögen, ihr mögt, sie mögen।",
+    "আরও পছন্দ: lieber। সবচেয়ে পছন্দ: am liebsten।"],
+    "möchten মানে চাই (অর্ডারে): Ich möchte einen Kaffee.",
+    "Ich mag schwimmen বলা — কাজে gern হবে: Ich schwimme gern."],
   [/Dativ/i, "Dativ", "কাকে/কার জন্য — পাওয়ার মানুষটা।", "geben, helfen, gefallen — কাকে দিচ্ছো বলতে Dativ ছাড়া উপায় নেই।", [
     "Article: der → dem, die → der, das → dem, plural → den (+ noun-এ -n)।",
     "Pronoun: mir, dir, ihm, ihr, uns, euch, ihnen/Ihnen।",
@@ -6140,18 +6259,142 @@ const NW_GRAMMAR_DETAILS = [
     "es gibt-এর পর সবসময় Akkusativ: Es gibt einen Park.",
     "die/das-ও বদলে ফেলা — ওরা একই থাকে।"],
 ];
+// Every grammar topic gets the same slow, simple treatment: a small
+// table the eye can hold, then spoken examples with Bengali meaning.
+// Keyed by the topic name in NW_GRAMMAR_DETAILS above.
+const NW_GRAMMAR_TABLES = {
+  "Imperativ": [["কার জন্য","গঠন","উদাহরণ"],["du (তুমি)","verb-এর মূল রূপ","Komm! Lern!"],["ihr (তোমরা)","ihr-রূপ, pronoun ছাড়া","Kommt! Lernt!"],["Sie (আপনি)","infinitive + Sie","Kommen Sie!"],["sein","বিশেষ রূপ","Sei ruhig! Seien Sie ruhig!"]],
+  "Perfekt": [["অংশ","কী বসে","উদাহরণ"],["শুরু","haben/sein (present)","Ich habe … / Ich bin …"],["শেষ","Partizip II","… gelernt / … gefahren"],["নিয়মিত","ge- … -t","machen → gemacht"],["অনিয়মিত","ge- … -en","fahren → gefahren"],["-ieren","ge- নেই","studieren → studiert"]],
+  "Präteritum": [["verb","ich/er/sie","du","wir/sie"],["sein","war","warst","waren"],["haben","hatte","hattest","hatten"],["können","konnte","konntest","konnten"],["müssen","musste","musstest","mussten"],["wollen","wollte","wolltest","wollten"]],
+  "Nebensatz": [["শব্দ","মানে","verb কোথায়"],["weil","কারণ","সবার শেষে"],["dass","যে","সবার শেষে"],["wenn","যখন/যদি","সবার শেষে"],["als","অতীতে একবার যখন","সবার শেষে"],["ob","কি না","সবার শেষে"],["denn","কারণ","দ্বিতীয় জায়গায়"]],
+  "Komparativ / Superlativ": [["সাধারণ","বেশি (Komparativ)","সবচেয়ে (Superlativ)"],["groß","größer","am größten"],["klein","kleiner","am kleinsten"],["gut","besser","am besten"],["viel","mehr","am meisten"],["gern","lieber","am liebsten"],["alt","älter","am ältesten"]],
+  "Reflexive Verben": [["মানুষ","pronoun","উদাহরণ"],["ich","mich","Ich freue mich."],["du","dich","Freust du dich?"],["er/sie","sich","Er freut sich."],["wir","uns","Wir treffen uns."],["ihr","euch","Trefft ihr euch?"],["sie/Sie","sich","Sie treffen sich."]],
+  "Wechselpräpositionen": [["প্রশ্ন","case","উদাহরণ"],["Wo? কোথায় আছে","Dativ","auf dem Tisch"],["Wohin? কোথায় রাখছো","Akkusativ","auf den Tisch"],["স্থির verb","liegen/stehen/sitzen","Das Buch liegt …"],["নড়াচড়ার verb","legen/stellen/setzen","Ich lege das Buch …"]],
+  "Konjunktiv II": [["কাজ","গঠন","উদাহরণ"],["ভদ্র অনুরোধ","Könnten Sie …?","Könnten Sie mir helfen?"],["পরামর্শ","sollte + infinitive","Du solltest schlafen."],["ইচ্ছা","würde gern + infinitive","Ich würde gern reisen."],["ভদ্র চাওয়া","hätte gern","Ich hätte gern einen Kaffee."],["কল্পনা","Wenn … hätte/wäre","Wenn ich Zeit hätte …"]],
+  "Relativsätze": [["আগের noun","Nominativ","Akkusativ"],["der Mann","der","den"],["das Bild","das","das"],["die Frau","die","die"],["die Fans","die","die"]],
+  "Modalverben": [["verb","মানে","ich/er রূপ"],["können","পারা","kann"],["müssen","বাধ্য হওয়া","muss"],["wollen","চাওয়া","will"],["dürfen","অনুমতি","darf"],["sollen","উচিত","soll"],["möchten","চাই (ভদ্র)","möchte"]],
+  "Trennbare Verben": [["বাক্যের ধরন","prefix কোথায়","উদাহরণ"],["সাধারণ present","সবার শেষে","Ich stehe um 6 Uhr auf."],["Modal-এর সঙ্গে","জোড়া লেগে শেষে","Ich muss aufstehen."],["Perfekt","ge- মাঝখানে","Ich bin aufgestanden."],["Nebensatz","জোড়া লেগে শেষে","…, weil ich früh aufstehe."]],
+  "Possessivartikel": [["মালিক","শব্দ","উদাহরণ"],["আমার","mein/meine","mein Bruder, meine Schwester"],["তোমার","dein/deine","dein Buch, deine Tasche"],["তার (ছেলে)","sein/seine","sein Vater"],["তার (মেয়ে)","ihr/ihre","ihr Vater"],["আমাদের","unser/unsere","unser Haus"],["আপনার","Ihr/Ihre","Ihr Name"]],
+  "W-Fragen": [["শব্দ","মানে","উদাহরণ"],["Wer?","কে","Wer ist das?"],["Was?","কী","Was machst du?"],["Wo?","কোথায়","Wo wohnst du?"],["Woher?","কোথা থেকে","Woher kommst du?"],["Wohin?","কোথায় যাচ্ছো","Wohin gehst du?"],["Wann?","কখন","Wann kommst du?"],["Wie?","কেমন/কীভাবে","Wie geht es dir?"],["Warum?","কেন","Warum lernst du Deutsch?"]],
+  "Artikel (der/die/das)": [["article","রঙ","উদাহরণ"],["der","নীল","der Mann, der Tisch"],["die","লাল","die Frau, die Stadt"],["das","সবুজ","das Kind, das Buch"],["die (plural)","লাল","die Männer, die Kinder"],["ein/eine","নতুন/অচেনা","ein Mann, eine Frau"],["kein/keine","নেই","kein Geld, keine Zeit"]],
+  "Negation (nicht / kein)": [["কী না করছো","শব্দ","উদাহরণ"],["noun নেই","kein/keine","Ich habe kein Geld."],["verb না","nicht","Ich komme nicht."],["adjective না","nicht","Das ist nicht gut."],["জায়গা না","nicht","Er wohnt nicht hier."]],
+  "Adjektivendungen": [["আগে কী আছে","masculine","feminine","neuter"],["der/die/das","der große Mann","die große Frau","das große Kind"],["ein/eine","ein großer Mann","eine große Frau","ein großes Kind"],["কিছু নেই","großer Mann","große Frau","großes Kind"],["plural (die)","die großen Männer","die großen Frauen","die großen Kinder"]],
+  "Genitiv": [["article","Genitiv","উদাহরণ"],["der","des + noun-s","des Mannes"],["das","des + noun-s","des Kindes"],["die","der","der Frau"],["die (plural)","der","der Kinder"],["নাম","নাম + s","Sofias Schwester"]],
+  "Infinitiv mit zu": [["গঠন","উদাহরণ","মানে"],["zu + infinitive","Deutsch zu lernen","জার্মান শেখা"],["trennbar","aufzustehen","উঠে দাঁড়ানো"],["um … zu","um zu arbeiten","কাজ করার জন্য"],["modal-এর পর","Ich kann schwimmen.","zu হয় না"]],
+  "Präsens (এখনকার verb)": [["মানুষ","ending","lernen","lesen"],["ich","-e","lerne","lese"],["du","-st","lernst","liest"],["er/sie/es","-t","lernt","liest"],["wir","-en","lernen","lesen"],["ihr","-t","lernt","lest"],["sie/Sie","-en","lernen","lesen"]],
+  "sein / haben": [["মানুষ","sein (হওয়া)","haben (থাকা/পাওয়া)"],["ich","bin","habe"],["du","bist","hast"],["er/sie/es","ist","hat"],["wir","sind","haben"],["ihr","seid","habt"],["sie/Sie","sind","haben"]],
+  "Satzbau (বাক্য সাজানো)": [["প্রথমে","দ্বিতীয়ে verb","বাকি অংশ"],["Ich","lerne","heute Deutsch."],["Heute","lerne","ich Deutsch."],["In Berlin","wohne","ich."],["Wo","wohnst","du?"]],
+  "Ja/Nein-Fragen": [["গঠন","উদাহরণ","উত্তর"],["verb + মানুষ + বাকি","Gehst du ins Kino?","Ja. / Nein."],["Modal দিয়ে","Kannst du mir helfen?","Ja, gern."],["না-বাচক প্রশ্ন","Kommst du nicht?","Doch, ich komme."]],
+  "du / Sie": [["কার সঙ্গে","শব্দ","উদাহরণ"],["বন্ধু/পরিবার","du","Wie heißt du?"],["অপরিচিত/শিক্ষক","Sie","Wie heißen Sie?"],["নাম ধরে (formal)","Herr/Frau + পদবি","Guten Tag, Frau Berger."]],
+  "Zahlen / Ordinalzahlen": [["সংখ্যা","জার্মান","তারিখে"],["1","eins","am ersten"],["2","zwei","am zweiten"],["3","drei","am dritten"],["7","sieben","am siebten"],["20","zwanzig","am zwanzigsten"],["21","einundzwanzig","am einundzwanzigsten"]],
+  "Plural (বহুবচন)": [["শেষ","একবচন","বহুবচন"],["-e","der Tag","die Tage"],["-(e)n","die Stunde","die Stunden"],["-er","das Buch","die Bücher"],["-s","das Auto","die Autos"],["বদল নেই","der Lehrer","die Lehrer"],["-innen","die Lehrerin","die Lehrerinnen"]],
+  "Zeitangaben (সময় বলা)": [["কীসের সময়","শব্দ","উদাহরণ"],["দিন","am","am Montag"],["দিনের অংশ","am","am Vormittag"],["ঘড়ি","um","um drei Uhr"],["মাস/ঋতু","im","im Januar, im Sommer"],["রাত","in der Nacht","in der Nacht schlafen"]],
+  "Ortsangaben (জায়গা বলা)": [["প্রশ্ন","মানুষের কাছে","জায়গায়"],["Wohin? কোথায় যাচ্ছো","zu: zum Chef","nach Berlin / in die Bank"],["Wo? কোথায় আছো","bei: beim Chef","in Berlin / in der Bank"],["Woher? কোথা থেকে","von: vom Chef","aus Berlin / aus der Bank"]],
+  "Sätze verbinden (বাক্য জোড়া)": [["শব্দ","মানে","verb কোথায়"],["und","আর","জায়গা বদলায় না"],["oder","অথবা","জায়গা বদলায় না"],["aber","কিন্তু","জায়গা বদলায় না"],["denn","কারণ","দ্বিতীয় জায়গায়"],["deshalb","তাই","deshalb-এর পর দ্বিতীয়"],["trotzdem","তবুও","trotzdem-এর পর দ্বিতীয়"],["weil","কারণ","সবার শেষে"]],
+  "welcher / dieser": [["noun","কোনটা (Nominativ)","এইটা (Nominativ)","কোনটা (Akkusativ)"],["der Mantel","welcher","dieser","welchen"],["die Jacke","welche","diese","welche"],["das Hemd","welches","dieses","welches"],["die Schuhe","welche","diese","welche"]],
+  "man / jemand / niemand": [["শব্দ","মানে","উদাহরণ"],["man","লোকে/মানুষ সাধারণত","Man kann hier gut essen."],["jemand","কেউ","Jemand ist da."],["niemand","কেউ না","Niemand ist da."],["alles","সব","Alles ist gut."],["etwas","কিছু","Ich möchte etwas trinken."],["nichts","কিছু না","Ich habe nichts."]],
+  "werden": [["মানুষ","রূপ","উদাহরণ"],["ich","werde","Ich werde Krankenpfleger."],["du","wirst","Du wirst müde."],["er/sie","wird","Sie wird Ärztin."],["wir","werden","Wir werden Freunde."],["ihr","werdet","Ihr werdet besser."],["sie/Sie","werden","Sie werden 20."]],
+  "Was für ein/e …?": [["noun","প্রশ্ন","উদাহরণ উত্তর"],["der Mantel","Was für einen Mantel?","Einen warmen Mantel."],["die Tasche","Was für eine Tasche?","Eine große Tasche."],["das Buch","Was für ein Buch?","Ein spannendes Buch."],["die Bücher","Was für Bücher?","Deutsche Bücher."]],
+  "Verb + Präposition": [["জোড়া","case","উদাহরণ"],["sich freuen auf","Akkusativ","Ich freue mich auf den Urlaub."],["warten auf","Akkusativ","Wir warten auf den Bus."],["sich erinnern an","Akkusativ","Ich erinnere mich an den Tag."],["sprechen mit","Dativ","Ich spreche mit dem Lehrer."],["danken für","Akkusativ","Ich danke für deine Hilfe."]],
+  "wo(r)- / da(r)- Wörter": [["প্রশ্ন","কার জন্য","উদাহরণ"],["Worauf?","জিনিস","Worauf wartest du?"],["Auf wen?","মানুষ","Auf wen wartest du?"],["Womit?","জিনিস","Womit fährst du?"],["Mit wem?","মানুষ","Mit wem fährst du?"],["Darauf","উত্তর (জিনিস)","Darauf warte ich."]],
+  "Indirekte Fragen": [["ধরন","গঠন","উদাহরণ"],["W-প্রশ্ন","W-শব্দ + … + verb শেষে","Er fragt, wo der Bahnhof ist."],["হ্যাঁ/না প্রশ্ন","ob + … + verb শেষে","Sie fragt, ob der Bus kommt."],["ভদ্র শুরু","Können Sie mir sagen, …?","Können Sie mir sagen, wie spät es ist?"]],
+  "gern / mögen": [["কী পছন্দ","শব্দ","উদাহরণ"],["কাজ","gern","Ich schwimme gern."],["জিনিস","mögen","Ich mag Schokolade."],["আরও পছন্দ","lieber","Ich trinke lieber Tee."],["সবচেয়ে পছন্দ","am liebsten","Am liebsten lese ich."],["অর্ডারে চাওয়া","möchten","Ich möchte einen Kaffee."]],
+  "Dativ": [["article","Nominativ","Dativ"],["masculine","der/ein","dem/einem"],["neuter","das/ein","dem/einem"],["feminine","die/eine","der/einer"],["plural","die","den + noun-n"],["pronoun","ich/du/er","mir/dir/ihm"]],
+  "Akkusativ": [["article","Nominativ","Akkusativ"],["masculine","der/ein","den/einen"],["neuter","das/ein","das/ein"],["feminine","die/eine","die/eine"],["plural","die","die"],["pronoun","ich/du/er","mich/dich/ihn"]],
+};
+const NW_GRAMMAR_EXAMPLES = {
+  "Imperativ": [["Komm bitte her!","দয়া করে এদিকে এসো!"],["Stehen Sie bitte auf!","দয়া করে উঠে দাঁড়ান!"],["Trink viel Wasser!","অনেক পানি খাও!"]],
+  "Perfekt": [["Ich habe gestern Deutsch gelernt.","আমি গতকাল জার্মান শিখেছি।"],["Sie ist nach Berlin gefahren.","সে বার্লিনে গেছে।"],["Wir haben Pizza gegessen.","আমরা পিৎজা খেয়েছি।"]],
+  "Präteritum": [["Ich war gestern krank.","আমি গতকাল অসুস্থ ছিলাম।"],["Er hatte keine Zeit.","তার সময় ছিল না।"],["Wir konnten nicht kommen.","আমরা আসতে পারিনি।"]],
+  "Nebensatz": [["Ich lerne Deutsch, weil ich in Deutschland arbeiten möchte.","আমি জার্মান শিখছি, কারণ জার্মানিতে কাজ করতে চাই।"],["Ich glaube, dass er heute kommt.","আমার মনে হয়, সে আজ আসবে।"],["Wenn ich Zeit habe, besuche ich dich.","সময় পেলে তোমার কাছে যাবো।"]],
+  "Komparativ / Superlativ": [["Berlin ist größer als Dhaka.","বার্লিন ঢাকার চেয়ে বড়।"],["Tee ist billiger als Kaffee.","চা কফির চেয়ে সস্তা।"],["Das ist am besten.","এটাই সবচেয়ে ভালো।"]],
+  "Reflexive Verben": [["Ich freue mich auf den Urlaub.","আমি ছুটির জন্য খুশি/অপেক্ষা করছি।"],["Wir treffen uns morgen.","আমরা কাল দেখা করবো।"],["Er entschuldigt sich.","সে ক্ষমা চাইছে।"]],
+  "Wechselpräpositionen": [["Das Buch liegt auf dem Tisch.","বইটা টেবিলের ওপর আছে।"],["Ich lege das Buch auf den Tisch.","আমি বইটা টেবিলের ওপর রাখছি।"],["Der Stuhl steht neben dem Fenster.","চেয়ারটা জানালার পাশে আছে।"]],
+  "Konjunktiv II": [["Könnten Sie mir bitte helfen?","আপনি কি দয়া করে আমাকে সাহায্য করতে পারবেন?"],["Ich hätte gern einen Kaffee.","আমি একটা কফি চাই।"],["Du solltest mehr schlafen.","তোমার আরও ঘুমানো উচিত।"]],
+  "Relativsätze": [["Der Mann, der dort steht, ist mein Lehrer.","যে লোকটা ওখানে দাঁড়িয়ে, তিনি আমার শিক্ষক।"],["Das Buch, das ich lese, ist gut.","যে বইটা পড়ছি, সেটা ভালো।"],["Die Frau, die ich kenne, wohnt hier.","যে মহিলাকে চিনি, তিনি এখানে থাকেন।"]],
+  "Modalverben": [["Ich kann gut Deutsch sprechen.","আমি ভালো জার্মান বলতে পারি।"],["Wir müssen heute arbeiten.","আজ আমাদের কাজ করতেই হবে।"],["Darf ich hier sitzen?","আমি কি এখানে বসতে পারি?"]],
+  "Trennbare Verben": [["Ich stehe um sechs Uhr auf.","আমি ছয়টায় উঠি।"],["Ruf mich bitte an!","আমাকে ফোন করো, দয়া করে!"],["Wir kaufen heute ein.","আমরা আজ বাজার করবো।"]],
+  "Possessivartikel": [["Mein Bruder wohnt in Dhaka.","আমার ভাই ঢাকায় থাকে।"],["Ihre Tasche ist groß.","তার (মেয়ের) ব্যাগটা বড়।"],["Unser Haus ist klein.","আমাদের বাড়িটা ছোট।"]],
+  "W-Fragen": [["Wie heißt du?","তোমার নাম কী?"],["Woher kommst du?","তুমি কোথা থেকে এসেছো?"],["Wann beginnt der Kurs?","কোর্স কখন শুরু হয়?"]],
+  "Artikel (der/die/das)": [["Der Tisch ist groß.","টেবিলটা বড়।"],["Die Stadt ist schön.","শহরটা সুন্দর।"],["Das Kind spielt.","বাচ্চাটা খেলছে।"]],
+  "Negation (nicht / kein)": [["Ich habe kein Geld.","আমার টাকা নেই।"],["Ich komme heute nicht.","আমি আজ আসবো না।"],["Das ist kein Problem.","এটা কোনো সমস্যা নয়।"]],
+  "Adjektivendungen": [["Der große Mann ist mein Lehrer.","বড় লোকটা আমার শিক্ষক।"],["Ich kaufe einen warmen Mantel.","আমি একটা গরম কোট কিনছি।"],["Sie trägt eine rote Jacke.","সে একটা লাল জ্যাকেট পরেছে।"]],
+  "Genitiv": [["Das ist das Auto meines Vaters.","এটা আমার বাবার গাড়ি।"],["Sofias Schwester wohnt hier.","সোফিয়ার বোন এখানে থাকে।"],["Wegen des Wetters bleiben wir zu Hause.","আবহাওয়ার কারণে আমরা বাসায় থাকছি।"]],
+  "Infinitiv mit zu": [["Es ist wichtig, Deutsch zu lernen.","জার্মান শেখা জরুরি।"],["Ich habe vergessen, dich anzurufen.","তোমাকে ফোন করতে ভুলে গেছি।"],["Ich lerne Deutsch, um in Deutschland zu arbeiten.","জার্মানিতে কাজ করার জন্য জার্মান শিখছি।"]],
+  "Präsens (এখনকার verb)": [["Ich lerne jeden Tag Deutsch.","আমি রোজ জার্মান শিখি।"],["Du liest ein Buch.","তুমি একটা বই পড়ছো।"],["Sie arbeitet in einem Krankenhaus.","সে একটা হাসপাতালে কাজ করে।"]],
+  "sein / haben": [["Ich bin Student.","আমি ছাত্র।"],["Sie hat Hunger.","তার ক্ষুধা লেগেছে।"],["Wir sind zu Hause.","আমরা বাসায় আছি।"]],
+  "Satzbau (বাক্য সাজানো)": [["Heute lerne ich Deutsch.","আজ আমি জার্মান শিখছি।"],["Morgens trinke ich Tee.","সকালে আমি চা খাই।"],["In Berlin wohne ich.","বার্লিনে আমি থাকি।"]],
+  "Ja/Nein-Fragen": [["Gehst du heute ins Kino?","তুমি কি আজ সিনেমায় যাবে?"],["Kannst du mir helfen?","তুমি কি আমাকে সাহায্য করতে পারবে?"],["Hast du Zeit?","তোমার সময় আছে?"]],
+  "du / Sie": [["Wie heißt du?","তোমার নাম কী? (বন্ধুকে)"],["Wie heißen Sie?","আপনার নাম কী? (ভদ্রভাবে)"],["Guten Tag, Frau Berger.","শুভ দিন, মিসেস বার্গার।"]],
+  "Zahlen / Ordinalzahlen": [["Ich bin einundzwanzig Jahre alt.","আমার বয়স একুশ বছর।"],["Mein Geburtstag ist am dritten Mai.","আমার জন্মদিন তিন মে।"],["Das kostet zwei Euro fünfzig.","এটার দাম দুই ইউরো পঞ্চাশ।"]],
+  "Plural (বহুবচন)": [["Die Bücher sind neu.","বইগুলো নতুন।"],["Die Lehrerinnen arbeiten hier.","শিক্ষিকারা এখানে কাজ করেন।"],["Ich habe zwei Kinder.","আমার দুইটা বাচ্চা আছে।"]],
+  "Zeitangaben (সময় বলা)": [["Am Montag habe ich einen Termin.","সোমবার আমার একটা অ্যাপয়েন্টমেন্ট আছে।"],["Der Kurs beginnt um neun Uhr.","কোর্স নয়টায় শুরু হয়।"],["Es ist halb acht.","এখন সাড়ে সাতটা (৭:৩০)।"]],
+  "Ortsangaben (জায়গা বলা)": [["Ich gehe zum Arzt.","আমি ডাক্তারের কাছে যাচ্ছি।"],["Ich bin beim Arzt.","আমি ডাক্তারের কাছে আছি।"],["Ich komme aus Bangladesch.","আমি বাংলাদেশ থেকে এসেছি।"]],
+  "Sätze verbinden (বাক্য জোড়া)": [["Ich bin müde, deshalb gehe ich ins Bett.","আমি ক্লান্ত, তাই ঘুমাতে যাচ্ছি।"],["Es regnet, aber wir gehen spazieren.","বৃষ্টি হচ্ছে, কিন্তু আমরা হাঁটতে যাচ্ছি।"],["Ich bleibe zu Hause, denn ich bin krank.","আমি বাসায় থাকছি, কারণ অসুস্থ।"]],
+  "welcher / dieser": [["Welchen Mantel möchten Sie?","কোন কোটটা চান?"],["Diesen hier, bitte.","এইটা, দয়া করে।"],["Welche Jacke ist billiger?","কোন জ্যাকেটটা সস্তা?"]],
+  "man / jemand / niemand": [["Man kann hier gut essen.","এখানে ভালো খাওয়া যায়।"],["Jemand wartet draußen.","কেউ বাইরে অপেক্ষা করছে।"],["Niemand ist zu Hause.","বাসায় কেউ নেই।"]],
+  "werden": [["Ich werde Krankenpfleger.","আমি নার্স হবো।"],["Es wird kalt.","ঠান্ডা পড়ছে।"],["Morgen werde ich zwanzig.","কাল আমার বয়স বিশ হবে।"]],
+  "Was für ein/e …?": [["Was für ein Buch liest du?","কী ধরনের বই পড়ছো?"],["Was für einen Mantel suchst du?","কী ধরনের কোট খুঁজছো?"],["Was für Musik magst du?","কী ধরনের গান পছন্দ করো?"]],
+  "Verb + Präposition": [["Ich warte auf den Bus.","আমি বাসের জন্য অপেক্ষা করছি।"],["Ich freue mich auf den Urlaub.","আমি ছুটির অপেক্ষায় আছি।"],["Sie spricht mit dem Lehrer.","সে শিক্ষকের সঙ্গে কথা বলছে।"]],
+  "wo(r)- / da(r)- Wörter": [["Worauf wartest du?","কীসের জন্য অপেক্ষা করছো?"],["Auf wen wartest du?","কার জন্য অপেক্ষা করছো?"],["Darauf warte ich.","ওটার জন্যই অপেক্ষা করছি।"]],
+  "Indirekte Fragen": [["Er fragt, wo der Bahnhof ist.","সে জিজ্ঞেস করছে স্টেশন কোথায়।"],["Sie fragt, ob der Bus kommt.","সে জিজ্ঞেস করছে বাস আসবে কি না।"],["Können Sie mir sagen, wie spät es ist?","বলতে পারবেন, কটা বাজে?"]],
+  "gern / mögen": [["Ich schwimme gern.","আমি সাঁতার কাটতে পছন্দ করি।"],["Ich mag Schokolade.","আমি চকলেট পছন্দ করি।"],["Ich trinke lieber Tee.","আমি চা বেশি পছন্দ করি।"]],
+  "Dativ": [["Ich helfe dir.","আমি তোমাকে সাহায্য করছি।"],["Die Jacke gefällt mir.","জ্যাকেটটা আমার ভালো লাগছে।"],["Ich fahre mit dem Bus.","আমি বাসে যাচ্ছি।"]],
+  "Akkusativ": [["Ich kaufe einen Apfel.","আমি একটা আপেল কিনছি।"],["Sie liest das Buch.","সে বইটা পড়ছে।"],["Wir brauchen Hilfe.","আমাদের সাহায্য দরকার।"]],
+};
 function nwGrammarDetailHtml(l) {
-  const text = `${l.title || ""} ${l.explain || ""}`;
-  const hit = NW_GRAMMAR_DETAILS.find(([re]) => re.test(text));
-  if (!hit) return "";
-  const [, name, what, why, how, advance, mistake] = hit;
-  return `<div class="nw-grammar-detail"><h6>🟠 ${esc(name)} — একদম শুরু থেকে</h6>
-    <p><strong>➤ এটা কী?</strong> ${esc(what)}</p>
-    <p><strong>➤ কেন শিখবো?</strong> ${esc(why)}</p>
-    <p><strong>➤ কীভাবে ব্যবহার করি?</strong></p>
+  // One simple psychology for every topic, village-child plain Bengali:
+  // first the meaning, then why it matters, then the rule step by step,
+  // a small table for the eye, spoken examples for the ear, and only
+  // then the mistake to avoid. Show every grammar point the lesson
+  // actually teaches (summary lessons carry several), not just the
+  // first regex that happens to match.
+  const notes = (l.grammarNotes || []).map(([t, x]) => `${t} ${x}`).join(" ");
+  const limit = (l.grammarNotes || []).length ? 4 : 2;
+  // Rank by where the topic is named: lesson title / summary notes are
+  // the real teaching point; a word buried in an example sentence is
+  // not. This stops incidental matches (gern, plural, ich bin …) from
+  // pushing a full grammar box into unrelated lessons.
+  const hits = NW_GRAMMAR_DETAILS
+    .map((entry, order) => {
+      const re = entry[0];
+      const noteTitles = (l.grammarNotes || []).map(([t]) => t).join(" ");
+      const score = (re.test(l.title || "") ? 3 : 0) +
+        (re.test(noteTitles) ? 5 : 0) +
+        (re.test(notes) ? 3 : 0) +
+        (re.test(String(l.explain || "").slice(0, 220)) ? 2 : 0) +
+        (re.test(l.explain || "") ? 1 : 0);
+      return { entry, order, score };
+    })
+    .filter(x => x.score >= 2)
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, limit)
+    .map(x => x.entry);
+  const simpleSteps = `<div class="nw-simple-steps" aria-label="সহজ করে শেখার ধাপ">
+    <span><b>১</b> আগে বাংলা মানে বুঝো</span><span><b>২</b> টেবিলটা চোখে দেখো</span>
+    <span><b>৩</b> উদাহরণ শুনে মুখে বলো</span><span><b>৪</b> নিজের কথা বসিয়ে বলো</span></div>`;
+  if (!hits.length) return simpleSteps;
+  return simpleSteps + hits.map(([, name, what, why, how, advance, mistake]) => {
+    const table = NW_GRAMMAR_TABLES[name];
+    const examples = NW_GRAMMAR_EXAMPLES[name] || [];
+    const tableHtml = table ? `<p><strong>➤ টেবিলটা দেখো — চোখে দেখলে মনে থাকে:</strong></p>
+      <div class="nw-table-wrap nw-grammar-table-wrap"><table class="nw-table nw-grammar-table">
+      <thead><tr>${table[0].map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+      <tbody>${table.slice(1).map(row => `<tr>${row.map((c, ci) =>
+        ci === 0 ? `<th scope="row">${esc(c)}</th>` : `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table></div>` : "";
+    const examplesHtml = examples.length ? `<p><strong>➤ উদাহরণ শুনে বুঝো — তারপর নিজে বলো:</strong></p>
+      <div class="nw-grammar-examples">${examples.map(([de, b]) =>
+        `<div class="nw-grammar-example"><p><strong>${esc(de)}</strong> ${speakBtn(de)}</p><small>${esc(b)}</small></div>`).join("")}</div>` : "";
+    return `<div class="nw-grammar-detail"><h6>🟠 ${esc(name)} — একদম সহজ করে</h6>
+    <p><strong>➤ এটা আসলে কী?</strong> ${esc(what)}</p>
+    <p><strong>➤ কেন লাগবে?</strong> ${esc(why)}</p>
+    <p><strong>➤ ধাপে ধাপে নিয়ম:</strong></p>
     <ul>${how.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
-    <p><strong>➤ এই chapter পর্যন্ত যতটুকু:</strong> ${esc(advance)}</p>
-    <p class="nw-grammar-mistake"><strong>⚠️ যে ভুলটা সবাই করে:</strong> ${esc(mistake)}</p></div>`;
+    ${tableHtml}${examplesHtml}
+    <p><strong>➤ এই chapter-এ এতটুকুই — বেশি চাপ নিও না:</strong> ${esc(advance)}</p>
+    <p class="nw-grammar-mistake"><strong>⚠️ এই ভুলটা কোরো না:</strong> ${esc(mistake)}</p></div>`;
+  }).join("");
 }
 // "Gut zu wissen" (জেনে রাখো) orange contrast callout: the one thing
 // to carry away from the lesson, with orange arrow focus markers.
@@ -6567,10 +6810,23 @@ function nwWireTranslator(box) {
   });
   input.addEventListener("blur", () => setTimeout(() => { if (suggest) suggest.hidden = true; }, 180));
 }
-async function renderNetzwerkPath(box) {
-  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() +
-    `<p class="muted">${nwLevel} course load হচ্ছে…</p>`;
-  wireSeriesSelector(box);
+async function renderNetzwerkPath(box, options = {}) {
+  // Preserve the Kapitel row exactly where the student left it. The old
+  // code restored scroll from the active button's page-level offsetLeft,
+  // which is far larger than the row's own scroll range, so selecting
+  // Kapitel 1 (or anything) slammed the slider to the far end.
+  const previousRow = box.querySelector(".nw-kapitel-row");
+  const preservedKapitelScroll = previousRow ? previousRow.scrollLeft : null;
+  const needsLoad = nwLevel !== "B1" &&
+    (!netzwerkVisuals || !nwChaptersByLevel[nwLevel]);
+  // Only wipe the current Kapitel for a loading message on a genuine
+  // first load. Cached Kapitel switches render in one step and animate
+  // instead of flashing/shifting through a loading page.
+  if (needsLoad) {
+    box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() +
+      `<p class="muted">${nwLevel} course load হচ্ছে…</p>`;
+    wireSeriesSelector(box);
+  }
   if (nwLevel === "B1") {
     box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() +
       `<section class="path-unit nw-course"><div class="nw-coming-soon">
@@ -6588,7 +6844,10 @@ async function renderNetzwerkPath(box) {
   const summaryPage = Math.max(...k.lessons.map(l => l.page));
   const videoPage = summaryPage - 1;
   const chapterImg = netzwerkVisuals[(k.level === "A2" ? "a2k" : "k") + k.kapitel] || "";
-  const kapitelSelector = `<div class="nw-kapitel-wrap"><div class="nw-kapitel-row" role="tablist" aria-label="Kapitel বাছো">${chapters.map(c => {
+  const kapitelDirection = Number(options.kapitelDirection) || 0;
+  const kapitelEnterStyle = kapitelDirection
+    ? ` style="--nw-enter-x:${kapitelDirection > 0 ? "28px" : "-28px"}"` : "";
+  const kapitelSelector = `<div class="nw-kapitel-wrap${kapitelDirection ? " nw-kapitel-enter" : ""}"${kapitelEnterStyle}><div class="nw-kapitel-row" role="tablist" aria-label="Kapitel বাছো">${chapters.map(c => {
     const cd = c.lessons.filter(l => (progress.netzwerkDone || []).includes(l.id)).length;
     return `<button class="nw-kapitel-btn${c.kapitel === k.kapitel ? " active" : ""}" type="button" role="tab" aria-selected="${c.kapitel === k.kapitel}" data-nw-kapitel="${c.kapitel}">Kapitel ${bn(c.kapitel)}<small>${bn(cd)}/${bn(c.lessons.length)}</small></button>`;
   }).join("")}</div>
@@ -6601,7 +6860,7 @@ async function renderNetzwerkPath(box) {
   const openId = box.dataset.nwOpen || "";
   const nextIdx = k.lessons.findIndex(l => !done.has(l.id));
   const pct = Math.round(done.size / k.lessons.length * 100);
-  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + kapitelSelector + `<section class="path-unit nw-course"><div class="unit-banner nw-banner"><div class="nw-banner-main">
+  box.innerHTML = seriesSelectorHtml() + nwLevelSelectorHtml() + kapitelSelector + `<section class="path-unit nw-course${kapitelDirection ? " nw-kapitel-enter" : ""}"${kapitelEnterStyle}><div class="unit-banner nw-banner"><div class="nw-banner-main">
     <span class="unit-eyebrow">${k.level} · Kapitel ${bn(k.kapitel)} · সবার জন্য খোলা</span><h3>${esc(k.title)}</h3>${chapterImg ? `<figure class="nw-banner-img"><img src="${chapterImg}" alt="${esc(k.title)}" loading="lazy"></figure>` : ""}
     <small>${bn(done.size)}/${bn(k.lessons.length)} ধাপ শেষ — সব ধাপ খোলা আছে, serial ধরে আগাও, যেকোনোটা খুলতে পারো।</small>
     <div class="nw-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Kapitel progress"><span style="width:${pct}%"></span></div>
@@ -6656,13 +6915,52 @@ async function renderNetzwerkPath(box) {
       ${lessonBody}</article>`:""}`;
     }).join("")}</div></section>`;
   wireSeriesSelector(box);
+  const kapitelRow = box.querySelector(".nw-kapitel-row");
   const activeKap = box.querySelector(".nw-kapitel-btn.active");
-  if (activeKap) activeKap.parentElement.scrollLeft = Math.max(0, activeKap.offsetLeft - 24);
+  if (kapitelRow) {
+    const maxKapitelScroll = Math.max(0, kapitelRow.scrollWidth - kapitelRow.clientWidth);
+    const restoredScroll = Math.min(maxKapitelScroll,
+      Math.max(0, preservedKapitelScroll ?? 0));
+    // Restore instantly (no smooth-scroll fighting the slider), then
+    // only move if the active Kapitel would otherwise be off-screen.
+    kapitelRow.style.scrollBehavior = "auto";
+    kapitelRow.scrollLeft = restoredScroll;
+    if (activeKap) {
+      const rowRect = kapitelRow.getBoundingClientRect();
+      const btnRect = activeKap.getBoundingClientRect();
+      const btnLeft = kapitelRow.scrollLeft + btnRect.left - rowRect.left;
+      const btnRight = btnLeft + btnRect.width;
+      let visibleScroll = restoredScroll;
+      if (btnLeft < restoredScroll + 8)
+        visibleScroll = Math.max(0, btnLeft - 8);
+      else if (btnRight > restoredScroll + kapitelRow.clientWidth - 8)
+        visibleScroll = Math.min(maxKapitelScroll,
+          btnRight - kapitelRow.clientWidth + 8);
+      if (visibleScroll !== restoredScroll) {
+        if (kapitelDirection && !reducedMotion())
+          requestAnimationFrame(() =>
+            kapitelRow.scrollTo({ left: visibleScroll, behavior: "smooth" }));
+        else kapitelRow.scrollLeft = visibleScroll;
+      }
+    }
+    requestAnimationFrame(() => { kapitelRow.style.scrollBehavior = ""; });
+  }
   nwWireKapitelSlider(box);
+  if (options.focusKapitel && activeKap)
+    activeKap.focus({ preventScroll: true });
   box.querySelectorAll("[data-nw-kapitel]").forEach(b => b.addEventListener("click", () => {
-    nwKapitel = Number(b.dataset.nwKapitel);
+    const nextKapitel = Number(b.dataset.nwKapitel);
+    if (nextKapitel === nwKapitel) {
+      b.classList.remove("is-tapped");
+      void b.offsetWidth; // restart the small tap animation
+      b.classList.add("is-tapped");
+      return;
+    }
+    const direction = nextKapitel > nwKapitel ? 1 : -1;
+    nwKapitel = nextKapitel;
     try { localStorage.setItem("dw-nw-kapitel-" + nwLevel.toLowerCase(), String(nwKapitel)); } catch {}
-    delete box.dataset.nwOpen; renderNetzwerkPath(box);
+    delete box.dataset.nwOpen;
+    renderNetzwerkPath(box, { kapitelDirection: direction, focusKapitel: true });
   }));
   box.querySelectorAll("[data-nw-node]").forEach(b=>b.addEventListener("click",()=>{
     box.dataset.nwOpen = k.lessons[Number(b.dataset.nwNode)].id; renderNetzwerkPath(box)
