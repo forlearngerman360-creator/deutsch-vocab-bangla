@@ -6137,6 +6137,18 @@ async function loadNwChapters(level) {
     import(f).then(m => m[name] || []).catch(() => [])));
   const chapters = (level === "A1" ? [NETZWERK_A1_K1, ...parts.flat()] : parts.flat())
     .sort((a, b) => a.kapitel - b.kapitel);
+  // Exact listening tasks for every A1 publisher audio, answers verified
+  // against Klett's official Kursbuch transcripts (2026-12-27).
+  if (level === "A1") {
+    const tasks = await import("./nw-a1-audio-tasks.js")
+      .then(m => m.NW_A1_AUDIO_TASKS || {}).catch(() => ({}));
+    for (const c of chapters) for (const l of c.lessons)
+      for (const m of (l.media || []))
+        if (m.type === "audio" && !m.task) {
+          const t = tasks[m.title.replace(/^Audio\s+/, "")];
+          if (t) m.task = t;
+        }
+  }
   nwChaptersByLevel[level] = chapters;
   return chapters;
 }
