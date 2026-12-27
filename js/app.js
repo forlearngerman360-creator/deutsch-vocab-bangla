@@ -6344,20 +6344,14 @@ const NW_GRAMMAR_EXAMPLES = {
   "Dativ": [["Ich helfe dir.","আমি তোমাকে সাহায্য করছি।"],["Die Jacke gefällt mir.","জ্যাকেটটা আমার ভালো লাগছে।"],["Ich fahre mit dem Bus.","আমি বাসে যাচ্ছি।"]],
   "Akkusativ": [["Ich kaufe einen Apfel.","আমি একটা আপেল কিনছি।"],["Sie liest das Buch.","সে বইটা পড়ছে।"],["Wir brauchen Hilfe.","আমাদের সাহায্য দরকার।"]],
 };
-function nwGrammarDetailHtml(l) {
-  // One simple psychology for every topic, village-child plain Bengali:
-  // first the meaning, then why it matters, then the rule step by step,
-  // a small table for the eye, spoken examples for the ear, and only
-  // then the mistake to avoid. Show every grammar point the lesson
-  // actually teaches (summary lessons carry several), not just the
-  // first regex that happens to match.
+function nwGrammarHits(l) {
   const notes = (l.grammarNotes || []).map(([t, x]) => `${t} ${x}`).join(" ");
   const limit = (l.grammarNotes || []).length ? 4 : 2;
   // Rank by where the topic is named: lesson title / summary notes are
   // the real teaching point; a word buried in an example sentence is
   // not. This stops incidental matches (gern, plural, ich bin …) from
   // pushing a full grammar box into unrelated lessons.
-  const hits = NW_GRAMMAR_DETAILS
+  return NW_GRAMMAR_DETAILS
     .map((entry, order) => {
       const re = entry[0];
       const noteTitles = (l.grammarNotes || []).map(([t]) => t).join(" ");
@@ -6372,6 +6366,15 @@ function nwGrammarDetailHtml(l) {
     .sort((a, b) => b.score - a.score || a.order - b.order)
     .slice(0, limit)
     .map(x => x.entry);
+}
+function nwGrammarDetailHtml(l) {
+  // One simple psychology for every topic, village-child plain Bengali:
+  // first the meaning, then why it matters, then the rule step by step,
+  // a small table for the eye, spoken examples for the ear, and only
+  // then the mistake to avoid. Show every grammar point the lesson
+  // actually teaches (summary lessons carry several), not just the
+  // first regex that happens to match.
+  const hits = nwGrammarHits(l);
   const simpleSteps = `<div class="nw-simple-steps" aria-label="সহজ করে শেখার ধাপ">
     <span><b>১</b> আগে বাংলা মানে বুঝো</span><span><b>২</b> টেবিলটা চোখে দেখো</span>
     <span><b>৩</b> উদাহরণ শুনে মুখে বলো</span><span><b>৪</b> নিজের কথা বসিয়ে বলো</span></div>`;
@@ -6409,6 +6412,150 @@ function nwGutZuWissenHtml(l) {
   if (!points.length) return "";
   return `<aside class="nw-gut-zu-wissen"><h6>💡 Gut zu wissen <span>(জেনে রাখো)</span></h6>
     <ul>${points.map(x => `<li>${esc(x)}</li>`).join("")}</ul></aside>`;
+}
+// Grammar side box (book-style "G" box at the side, Alamin 2026-12-27):
+// sticky quick-reference next to the explanation on desktop, stacked
+// on mobile. Own wording/tables only.
+function nwGrammarSideHtml(l) {
+  const hit = nwGrammarHits(l)[0];
+  if (!hit) {
+    const words = (l.words || []).slice(0, 5);
+    if (!words.length) return "";
+    return `<aside class="nw-grammar-side"><span class="nw-g-badge" aria-hidden="true">G</span>
+      <h6>মনে রাখো</h6><ul>${words.map(([de, b]) =>
+        `<li><strong>${nwArtHtml(de)}</strong> <small>${esc(b)}</small></li>`).join("")}</ul></aside>`;
+  }
+  const [, name, what] = hit;
+  const table = NW_GRAMMAR_TABLES[name];
+  const mini = table ? `<div class="nw-table-wrap"><table class="nw-table nw-grammar-table">
+    <thead><tr>${table[0].map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${table.slice(1, 6).map(row => `<tr>${row.map((c, ci) =>
+      ci === 0 ? `<th scope="row">${esc(c)}</th>` : `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div>` : "";
+  return `<aside class="nw-grammar-side"><span class="nw-g-badge" aria-hidden="true">G</span>
+    <h6>${esc(name)}</h6><p>${esc(what)}</p>${mini}
+    <p class="nw-grammar-side-note">➤ বাঁয়ের detail পড়ে এই box-টা চোখে রাখো — পরীক্ষার আগে শুধু এটাই দেখলেই হবে।</p></aside>`;
+}
+// Arrow annotations (book-style red arrows, own sentences): each part
+// of the sentence carries a label above it with a ↓ arrow; tapping a
+// part highlights it and explains it below. Canonical own sentences
+// per grammar topic so the labels are never wrong.
+const NW_ANNOTATED = [
+  [/W-Fragen|W-Frage/i, "W-Frage ⇄ Aussagesatz", [
+    [["Wo", "W-Frage — কোথায়?"], ["wohnst", "Verb — ২ নম্বরে"], ["du", "Subjekt — তুমি"], ["?", "প্রশ্ন"]],
+    [["Ich", "Subjekt — আমি"], ["wohne", "Verb — ২ নম্বরে"], ["in Dhaka", "জায়গা"], [".", ""]]]],
+  [/Imperativ/i, "Imperativ — Verb সবার আগে", [
+    [["Komm", "Verb সবার আগে, ending নেই"], ["bitte", "bitte = নরম করে"], ["her!", "separable অংশ শেষে"]],
+    [["Hören", "infinitive"], ["Sie", "Sie = আপনি"], ["bitte zu!", "zu শেষে"]]]],
+  [/Perfekt/i, "Perfekt — Partizip II শেষে", [
+    [["Ich", "Subjekt"], ["habe", "haben — ২ নম্বরে"], ["gestern", "সময়"], ["gelernt.", "Partizip II সবার শেষে"]],
+    [["Wir", "Subjekt"], ["sind", "sein — যাওয়া/আসায়"], ["nach Berlin", "জায়গা"], ["gefahren.", "Partizip II শেষে"]]]],
+  [/Nebensatz/i, "Nebensatz — Verb শেষে", [
+    [["Ich lerne Deutsch,", "আগের বাক্য"], ["weil", "weil = কারণ"], ["ich", "Subjekt"], ["in Deutschland", "জায়গা"], ["arbeiten will.", "Verb সবার শেষে"]]]],
+  [/Modalverben/i, "Modalverb — infinitive শেষে", [
+    [["Ich", "Subjekt"], ["kann", "Modalverb — ২ নম্বরে"], ["gut", "কেমন"], ["Deutsch sprechen.", "infinitive শেষে"]]]],
+  [/trennbare/i, "Trennbares Verb — prefix শেষে", [
+    [["Ich", "Subjekt"], ["stehe", "verb-এর মূল অংশ — ২ নম্বরে"], ["um sechs Uhr", "সময়"], ["auf.", "prefix সবার শেষে"]]]],
+  [/Komparativ|Superlativ/i, "Komparativ — als দিয়ে তুলনা", [
+    [["Dhaka ist", "Subjekt + verb"], ["größer", "Komparativ — বেশি বড়"], ["als", "als = চেয়ে"], ["Khulna.", "কার সঙ্গে তুলনা"]]]],
+  [/reflexive/i, "Reflexiv — sich ফিরে আসে", [
+    [["Ich", "Subjekt"], ["freue", "Verb — ২ নম্বরে"], ["mich", "mich = নিজেকে"], ["auf den Urlaub.", "কীসের অপেক্ষা"]]]],
+  [/Wechselpräpositionen/i, "Wechselpräposition — কোথায়? / কোথায় যাচ্ছো?", [
+    [["Das Buch liegt", "কোথায় আছে"], ["auf dem Tisch.", "Dativ — জায়গায় স্থির"]],
+    [["Ich lege das Buch", "কোথায় রাখছো"], ["auf den Tisch.", "Akkusativ — নড়াচড়া"]]]],
+  [/Konjunktiv/i, "Konjunktiv II — ভদ্র করে বলা", [
+    [["Könnten", "könnten = পারবেন কি"], ["Sie", "Sie = আপনি"], ["mir", "mir = আমাকে (Dativ)"], ["helfen?", "infinitive শেষে"]]]],
+  [/Relativsätze/i, "Relativsatz — Verb শেষে", [
+    [["Das ist der Mann,", "আগের বাক্য"], ["der", "der = যিনি"], ["in Berlin", "জায়গা"], ["wohnt.", "Verb শেষে"]]]],
+  [/Präteritum/i, "Präteritum — war / hatte", [
+    [["Gestern", "সময় আগে"], ["war", "war = ছিল — verb ২ নম্বরে"], ["ich", "Subjekt"], ["krank.", "কেমন ছিলাম"]]]],
+  [/Dativ/i, "Dativ — কাকে?", [
+    [["Ich", "Subjekt"], ["helfe", "helfen + Dativ"], ["dir.", "dir = তোমাকে"]]]],
+  [/Akkusativ/i, "Akkusativ — কী / কাকে (object)", [
+    [["Ich", "Subjekt"], ["kaufe", "Verb — ২ নম্বরে"], ["einen Apfel.", "object — Akkusativ"]]]],
+];
+function nwAnnotateHtml(l, i) {
+  const name = (nwGrammarHits(l)[0] || [])[1] || "";
+  const found = NW_ANNOTATED.find(([re]) => re.test(name)) ||
+    [null, "Aussagesatz — Verb ২ নম্বরে", [
+      [["Ich", "Subjekt — আমি"], ["lerne", "Verb — ২ নম্বরে"], ["heute", "সময়"], ["Deutsch.", "কী শিখছি"]]]];
+  const [, title, lines] = found;
+  return `<div class="nw-annotate"><h6>↘ Arrow দেখে বুঝো — ${esc(title)}</h6>
+    <p class="nw-annotate-hint">প্রতিটা অংশে tap করো — নিচে বুঝিয়ে দেবে কোনটা কী।</p>
+    ${lines.map((tokens, li) => `<div class="nw-anno-line">${tokens.map(([tok, label], ti) =>
+      `<button type="button" class="nw-anno-token" data-nw-anno="${i}-${li}-${ti}" data-nw-anno-label="${esc(label || tok)}">
+        <span class="nw-anno-label">${label ? esc(label) : "&nbsp;"}</span>
+        <span class="nw-anno-arrow" aria-hidden="true">${label ? "↓" : ""}</span>
+        <span class="nw-anno-word">${esc(tok)}</span></button>`).join("")}
+      ${speakBtn(tokens.map(([t]) => t).join(" "))}</div>`).join("")}
+    <p class="nw-anno-explain" data-nw-anno-explain="${i}" aria-live="polite">👆 একটা অংশে tap করো।</p></div>`;
+}
+// Interactive fill-blanks from the lesson's own examples: one key word
+// hidden, red arrow pointing at the blank, Bengali meaning as hint.
+// Only words with one right answer in context (article / verb form);
+// prepositions and connectors can often be swapped, so never blank those.
+const NW_BLANK_TARGETS = /^(der|die|das|den|dem|ein|eine|einen|einem|ist|sind|bin|bist|habe|hast|hat|haben|kann|kannst|muss|will|möchte|kein|keine)$/i;
+function nwBlankHtml(l, i) {
+  const rows = [];
+  for (const [de, b] of (l.examples || [])) {
+    if (rows.length >= 3) break;
+    const words = String(de).split(/\s+/);
+    if (words.length < 3) continue;
+    let ti = words.findIndex((w, wi) => wi > 0 && NW_BLANK_TARGETS.test(w.replace(/[.,!?]/g, "")));
+    if (ti < 0) {
+      let best = -1;
+      words.forEach((w, wi) => { if (wi > 0 && w.replace(/[.,!?]/g, "").length >= 5 &&
+        (best < 0 || w.length > words[best].length)) best = wi; });
+      ti = best;
+    }
+    if (ti < 0) continue;
+    const answer = words[ti].replace(/[.,!?]/g, "");
+    const punct = (words[ti].match(/[.,!?]$/) || [""])[0];
+    const before = words.slice(0, ti).join(" ");
+    const after = words.slice(ti + 1).join(" ");
+    rows.push({ before, after, answer, punct, b });
+  }
+  if (!rows.length) return "";
+  return `<div class="nw-blanks"><h6>✏️ ফাঁকা জায়গা পূরণ করো</h6>
+    <p class="nw-instruction">Ergänzen Sie. <span>(লাল arrow যেখানে, সেখানে ঠিক শব্দটা বসাও। বাংলা অর্থ hint হিসেবে আছে।)</span></p>
+    ${rows.map((r, ri) => `<p class="nw-blank-row">${esc(r.before)}
+      <span class="nw-blank-wrap"><span class="nw-blank-arrow" aria-hidden="true">↘ এখানে বসাও</span>
+      <input data-nw-blank="${i}-${ri}" data-nw-blank-answer="${esc(r.answer)}" autocomplete="off"
+        placeholder="___" aria-label="ফাঁকা জায়গা ${ri + 1}"></span>${r.punct}
+      ${r.after ? " " + esc(r.after) : ""}
+      <span class="nw-fb" data-nw-blank-fb="${i}-${ri}"></span>
+      <small class="nw-blank-hint">${esc(r.b)}</small></p>`).join("")}
+    <div class="nw-check-bar"><button class="btn btn-small" type="button" data-nw-blank-check="${i}">✓ Check করো</button>
+    <strong class="nw-score" data-nw-blank-score="${i}" aria-live="polite"></strong></div></div>`;
+}
+// Profile card (own fictional person) + build-your-own Steckbrief with
+// live sentence preview. Shown in introduction/profile lessons.
+function nwProfileHtml(l, i, k) {
+  const hay = `${l.title || ""} ${l.goal || ""} ${l.explain || ""}`;
+  const relevant = (k && k.level === "A1" && k.kapitel === 1) ||
+    /vorstell|Profil|Steckbrief|interview|Beruf|Name|Stadt|Sprache/i.test(hay);
+  if (!relevant) return "";
+  return `<div class="nw-profile"><h6>🪪 Profilkarte — কার্ড পড়ে বুঝো</h6>
+    <div class="nw-profile-card">
+      <p class="nw-profile-role">Deutschlehrerin · Stadtführerin</p>
+      <p class="nw-profile-name">RUMA CHOWDHURY</p>
+      <p>Deutsch · Bangla · Englisch</p>
+      <p>Dhanmondi, Dhaka</p>
+      <p>Telefon: +880 1XXX-XXXXXX</p>
+      <p>ruma@example.com</p>
+    </div>
+    <p class="nw-instruction">Lesen Sie die Karte. <span>(কার্ডটা পড়ো: নাম কী? পেশা কী? কোন কোন ভাষা পারে? কোথায় থাকে?)</span></p>
+    <h6>✏️ এবার তোমার নিজের card বানাও</h6>
+    <div class="nw-profile-form">
+      <label>Name <input data-nw-profile="${i}-name" autocomplete="off" placeholder="তোমার নাম"></label>
+      <label>Beruf <input data-nw-profile="${i}-beruf" autocomplete="off" placeholder="Student / Lehrerin …"></label>
+      <label>Stadt <input data-nw-profile="${i}-stadt" autocomplete="off" placeholder="Dhaka"></label>
+      <label>Sprachen <input data-nw-profile="${i}-sprachen" autocomplete="off" placeholder="Bangla und Deutsch"></label>
+    </div>
+    <p class="nw-profile-preview" data-nw-profile-preview="${i}">Ich heiße … . Ich bin … . Ich wohne in … . Ich spreche … .</p></div>`;
+}
+function nwInteractiveHtml(l, i, k) {
+  return nwAnnotateHtml(l, i) + nwBlankHtml(l, i) + nwProfileHtml(l, i, k);
 }
 function nwGameHtml(l, i) {
   return (l.games || []).map((g, gi) => {
@@ -6919,7 +7066,8 @@ async function renderNetzwerkPath(box, options = {}) {
       ${l.scene ? `<p class="nw-scene"><strong>দৃশ্য:</strong> ${esc(l.scene)}</p>` : ""}
       ${(l.register||[]).length ? `<div class="nw-register-grid">${l.register.map(([t,x])=>`<div class="nw-register-card"><strong>${esc(t)}</strong><p>${esc(x)}</p></div>`).join("")}</div>` : ""}
       ${l.visual ? `<div class="nw-visual-board"><strong>${esc(l.visual.title)}</strong><div>${l.visual.items.map(([de,b])=>`<span><strong>${esc(de)}</strong> <small>${esc(b)}</small></span>`).join("")}</div></div>` : ""}
-      ${nwSec(++secNo, "🟠 Grammar — বুঝে নাও", `<p class="nw-explain">${esc(l.explain)}</p>${nwGrammarDetailHtml(l)}${nwSummaryHtml(l)}`, "nw-sec--grammar")}
+      ${nwSec(++secNo, "🟠 Grammar — বুঝে নাও", `<div class="nw-grammar-layout"><div class="nw-grammar-main"><p class="nw-explain">${esc(l.explain)}</p>${nwGrammarDetailHtml(l)}${nwSummaryHtml(l)}</div>${nwGrammarSideHtml(l)}</div>`, "nw-sec--grammar")}
+      ${nwSec(++secNo, "✏️ নিজে করে দেখো", nwInteractiveHtml(l, i, k))}
       ${nwSec(++secNo, "Dialogue — শুনে শুনে বলো", (l.dialogue||[]).length ? `<div class="nw-dialogue">${l.dialogue.map(([who,de,b])=>`<div class="nw-bubble-row${who==="B"?" is-right":""}"><div class="nw-bubble"><span class="nw-speaker">${esc(who)}</span><p>${esc(de)} ${speakBtn(de)}</p><small>${esc(b)}</small></div></div>`).join("")}</div>` : "")}
       ${nwSec(++secNo, "উদাহরণ", `<div class="nw-example-grid">${l.examples.map(([de,b])=>`<div class="nw-example"><p><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}</p><small>${esc(b)}</small></div>`).join("")}</div>`)}
       ${nwSec(++secNo, "নতুন শব্দ", (l.words||[]).length ? `<div class="nw-word-grid">${l.words.map(([de,b])=>`<div class="nw-word"><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}<small>${esc(b)}</small></div>`).join("")}</div>` : "")}
@@ -7107,6 +7255,48 @@ async function renderNetzwerkPath(box, options = {}) {
       nwChoiceFeedback(b, oi === it.answer,
         box.querySelector(`[data-nw-listen-fb="${li}-${gi}-${ii}"]`),
         " ✅ ঠিক শুনেছো!", " ❌ আবার 🔊 শুনে ভাবো");
+    }));
+  // Arrow annotations: tap a sentence part, it highlights and the
+  // explanation line below says what that part is.
+  box.querySelectorAll("[data-nw-anno]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const li = b.dataset.nwAnno.split("-")[0];
+      b.closest(".nw-annotate")?.querySelectorAll(".nw-anno-token")
+        .forEach((t) => t.classList.toggle("is-active", t === b));
+      const explain = box.querySelector(`[data-nw-anno-explain="${li}"]`);
+      if (explain) explain.textContent =
+        `➤ “${b.querySelector(".nw-anno-word")?.textContent || ""}” — ${b.dataset.nwAnnoLabel}`;
+    }));
+  // Interactive fill-blanks from the lesson's own examples.
+  box.querySelectorAll("[data-nw-blank-check]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const li = b.dataset.nwBlankCheck;
+      const inputs = box.querySelectorAll(`[data-nw-blank^="${li}-"]`);
+      let right = 0;
+      inputs.forEach((input) => {
+        const ri = input.dataset.nwBlank.split("-")[1];
+        const ok = nwNorm(input.value) === nwNorm(input.dataset.nwBlankAnswer);
+        if (ok) right++;
+        input.classList.toggle("is-right", ok);
+        input.classList.toggle("is-wrong", !ok);
+        nwFbMark(box.querySelector(`[data-nw-blank-fb="${li}-${ri}"]`), ok,
+          ok ? "✅" : `❌ (${input.dataset.nwBlankAnswer})`);
+      });
+      const score = box.querySelector(`[data-nw-blank-score="${li}"]`);
+      if (score) score.textContent = inputs.length
+        ? `${bn(right)}/${bn(inputs.length)} ঠিক ${right === inputs.length ? "🎉" : "— ভুলগুলো আবার দেখো"}` : "";
+      if (inputs.length) { if (right === inputs.length) sfx.correct(); else sfx.wrong(); }
+    }));
+  // Build-your-own profile card: live sentence preview as you type.
+  box.querySelectorAll("[data-nw-profile]").forEach((input) =>
+    input.addEventListener("input", () => {
+      const li = input.dataset.nwProfile.split("-")[0];
+      const get = (field) =>
+        box.querySelector(`[data-nw-profile="${li}-${field}"]`)?.value.trim() || "…";
+      const preview = box.querySelector(`[data-nw-profile-preview="${li}"]`);
+      if (preview) preview.textContent =
+        `Ich heiße ${get("name")}. Ich bin ${get("beruf")}. ` +
+        `Ich wohne in ${get("stadt")}. Ich spreche ${get("sprachen")}.`;
     }));
 }
 function renderPath() {

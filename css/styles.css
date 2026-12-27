@@ -4090,3 +4090,49 @@ html[data-theme="dark"] .nw-grammar-table thead th{color:#fdba74}
 .nw-audio-mark-chip small{color:var(--muted)}
 .nw-audio-mark-note{color:var(--muted)}
 @media (max-width:560px){.nw-audio-task{padding:12px}.nw-audio-mark-chip{padding:7px 10px}}
+
+/* Interactive course: grammar side box (G), arrow annotations,
+   fill-blanks, profile card (Alamin 2026-12-27). Desktop: explanation
+   left, sticky G box right like the book; mobile: stacked. */
+.nw-grammar-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.nw-grammar-main{min-width:0}
+.nw-grammar-side{position:sticky;top:14px;background:var(--surface);border:1.5px solid #f97316;border-radius:14px;padding:14px 15px}
+.nw-g-badge{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#ea580c;color:#fff;font-weight:900;font-size:1.05rem;margin-bottom:8px}
+.nw-grammar-side h6{margin:0 0 6px;color:#9a3412;font-size:1rem}
+html[data-theme="dark"] .nw-grammar-side h6{color:#fdba74}
+.nw-grammar-side p{margin:0 0 10px;line-height:1.6}
+.nw-grammar-side ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;line-height:1.55}
+.nw-grammar-side small{color:var(--muted)}
+.nw-grammar-side-note{font-weight:700;color:#9a3412}
+html[data-theme="dark"] .nw-grammar-side-note{color:#fdba74}
+@media(max-width:860px){.nw-grammar-layout{grid-template-columns:minmax(0,1fr)}.nw-grammar-side{position:static}}
+.nw-annotate,.nw-blanks,.nw-profile{border:1px solid var(--line-strong);border-radius:17px;padding:16px 17px;margin-bottom:14px;background:var(--surface)}
+.nw-annotate h6,.nw-blanks h6,.nw-profile h6{margin:0 0 8px;font-size:1.02rem;color:var(--headline)}
+.nw-annotate-hint{margin:0 0 12px;color:var(--muted)}
+.nw-anno-line{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 10px;margin:0 0 14px}
+.nw-anno-token{display:grid;justify-items:center;gap:0;background:none;border:0;padding:2px 3px;cursor:pointer;font:inherit;color:inherit;border-radius:10px;min-height:44px}
+.nw-anno-label{font-size:.72rem;font-weight:800;color:#dc2626;line-height:1.25;text-align:center;max-width:130px}
+html[data-theme="dark"] .nw-anno-label{color:#fca5a5}
+.nw-anno-arrow{color:#dc2626;font-weight:900;line-height:1.1}
+html[data-theme="dark"] .nw-anno-arrow{color:#fca5a5}
+.nw-anno-word{font-size:1.18rem;font-weight:800;color:var(--headline);border-bottom:3px solid transparent;padding:0 2px}
+.nw-anno-token.is-active{background:rgba(249,115,22,.14)}
+.nw-anno-token.is-active .nw-anno-word{border-bottom-color:#ea580c}
+.nw-anno-explain{margin:0;background:var(--surface-soft);border:1px solid var(--line);border-radius:12px;padding:10px 13px;font-weight:700;line-height:1.6}
+.nw-blank-row{line-height:2.1;margin:0 0 10px;font-size:1.05rem}
+.nw-blank-wrap{position:relative;display:inline-block;margin:0 3px}
+.nw-blank-arrow{position:absolute;left:50%;top:-1.35em;transform:translateX(-50%);white-space:nowrap;font-size:.72rem;font-weight:900;color:#dc2626}
+html[data-theme="dark"] .nw-blank-arrow{color:#fca5a5}
+.nw-blank-wrap input{width:130px;max-width:42vw;padding:7px 10px;border:1.5px solid var(--line-strong);border-bottom:3px solid #dc2626;border-radius:10px;background:var(--surface-soft);color:var(--headline);font:inherit;font-weight:700;text-align:center}
+.nw-blank-wrap input.is-right{border-color:var(--primary);background:var(--primary-soft)}
+.nw-blank-wrap input.is-wrong{border-color:#dc2626;background:rgba(220,38,38,.08)}
+.nw-blank-hint{display:block;color:var(--muted);font-size:.9rem;line-height:1.5}
+.nw-profile-card{max-width:420px;border:1.5px solid var(--line-strong);border-left:7px solid var(--primary);border-radius:14px;padding:15px 18px;background:var(--surface-soft);margin-bottom:12px}
+.nw-profile-card p{margin:2px 0;line-height:1.55}
+.nw-profile-role{font-style:italic;color:var(--muted)}
+.nw-profile-name{font-size:1.25rem;font-weight:900;letter-spacing:.04em;color:var(--headline)}
+.nw-profile-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
+.nw-profile-form label{display:grid;gap:5px;font-weight:800;color:var(--headline)}
+.nw-profile-form input{padding:10px 12px;border:1.5px solid var(--line-strong);border-radius:11px;background:var(--surface-soft);color:var(--headline);font:inherit;min-height:44px}
+.nw-profile-preview{background:var(--primary-soft);border:1px solid var(--primary);border-radius:12px;padding:12px 14px;font-weight:700;line-height:1.7;margin:0}
+@media(max-width:560px){.nw-annotate,.nw-blanks,.nw-profile{padding:14px 12px}.nw-anno-word{font-size:1.05rem}.nw-anno-label{max-width:96px}}
