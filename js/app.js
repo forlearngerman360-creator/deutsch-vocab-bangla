@@ -6010,75 +6010,148 @@ function nwSummaryHtml(l) {
 // a named grammar point, spell the rule out in detail in Bengali --
 // form, word order, common mistake -- instead of one thin line.
 const NW_GRAMMAR_DETAILS = [
-  [/Imperativ/i, "Imperativ — বিস্তারিত", [
+  [/Imperativ/i, "Imperativ", "কাউকে সরাসরি কিছু করতে বলা — আদেশ, অনুরোধ, পরামর্শ, নির্দেশ।", "দৈনন্দিন জীবনে সবচেয়ে বেশি লাগে: ডাক্তার, শিক্ষক, বন্ধু, দোকান — সবাই Imperativ-এ কথা বলে। না বুঝলে নির্দেশই বুঝবে না।", [
     "du (তুমি): verb-এর মূল রূপ, ending নেই, du শব্দটাও নেই — Komm! Lern! Mach Sport!",
     "ihr (তোমরা): ihr-রূপটাই, pronoun ছাড়া — Kommt! Lernt! Macht Sport!",
     "Sie (আপনি): infinitive + Sie — Kommen Sie! Lernen Sie! Machen Sie Sport!",
-    "Separable verb-এর prefix শেষে যায়: Steh auf! Ruf mich an! Stehen Sie auf!",
+    "Separable verb-এর prefix শেষে: Steh auf! Ruf mich an! Stehen Sie auf!",
     "e → i/ie বদল থাকে: Gib! Nimm! Lies! কিন্তু a → ä বদল থাকে না: Fahr! Schlaf gut!",
-    "sein অনিয়মিত: Sei ruhig! Seid leise! Seien Sie bitte ruhig!",
-    "নরম করতে bitte যোগ করো: Komm bitte her! Warten Sie bitte einen Moment!",
-    "ভুল যেটা হয়: du-এর সঙ্গে -st রাখা (Kommst!) — Imperativ-এ ending কেটে ফেলো।"]],
-  [/Perfekt/i, "Perfekt — বিস্তারিত", [
-    "গঠন: haben/sein (present রূপ) + Partizip II সবার শেষে — Ich habe gestern gelernt.",
-    "বেশিরভাগ verb-এ haben; যাওয়া/আসা/হওয়া জাতীয় নড়াচড়া ও অবস্থা বদলে sein — Ich bin gefahren.",
-    "Partizip II: ge- + মূল + -t (gelernt, gemacht); অনিয়মিত হলে -en (gefahren, gesehen)।",
-    "-ieren verb-এ ge- নেই: studiert, telefoniert। inseparable prefix-এও ge- নেই: bekommen, verstanden।",
-    "Separable verb-এ ge- মাঝখানে: aufgestanden, eingekauft।",
-    "কথা বলায় অতীত মানেই প্রায় সবসময় Perfekt; Präteritum মূলত লেখায় আর war/hatte/konnte-তে।"]],
-  [/Präteritum/i, "Präteritum — বিস্তারিত", [
-    "sein → war, haben → hatte, modal verb: konnte, musste, wollte, durfte, sollte।",
-    "কথা বলায় এই কয়টাই Präteritum-এ বলা হয়; বাকি verb-এ Perfekt ব্যবহার করো।",
-    "লেখা গল্প/খবরে সব verb Präteritum হতে পারে: Er ging nach Hause und schlief."]],
-  [/Nebensatz|weil|dass|wenn|als/i, "Nebensatz — বিস্তারিত", [
-    "weil (কারণ), dass (যে), wenn (যখন/যদি), als (যখন, অতীতে একবার) — এদের পরে verb সবার শেষে যায়।",
-    "Ich lerne Deutsch, weil ich in Deutschland arbeiten möchte. — möchte শেষে।",
-    "Nebensatz আগে এলে মূল বাক্যে verb দ্বিতীয় জায়গায়: Weil ich müde bin, gehe ich ins Bett.",
-    "Separable verb Nebensatz-এ জোড়া লেগে শেষে: …, weil ich um 6 Uhr aufstehe।"]],
-  [/Komparativ|Superlativ/i, "Komparativ / Superlativ — বিস্তারিত", [
-    "Komparativ: adjective + -er + als — Berlin ist größer als Dhaka. (than = als)",
-    "সমান হলে so … wie: Er ist so groß wie ich. (as … as = so … wie)",
-    "Superlativ: am + adjective + -sten — am größten, am schnellsten, am besten।",
+    "sein অনিয়মিত: Sei ruhig! Seid leise! Seien Sie bitte ruhig!"],
+    "নরম করতে bitte: Komm bitte her! Warten Sie bitte! নিষেধে nicht: Geh nicht weg! পরামর্শেও Imperativ: Trink viel Wasser!",
+    "du-এর সঙ্গে -st রাখা (Kommst!) — Imperativ-এ ending কেটে ফেলো।"],
+  [/Perfekt/i, "Perfekt", "অতীত বলার মূল রূপ — যা হয়ে গেছে তা বলা।", "কথা বলায় অতীত মানেই প্রায় সবসময় Perfekt। গতকাল কী করলে — এই প্রশ্নের উত্তর Perfekt ছাড়া হয় না।", [
+    "গঠন: haben/sein (present) + Partizip II সবার শেষে — Ich habe gestern gelernt.",
+    "বেশিরভাগে haben; যাওয়া/আসা/হওয়া জাতীয় নড়াচড়া ও অবস্থা বদলে sein — Ich bin gefahren.",
+    "Partizip II: ge- + মূল + -t (gelernt); অনিয়মিত -en (gefahren, gesehen)।",
+    "-ieren ও inseparable prefix-এ ge- নেই: studiert, bekommen, verstanden।",
+    "Separable-এ ge- মাঝখানে: aufgestanden, eingekauft।"],
+    "সময় আগে এলে verb দ্বিতীয়: Gestern habe ich gelernt. Nebensatz-এ Partizip + haben/sein শেষে জোড়া: …, weil ich gelernt habe।",
+    "Partizip II মাঝখানে বসানো — ওটা সবসময় বাক্যের শেষে।"],
+  [/Präteritum/i, "Präteritum", "অতীতের আরেক রূপ — মূলত লেখায়, আর কয়েকটা verb-এ মুখেও।", "গল্প, খবর, বই পড়তে গেলে Präteritum চিনতেই হবে; war/hatte/konnte মুখেও রোজ লাগে।", [
+    "sein → war, haben → hatte, modal: konnte, musste, wollte, durfte, sollte।",
+    "কথা বলায় এই কয়টাই Präteritum; বাকি verb-এ Perfekt।",
+    "লেখায় সব verb হতে পারে: Er ging nach Hause und schlief."],
+    "ich/er/sie/es একই রূপ: ich war, er war। du warst, wir waren।",
+    "সব verb Präteritum-এ বলতে যাওয়া — মুখে Perfekt-ই স্বাভাবিক।"],
+  [/Nebensatz|weil|dass|wenn|als/i, "Nebensatz", "দুই বাক্য জোড়া দেওয়া — কারণ, শর্ত, সময় বোঝাতে।", "শুধু ছোট বাক্যে কথা বললে শিশুর মতো শোনায়; কারণ/শর্ত বলতে Nebensatz লাগবেই, পরীক্ষায়ও বাধ্যতামূলক।", [
+    "weil (কারণ), dass (যে), wenn (যখন/যদি), als (অতীতে একবার যখন) — পরে verb সবার শেষে।",
+    "Ich lerne Deutsch, weil ich in Deutschland arbeiten möchte.",
+    "Nebensatz আগে এলে মূল বাক্যে verb দ্বিতীয়: Weil ich müde bin, gehe ich ins Bett.",
+    "Separable verb জোড়া লেগে শেষে: …, weil ich um 6 Uhr aufstehe।"],
+    "denn-এ verb শেষে যায় না (denn ich bin müde), weil-এ যায় — এই পার্থক্যটাই পরীক্ষার ফাঁদ।",
+    "weil-এর পর verb দ্বিতীয় রাখা (weil ich bin müde) — ভুল।"],
+  [/Komparativ|Superlativ/i, "Komparativ / Superlativ", "তুলনা করা — কোনটা বড়, কোনটা সবচেয়ে ভালো।", "দাম, শহর, খাবার, চাকরি — তুলনা ছাড়া সিদ্ধান্ত হয় না, রোজকার কথায় লাগে।", [
+    "Komparativ: adjective + -er + als — Berlin ist größer als Dhaka.",
+    "সমান হলে so … wie: Er ist so groß wie ich.",
+    "Superlativ: am + adjective + -sten — am größten, am besten।",
     "অনিয়মিত: gut → besser → am besten; viel → mehr → am meisten; gern → lieber → am liebsten।",
-    "এক স্বরের adjective-এ প্রায়ই Umlaut: alt → älter, jung → jünger, groß → größer।"]],
-  [/reflexiv/i, "Reflexive Verben — বিস্তারিত", [
-    "নিজের দিকে ফেরা কাজ: sich freuen, sich treffen, sich waschen।",
+    "এক স্বরে প্রায়ই Umlaut: alt → älter, jung → jünger।"],
+    "Noun-এর আগে Superlativ: der größte Mann (ending বদলায়)।",
+    "als-এর জায়গায় wie বলা তুলনায় — wie শুধু সমানে।"],
+  [/reflexiv/i, "Reflexive Verben", "কাজটা নিজের দিকেই ফেরে — নিজেকে/নিজের জন্য।", "sich freuen, sich treffen জাতীয় verb জার্মানে প্রচুর; pronoun ছাড়া বাক্য অসম্পূর্ণ।", [
     "Pronoun: mich, dich, sich, uns, euch, sich — Ich freue mich. Wir treffen uns.",
-    "কিছু verb-এ Dativ: Ich wasche mir die Hände. (mir, কারণ Hände Akkusativ)",
-    "Nebensatz-এ reflexive pronoun subject-এর পরেই থাকে, verb শেষে: …, weil ich mich freue।"]],
-  [/Wechselpräposition/i, "Wechselpräpositionen — বিস্তারিত", [
-    "in, an, auf, vor, hinter, neben, unter, über, zwischen — এই নয়টা দুই case নেয়।",
-    "Wo? (কোথায় আছে, স্থির) → Dativ: Das Buch liegt auf dem Tisch.",
-    "Wohin? (কোথায় রাখছো/যাচ্ছে, নড়াচড়া) → Akkusativ: Ich lege das Buch auf den Tisch.",
-    "স্থির verb: liegen, stehen, sitzen, hängen + Dativ। নড়াচড়ার verb: legen, stellen, setzen, hängen + Akkusativ।"]],
-  [/Konjunktiv|würde|könnte|sollte/i, "Konjunktiv II — বিস্তারিত", [
-    "ভদ্র অনুরোধ: Könnten Sie mir helfen? (আপনি কি সাহায্য করতে পারবেন?)",
-    "পরামর্শ: Du solltest mehr schlafen. Man sollte Pausen machen.",
-    "ইচ্ছা/কল্পনা: Ich würde gern in Berlin wohnen. Ich hätte gern einen Kaffee.",
-    "würde + infinitive শেষে; hätte/wäre মুখস্থ রূপ: Wenn ich Zeit hätte, würde ich reisen."]],
-  [/Relativsatz|Relativsätze/i, "Relativsätze — বিস্তারিত", [
-    "কোনটা বোঝাতে: Der Mann, der dort steht, ist mein Lehrer. (der = যিনি)",
-    "Relativpronomen আগের noun-এর gender/number মানে, কিন্তু case হয় নিজের বাক্যের কাজ অনুযায়ী।",
-    "Nominativ: der/die/das/die। Akkusativ: den/die/das/die — Das Buch, das ich lese, ist gut.",
-    "Verb সবার শেষে: …, die ich gestern gekauft habe।"]],
-  [/Dativ/i, "Dativ — বিস্তারিত", [
-    "কাকে/কার জন্য: Ich gebe dem Mann das Buch. (dem Mann = কাকে)",
-    "Article: der → dem, die → der, das → dem, plural → den (+ noun-এ -n, যদি না থাকে)।",
+    "কিছুতে Dativ: Ich wasche mir die Hände. (Hände Akkusativ বলে mir)",
+    "Nebensatz-এ pronoun subject-এর পরে, verb শেষে: …, weil ich mich freue।"],
+    "sich erinnern an + Akkusativ, sich freuen auf/über — preposition মুখস্থ।",
+    "pronoun বাদ দেওয়া (Ich freue) — reflexive-এ pronoun বাধ্যতামূলক।"],
+  [/Wechselpräposition/i, "Wechselpräpositionen", "জায়গা বোঝানো নয়টা preposition, যারা দুই case নেয়।", "ঘরে জিনিস কোথায় আছে/রাখছো — বাসা, কাজ, রোজকার বর্ণনায় এটা ছাড়া চলে না।", [
+    "in, an, auf, vor, hinter, neben, unter, über, zwischen।",
+    "Wo? (স্থির) → Dativ: Das Buch liegt auf dem Tisch.",
+    "Wohin? (নড়াচড়া) → Akkusativ: Ich lege das Buch auf den Tisch.",
+    "স্থির: liegen/stehen/sitzen + Dativ। নড়াচড়া: legen/stellen/setzen + Akkusativ।"],
+    "in dem = im, in das = ins, an dem = am, an das = ans — contraction মুখস্থ।",
+    "শুধু verb দেখে case ঠিক করা — প্রশ্ন Wo/Wohin দিয়ে ভাবো।"],
+  [/Konjunktiv|würde|könnte|sollte/i, "Konjunktiv II", "ভদ্রতা, পরামর্শ, ইচ্ছা আর কল্পনা — যা বাস্তব নয় বা নরম করে বলা।", "সরাসরি আদেশ রূঢ় শোনায়; অফিস/দোকানে Könnten Sie…? বললেই ভদ্র।", [
+    "ভদ্র অনুরোধ: Könnten Sie mir helfen?",
+    "পরামর্শ: Du solltest mehr schlafen.",
+    "ইচ্ছা: Ich würde gern in Berlin wohnen. Ich hätte gern einen Kaffee.",
+    "würde + infinitive শেষে; hätte/wäre মুখস্থ: Wenn ich Zeit hätte, würde ich reisen."],
+    "Wenn-Satz-এ দুই দিকেই Konjunktiv II হতে পারে।",
+    "würde-এর সঙ্গে আরেকটা würde — infinitive-ই শেষে থাকে।"],
+  [/Relativsatz/i, "Relativsätze", "কোন মানুষ/জিনিসটা, তা বাক্য দিয়ে চেনানো।", "নাম না জানলে বর্ণনা দিতে হয় — der Mann, der… এই গঠন ছাড়া বর্ণনা অসম্ভব।", [
+    "Der Mann, der dort steht, ist mein Lehrer.",
+    "Pronoun আগের noun-এর gender/number মানে, case নিজের বাক্যের কাজ অনুযায়ী।",
+    "Nominativ der/die/das/die; Akkusativ den/die/das/die।",
+    "Verb সবার শেষে: …, die ich gestern gekauft habe।"],
+    "Preposition-সহ: der Mann, mit dem ich spreche (Dativ)।",
+    "case আগের বাক্য থেকে নেওয়া — নিজের বাক্য দেখো।"],
+  [/Modal/i, "Modalverben", "পারা, চাওয়া, বাধ্য হওয়া, অনুমতি — মূল verb-এর অর্থে এই রঙ যোগ করা।", "können/müssen/wollen ছাড়া দৈনন্দিন চাওয়া-পারা বলাই যায় না।", [
+    "können পারা, müssen বাধ্য, wollen চাওয়া, dürfen অনুমতি, sollen উচিত, möchten চাই (ভদ্র)।",
+    "Modal verb দ্বিতীয় জায়গায়, মূল verb infinitive হয়ে শেষে: Ich kann gut Deutsch sprechen.",
+    "ich/er একই: ich kann, er kann; ich muss, er muss।"],
+    "Perfekt-এ modal সাধারণত Präteritum-এ: Ich konnte nicht kommen.",
+    "মূল verb-এ ending দেওয়া (spreche) — infinitive-ই থাকে।"],
+  [/trennbar|separable/i, "Trennbare Verben", "Prefix আলাদা হয়ে বাক্যের শেষে যায় এমন verb।", "aufstehen, einkaufen, anrufen — রোজকার verb-এর বড় অংশই trennbar।", [
+    "Present-এ prefix শেষে: Ich stehe um 6 Uhr auf.",
+    "Modal/Perfekt/Nebensatz-এ জোড়া: Ich muss aufstehen. Ich bin aufgestanden.",
+    "জোর prefix-এ পড়লে trennbar: ÁUFstehen।"],
+    "zu-এর সঙ্গে মাঝখানে: aufzustehen।",
+    "prefix verb-এর গায়ে রেখে দেওয়া present-এ।"],
+  [/Possessiv/i, "Possessivartikel", "কার জিনিস — আমার, তোমার, তার বোঝানো।", "পরিবার, জিনিসপত্র, শরীর — মালিকানা বলতে রোজ লাগে।", [
+    "mein, dein, sein (তার-ছেলে), ihr (তার-মেয়ে/তাদের), unser, euer, Ihr (আপনার)।",
+    "Ending noun-এর gender/case অনুযায়ী: mein Bruder, meine Schwester, meinen Bruder (Akk)।"],
+    "sein/ihr গুলিয়ে ফেলা সবচেয়ে সাধারণ ভুল — মালিক ছেলে হলে sein, মেয়ে হলে ihr।",
+    "মালিক না দেখে noun দেখে sein/ihr বাছা।"],
+  [/W-Frage/i, "W-Fragen", "কে, কী, কোথায়, কখন — তথ্য জানতে প্রশ্ন করা।", "প্রশ্ন করতে না পারলে কথাই এগোয় না; পরিচয়ের প্রথম ধাপই W-Frage।", [
+    "Wer কে, Was কী, Wo কোথায়, Woher কোথা থেকে, Wohin কোথায় (যাওয়া), Wann কখন, Wie কেমন/কীভাবে, Warum কেন।",
+    "W-শব্দ প্রথমে, verb দ্বিতীয়: Wo wohnst du? Wie heißt du?"],
+    "Wie viel (কত), Wie lange (কতক্ষণ), Welche (কোনটা)।",
+    "verb শেষে পাঠানো W-Frage-এ — verb দ্বিতীয়ই থাকে।"],
+  [/Artikel/i, "Artikel (der/die/das)", "প্রতিটা noun-এর লিঙ্গ-চিহ্ন — der ছেলে, die মেয়ে, das নিরপেক্ষ।", "Article ভুল হলে case, pronoun, adjective ending — সব ভুল হয়। শব্দের সঙ্গে article মুখস্থ করো।", [
+    "মানুষ: der Mann, die Frau। -ung/-heit/-keit/-ion সবসময় die। -chen/-lein সবসময় das।",
+    "Plural-এ সব die: die Männer, die Frauen, die Kinder।",
+    "ein/eine অনির্দিষ্ট, kein/keine নেই বোঝাতে।"],
+    "রঙ দিয়ে মনে রাখো: der নীল, die লাল, das সবুজ — এই site-এও তাই।",
+    "শব্দ একা মুখস্থ করা article ছাড়া।"],
+  [/Negation|nicht|kein/i, "Negation (nicht / kein)", "না বলা — নেই বোঝাতে kein, বাকি সব না-তে nicht।", "না বলতে না পারলে সবকিছুতেই হ্যাঁ বলতে হয়!", [
+    "Noun-এর আগে kein: Ich habe kein Geld. Das ist kein Problem.",
+    "Verb/adjective/জায়গা না করতে nicht: Ich komme nicht. Das ist nicht gut.",
+    "nicht সাধারণত শেষের দিকে, যেটা না করছো তার আগে।"],
+    "kein-এর ending ein-এর মতোই: keinen, keine, keinem।",
+    "সব জায়গায় nicht বসানো noun-এর আগে।"],
+  [/Adjektivendung/i, "Adjektivendungen", "Noun-এর আগে adjective-এর ending gender/case অনুযায়ী বদলায়।", "der große Mann, ein großer Mann — ending-ই বলে দেয় noun-টা কোন case-এ।", [
+    "der/die/das-এর পর দুর্বল ending: der große Mann, die große Frau, das große Kind।",
+    "ein-এর পর masculine Nominativ-এ -er: ein großer Mann; neuter-এ -es: ein großes Kind।",
+    "Article না থাকলে শক্ত ending: großer Mann, kaltes Wasser।"],
+    "Plural-এ der-এর পর -en: die großen Männer।",
+    "সব জায়গায় -e বসানো।"],
+  [/Genitiv/i, "Genitiv", "কার — মালিকানা বোঝানো case।", "das Auto meines Vaters — লেখায় ও আনুষ্ঠানিক কথায় লাগে; wegen/trotz-এর পরেও।", [
+    "der/das → des (+ noun-এ -s/-es): des Mannes, des Kindes। die/plural → der।",
+    "wegen des Wetters, trotz des Regens, während des Kurses।"],
+    "মুখের কথায় অনেকে von + Dativ বলে, কিন্তু পরীক্ষায় Genitiv-ই চাই।",
+    "noun-এ -s দিতে ভুলে যাওয়া masculine/neuter-এ।"],
+  [/Infinitiv/i, "Infinitiv mit zu", "দুই verb জোড়া দেওয়া — করতে চাই, ভুলে গেছি জাতীয় বাক্য।", "Ich habe vergessen, dich anzurufen — এমন বাক্য রোজকার।", [
+    "zu + infinitive শেষে: Es ist wichtig, Deutsch zu lernen.",
+    "Trennbar-এ zu মাঝখানে: aufzustehen, einzukaufen।",
+    "Modal verb-এর পর zu হয় না: Ich kann schwimmen. (zu ছাড়া)"],
+    "um … zu (জন্য/উদ্দেশ্য): Ich lerne Deutsch, um in Deutschland zu arbeiten.",
+    "modal-এর পর zu বসানো।"],
+  [/Dativ/i, "Dativ", "কাকে/কার জন্য — পাওয়ার মানুষটা।", "geben, helfen, gefallen — কাকে দিচ্ছো বলতে Dativ ছাড়া উপায় নেই।", [
+    "Article: der → dem, die → der, das → dem, plural → den (+ noun-এ -n)।",
     "Pronoun: mir, dir, ihm, ihr, uns, euch, ihnen/Ihnen।",
-    "সবসময় Dativ preposition: mit, nach, bei, seit, von, zu, aus, gegenüber।",
-    "Dativ verb: helfen, danken, gefallen, gehören, antworten — Ich helfe dir."]],
-  [/Akkusativ/i, "Akkusativ — বিস্তারিত", [
-    "কী/কাকে (সরাসরি object): Ich sehe den Mann. Ich kaufe einen Apfel.",
-    "শুধু masculine বদলায়: der → den, ein → einen, mein → meinen। die/das/plural একই থাকে।",
+    "সবসময় Dativ preposition: mit, nach, bei, seit, von, zu, aus।",
+    "Dativ verb: helfen, danken, gefallen, gehören, antworten — Ich helfe dir."],
+    "দুই object থাকলে মানুষ (Dativ) আগে, জিনিস (Akkusativ) পরে: Ich gebe dem Mann das Buch.",
+    "helfen-এ Akkusativ বসানো (ich helfe dich) — ভুল, dir হবে।"],
+  [/Akkusativ/i, "Akkusativ", "কী/কাকে — কাজটা সরাসরি যার ওপর পড়ে।", "খাওয়া, কেনা, দেখা — প্রায় প্রতিটা বাক্যেই Akkusativ আছে।", [
+    "শুধু masculine বদলায়: der → den, ein → einen, mein → meinen।",
     "Pronoun: mich, dich, ihn, sie, es, uns, euch, sie/Sie।",
-    "সবসময় Akkusativ preposition: durch, für, gegen, ohne, um।"]],
+    "সবসময় Akkusativ preposition: durch, für, gegen, ohne, um।"],
+    "es gibt-এর পর সবসময় Akkusativ: Es gibt einen Park.",
+    "die/das-ও বদলে ফেলা — ওরা একই থাকে।"],
 ];
 function nwGrammarDetailHtml(l) {
   const text = `${l.title || ""} ${l.explain || ""}`;
   const hit = NW_GRAMMAR_DETAILS.find(([re]) => re.test(text));
   if (!hit) return "";
-  return `<div class="nw-grammar-detail"><h6>🟠 ${esc(hit[1])}</h6>
-    <ul>${hit[2].map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  const [, name, what, why, how, advance, mistake] = hit;
+  return `<div class="nw-grammar-detail"><h6>🟠 ${esc(name)} — একদম শুরু থেকে</h6>
+    <p><strong>➤ এটা কী?</strong> ${esc(what)}</p>
+    <p><strong>➤ কেন শিখবো?</strong> ${esc(why)}</p>
+    <p><strong>➤ কীভাবে ব্যবহার করি?</strong></p>
+    <ul>${how.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    <p><strong>➤ এই chapter পর্যন্ত যতটুকু:</strong> ${esc(advance)}</p>
+    <p class="nw-grammar-mistake"><strong>⚠️ যে ভুলটা সবাই করে:</strong> ${esc(mistake)}</p></div>`;
 }
 // "Gut zu wissen" (জেনে রাখো) orange contrast callout: the one thing
 // to carry away from the lesson, with orange arrow focus markers.
