@@ -4149,3 +4149,14 @@ html[data-theme="dark"] .nw-blank-arrow{color:#fca5a5}
 .nw-profile-form input{padding:10px 12px;border:1.5px solid var(--line-strong);border-radius:11px;background:var(--surface-soft);color:var(--headline);font:inherit;min-height:44px}
 .nw-profile-preview{background:var(--primary-soft);border:1px solid var(--primary);border-radius:12px;padding:12px 14px;font-weight:700;line-height:1.7;margin:0}
 @media(max-width:560px){.nw-annotate,.nw-blanks,.nw-profile{padding:14px 12px}.nw-anno-word{font-size:1.05rem}.nw-anno-label{max-width:96px}}
+
+/* Vocabulary export (Settings -> Profile) */
+.vocab-export-step .export-label { font-weight: 700; margin: 16px 0 2px; }
+.vocab-export-step .export-row { margin-top: 8px; }
+.export-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.export-actions .btn { min-height: 46px; }
+.export-actions .btn:disabled { opacity: .45; cursor: not-allowed; }
+.export-note { margin-top: 10px; }
+@media (max-width: 560px) {
+  .export-actions .btn { flex: 1 1 30%; padding-inline: 10px; }
+}

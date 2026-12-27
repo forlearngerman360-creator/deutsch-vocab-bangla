@@ -3774,6 +3774,226 @@ function myWords() {
     ...(progress.savedAiWords || [])];
 }
 
+
+// ---------- Vocabulary export (profile): Verb / Noun / সব একসাথে ----------
+// From Settings -> Profile. Scope: all learned words, only verbs, or
+// only nouns; level filter on top. PDF opens a print page the user
+// controls (A4 landscape/portrait -> Save as PDF); Excel is a real
+// multi-sheet workbook (সব / Verb / Noun / অন্য শব্দ when scope=all);
+// CSV opens anywhere. Everything is generated on-device from the
+// account's own learned + AI-saved words — nothing leaves the browser.
+let exportScope = "all"; // all | verb | noun
+let exportLevel = "ALL";
+let exportOrientation = "landscape"; // landscape | portrait
+function exportWordKind(w) {
+  const t = String((w && (w.label || w.type)) || "").toLowerCase();
+  if (t === "verb") return "verb";
+  if (t === "noun" || t === "substantiv") return "noun";
+  return "other";
+}
+function exportPool(scope = exportScope, level = exportLevel) {
+  return myWords()
+    .filter((w) => level === "ALL" || w.level === level)
+    .filter((w) => scope === "all" || exportWordKind(w) === scope)
+    .sort((a, b) => (a.level || "").localeCompare(b.level || "") ||
+      exportWordKind(a).localeCompare(exportWordKind(b)) ||
+      a.word.localeCompare(b.word, "de"));
+}
+function exportRow(w) {
+  const kind = exportWordKind(w);
+  const examples = (Array.isArray(w.examples) && w.examples.length)
+    ? w.examples.map((e) => `${e.de} — ${e.bn}`).join(" | ")
+    : (w.example ? `${w.example}${w.exampleBn ? " — " + w.exampleBn : ""}` : "");
+  return {
+    word: `${w.article ? w.article + " " : ""}${displayWord(w)}${w.separable ? " (trennbar)" : ""}`,
+    plural: w.plural && w.plural !== "—" ? w.plural : "",
+    type: typeLabelDe(wordType(w)) || kind,
+    meaning: w.meaning || "",
+    english: w.english || "",
+    example: examples,
+    level: w.level || "",
+    topic: w.topic || "",
+    learnedAt: (progress.learnedAt || {})[w.id] || w.savedAt || "",
+  };
+}
+const EXPORT_HEADERS = ["শব্দ (Word)", "Plural", "ধরন (Type)", "বাংলা অর্থ",
+  "English", "উদাহরণ (Example)", "Level", "Topic", "শেখা তারিখ"];
+const EXPORT_KEYS = ["word", "plural", "type", "meaning", "english",
+  "example", "level", "topic", "learnedAt"];
+function exportFileName(ext) {
+  const scope = { all: "sob-shobdo", verb: "verb", noun: "noun" }[exportScope];
+  const level = exportLevel === "ALL" ? "all-level" : exportLevel.toLowerCase();
+  return `deutsch-tia-${scope}-${level}-${todayStr()}.${ext}`;
+}
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function exportCsv() {
+  const rows = exportPool().map(exportRow);
+  if (!rows.length) return;
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = "\uFEFF" + [EXPORT_HEADERS, ...rows.map((r) =>
+    EXPORT_KEYS.map((k) => r[k]))].map((r) => r.map(cell).join(",")).join("\r\n");
+  downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    exportFileName("csv"));
+  showToast(`${bn(rows.length)}টা শব্দ CSV-তে export হলো ✓`);
+}
+function exportExcel() {
+  const pool = exportPool();
+  if (!pool.length) return;
+  const xesc = (v) => String(v ?? "").replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const sheet = (name, words) => {
+    const rows = words.map(exportRow);
+    const widths = [170, 130, 95, 170, 150, 340, 55, 110, 85];
+    return `<Worksheet ss:Name="${xesc(name)}"><Table>` +
+      widths.map((w) => `<Column ss:Width="${w}"/>`).join("") +
+      `<Row ss:Height="24">${EXPORT_HEADERS.map((h) =>
+        `<Cell ss:StyleID="head"><Data ss:Type="String">${xesc(h)}</Data></Cell>`).join("")}</Row>` +
+      rows.map((r) => `<Row>${EXPORT_KEYS.map((k) =>
+        `<Cell ss:StyleID="cell"><Data ss:Type="String">${xesc(r[k])}</Data></Cell>`).join("")}</Row>`).join("") +
+      `</Table></Worksheet>`;
+  };
+  // Overall export keeps Verb/Noun separate sheets too, so one file
+  // works both ways; a single-scope export is one clean sheet.
+  const sheets = exportScope === "all"
+    ? [sheet("সব শব্দ", pool),
+       sheet("Verb", pool.filter((w) => exportWordKind(w) === "verb")),
+       sheet("Noun", pool.filter((w) => exportWordKind(w) === "noun")),
+       sheet("অন্য শব্দ", pool.filter((w) => exportWordKind(w) === "other"))]
+        .filter((s, i) => i === 0 || !s.includes("<Row></Row>") && s.split("<Row").length > 2)
+    : [sheet(exportScope === "verb" ? "Verb" : "Noun", pool)];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Styles>
+<Style ss:ID="head"><Font ss:Bold="1" ss:Color="#FFFFFF"/>
+<Interior ss:Color="#0a7a3d" ss:Pattern="Solid"/>
+<Alignment ss:Vertical="Center" ss:WrapText="1"/></Style>
+<Style ss:ID="cell"><Alignment ss:Vertical="Top" ss:WrapText="1"/></Style>
+</Styles>${sheets.join("")}</Workbook>`;
+  downloadBlob(new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" }),
+    exportFileName("xls"));
+  showToast(`${bn(pool.length)}টা শব্দ Excel-এ export হলো ✓`);
+}
+function exportPdf() {
+  const pool = exportPool();
+  if (!pool.length) return;
+  const win = window.open("", "_blank");
+  if (!win) {
+    showToast("Popup বন্ধ আছে — browser-এ popup allow করে আবার চেষ্টা করো");
+    return;
+  }
+  const scopeLabel = { all: "সব শেখা শব্দ", verb: "শুধু Verb",
+    noun: "শুধু Noun (Substantiv)" }[exportScope];
+  const who = progress.username ? `@${progress.username}` : (progress.name || "");
+  const section = (title, words) => !words.length ? "" : `
+    <h2>${esc(title)} <span>(${words.length}টা)</span></h2>
+    <table><thead><tr>${EXPORT_HEADERS.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+    <tbody>${words.map((w, i) => { const r = exportRow(w); return `<tr>
+      <td class="n">${i + 1}</td>${EXPORT_KEYS.map((k) =>
+        `<td class="${k}">${esc(r[k])}</td>`).join("")}</tr>`; }).join("")}</tbody></table>`;
+  const body = exportScope === "all"
+    ? section("Verb", pool.filter((w) => exportWordKind(w) === "verb")) +
+      section("Noun (Substantiv)", pool.filter((w) => exportWordKind(w) === "noun")) +
+      section("অন্য শব্দ", pool.filter((w) => exportWordKind(w) === "other"))
+    : section(scopeLabel, pool);
+  win.document.write(`<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8">
+<title>Deutsch Tia — ${esc(scopeLabel)}</title><style>
+@page { size: A4 ${exportOrientation}; margin: 11mm; }
+* { box-sizing: border-box; }
+body { font-family: "Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;
+  color: #14261a; margin: 0; font-size: ${exportOrientation === "landscape" ? "10.5px" : "9.5px"}; }
+header { display: flex; justify-content: space-between; align-items: baseline;
+  border-bottom: 3px solid #0a7a3d; padding-bottom: 6px; margin-bottom: 10px; }
+h1 { font-size: 19px; margin: 0; color: #0a5c2e; }
+.meta { color: #4b6353; font-size: 11px; text-align: right; }
+h2 { font-size: 14px; color: #0a5c2e; margin: 14px 0 5px; }
+h2 span { color: #4b6353; font-weight: 400; font-size: 11px; }
+table { width: 100%; border-collapse: collapse; }
+thead { display: table-header-group; }
+th { background: #0a7a3d; color: #fff; text-align: left; padding: 4px 5px;
+  font-size: 9.5px; }
+td { border-bottom: 1px solid #d7e8dc; padding: 3.5px 5px; vertical-align: top; }
+tr { break-inside: avoid; }
+td.n { color: #7a8d80; width: 22px; } td.word { font-weight: 700; white-space: nowrap; }
+td.level, td.learnedAt { white-space: nowrap; }
+${exportOrientation === "portrait" ? "th:nth-child(8),td.topic{display:none} td.word{white-space:normal}" : ""}
+footer { margin-top: 12px; color: #7a8d80; font-size: 9.5px; }
+.print-bar { position: sticky; top: 0; background: #0a5c2e; color: #fff;
+  padding: 10px 14px; display: flex; gap: 10px; align-items: center;
+  font-size: 13px; margin-bottom: 12px; }
+.print-bar button { background: #fff; color: #0a5c2e; border: 0; border-radius: 8px;
+  padding: 7px 16px; font-weight: 700; cursor: pointer; font-size: 13px; }
+@media print { .print-bar { display: none; } }
+</style></head><body>
+<div class="print-bar"><span>PDF বানাতে print dialog-এ “Save as PDF” বেছে নাও — page ${exportOrientation === "landscape" ? "landscape (আড়াআড়ি)" : "portrait (লম্বালম্বি)"} সাজানো আছে।</span>
+<button onclick="window.print()">🖨️ PDF / Print করো</button></div>
+<header><h1>🦜 Deutsch Tia — ${esc(scopeLabel)}</h1>
+<div class="meta">${who ? esc(who) + "<br>" : ""}${pool.length}টা শব্দ · ${esc(todayStr())}</div></header>
+${body}
+<footer>Deutsch Tia · deutschtia.web.app — বাংলায় জার্মান শেখো</footer>
+<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),350));<\/script>
+</body></html>`);
+  win.document.close();
+}
+function renderVocabExport() {
+  const box = $("vocab-export-body");
+  if (!box || !progress) return;
+  const all = myWords();
+  const counts = {
+    all: exportPool("all").length,
+    verb: exportPool("verb").length,
+    noun: exportPool("noun").length,
+  };
+  const levels = ["ALL", "A1", "A2", "B1", "B2", "C1", "C2"]
+    .filter((lv) => lv === "ALL" || all.some((w) => w.level === lv));
+  if (!levels.includes(exportLevel)) exportLevel = "ALL";
+  const scopeBtn = (id, label) => `<button class="option${exportScope === id ? " selected" : ""}"
+    data-export-scope="${id}" type="button" aria-pressed="${exportScope === id}">${label} (${bn(counts[id])}টা)</button>`;
+  const empty = !counts[exportScope];
+  box.innerHTML = `
+    <p class="export-label">কোন শব্দগুলো নেবে?</p>
+    <div class="option-row export-row" role="group" aria-label="Export scope">
+      ${scopeBtn("all", "সব শব্দ একসাথে")}${scopeBtn("verb", "শুধু Verb")}${scopeBtn("noun", "শুধু Noun")}
+    </div>
+    <p class="export-label">Level</p>
+    <div class="option-row export-row" role="group" aria-label="Export level">
+      ${levels.map((lv) => `<button class="option${exportLevel === lv ? " selected" : ""}"
+        data-export-level="${lv}" type="button" aria-pressed="${exportLevel === lv}">${lv === "ALL" ? "সব level" : lv}</button>`).join("")}
+    </div>
+    <p class="export-label">PDF-এর page কেমন হবে?</p>
+    <div class="option-row export-row" role="group" aria-label="PDF orientation">
+      <button class="option${exportOrientation === "landscape" ? " selected" : ""}"
+        data-export-orientation="landscape" type="button" aria-pressed="${exportOrientation === "landscape"}">↔️ Landscape (আড়াআড়ি)</button>
+      <button class="option${exportOrientation === "portrait" ? " selected" : ""}"
+        data-export-orientation="portrait" type="button" aria-pressed="${exportOrientation === "portrait"}">↕️ Portrait (লম্বালম্বি)</button>
+    </div>
+    <div class="export-actions">
+      <button class="btn btn-primary" id="export-pdf-btn" type="button" ${empty ? "disabled" : ""}>📄 PDF বানাও</button>
+      <button class="btn btn-secondary" id="export-excel-btn" type="button" ${empty ? "disabled" : ""}>📊 Excel</button>
+      <button class="btn btn-secondary" id="export-csv-btn" type="button" ${empty ? "disabled" : ""}>🧾 CSV</button>
+    </div>
+    <p class="muted export-note">${empty
+      ? "এই বাছাইয়ে এখনো কোনো শেখা শব্দ নেই — শব্দ শিখলেই এখান থেকে export করতে পারবে।"
+      : `${bn(counts[exportScope])}টা শব্দ export হবে${exportScope === "all" ? " — PDF আর Excel-এ Verb, Noun আর অন্য শব্দ আলাদা ভাগে থাকবে" : ""}।`}</p>`;
+  box.querySelectorAll("[data-export-scope]").forEach((b) =>
+    b.addEventListener("click", () => { exportScope = b.dataset.exportScope; renderVocabExport(); }));
+  box.querySelectorAll("[data-export-level]").forEach((b) =>
+    b.addEventListener("click", () => { exportLevel = b.dataset.exportLevel; renderVocabExport(); }));
+  box.querySelectorAll("[data-export-orientation]").forEach((b) =>
+    b.addEventListener("click", () => { exportOrientation = b.dataset.exportOrientation; renderVocabExport(); }));
+  const pdf = $("export-pdf-btn"), xl = $("export-excel-btn"), csv = $("export-csv-btn");
+  if (pdf) pdf.addEventListener("click", exportPdf);
+  if (xl) xl.addEventListener("click", exportExcel);
+  if (csv) csv.addEventListener("click", exportCsv);
+}
+
 function renderMyWords() {
   const list = $("my-words-list");
   if (!list || !progress) return;
@@ -4142,6 +4362,7 @@ async function setDailyTarget(level, n) {
 
 function renderSettings() {
   renderProfileAvatars();
+  renderVocabExport();
   const nameInput = $("settings-name");
   if (nameInput && document.activeElement !== nameInput) {
     nameInput.value = displayName();
