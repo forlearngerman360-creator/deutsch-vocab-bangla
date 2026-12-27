@@ -5887,7 +5887,7 @@ function pathNodeLabel(node) {
 }
 
 let pathSeries = "tia"; // "tia" | "netzwerk" (private, admin-granted)
-let netzwerkAccess = null; let netzwerkStatus = "";
+let netzwerkAccess = null; let netzwerkStatus = ""; let netzwerkVisuals = null;
 function seriesSelectorHtml() {
   return `<div class="grammar-levels path-levels" role="tablist" aria-label="Course series">
     <button class="grammar-level-btn${pathSeries === "tia" ? " active" : ""}" data-path-series="tia" type="button">Deutsch Tia</button>
@@ -5931,6 +5931,7 @@ async function renderNetzwerkPath(box) {
     });
     return;
   }
+  if (!netzwerkVisuals) { try { netzwerkVisuals = (await import("./netzwerk-visuals.js")).NETZWERK_VISUALS; } catch { netzwerkVisuals = {}; } }
   const k = NETZWERK_A1_K1;
   const done = new Set(progress.netzwerkDone || []);
   const openId = box.dataset.nwOpen || "";
@@ -5944,6 +5945,7 @@ async function renderNetzwerkPath(box) {
         <button class="path-node${done.has(l.id)?" done":""}" type="button" data-nw-node="${i}" ${unlocked?"":"disabled"} aria-label="${esc(l.title)}">${done.has(l.id)?"✓":unlocked?bn(i+1):"🔒"}</button>
         <small>${esc(l.title)}</small></div>
       ${openId===l.id?`<div class="card" style="margin:12px 0;padding:16px;text-align:left"><h4>📖 পৃষ্ঠা ধাপ ${bn(l.page||i+1)} · ${esc(l.title)}</h4>
+      ${netzwerkVisuals[l.id]?`<img src="${netzwerkVisuals[l.id]}" alt="${esc(l.title)}" loading="lazy" style="width:100%;height:auto;border-radius:16px;margin:8px 0 12px;display:block">`:""}
       ${l.goal?`<p style="background:rgba(34,197,94,.12);border-radius:12px;padding:10px 12px"><strong>🎯 এই পেজের goal:</strong> ${esc(l.goal)}</p>`:""}
       ${(l.flow||[]).length?`<h5>👩‍🏫 Teacher flow — ধাপে ধাপে</h5><ol>${l.flow.map(([t,x])=>`<li><strong>${esc(t)}:</strong> ${esc(x)}</li>`).join("")}</ol>`:""}
       ${l.scene?`<p style="background:rgba(59,130,246,.10);border-radius:12px;padding:10px 12px"><strong>🎬 দৃশ্য:</strong> ${esc(l.scene)}</p>`:""}${(l.register||[]).length?`<div style="display:grid;gap:8px;margin:10px 0">${l.register.map(([t,x])=>`<p style="margin:0;background:rgba(251,191,36,.12);border-radius:12px;padding:10px 12px"><strong>${esc(t)}:</strong> ${esc(x)}</p>`).join("")}</div>`:""}${l.visual?`<div style="border:2px dashed rgba(34,197,94,.45);border-radius:16px;padding:12px;margin:10px 0"><strong>🖼️ ${esc(l.visual.title)}</strong><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${l.visual.items.map(([de,b])=>`<span style="background:rgba(34,197,94,.10);border-radius:999px;padding:6px 12px"><strong>${esc(de)}</strong> <small>${esc(b)}</small></span>`).join("")}</div></div>`:""}
