@@ -9670,20 +9670,6 @@ export const NW_A2_K10_K12 = [
      ]
     ],
     "media": [
-     {
-      "type": "audio",
-      "title": "Audio 2.53",
-      "desc": "Kapitel 12 · Aufgabe 4d",
-      "assetId": "978-3-12-607164-2/14931toc19976",
-      "url": ""
-     },
-     {
-      "type": "link",
-      "title": "Onlineübung 1, 2",
-      "desc": "Kapitel 12 · Aufgabe 4d, 6b",
-      "assetId": "978-3-12-607164-2/2917813477681571329",
-      "url": "https://einstufungstests.klett-sprachen.de/eks/netzwerkneu_a2_k12"
-     }
     ],
     "games": [
      {
@@ -9856,7 +9842,22 @@ export const NW_A2_K10_K12 = [
       "মনে করা/বিশ্বাস করা"
      ]
     ],
-    "media": [],
+    "media": [
+     {
+      "type": "audio",
+      "title": "Audio 2.53",
+      "desc": "Kapitel 12 · Aufgabe 4d",
+      "assetId": "978-3-12-607164-2/14931toc19976",
+      "url": ""
+     },
+     {
+      "type": "link",
+      "title": "Onlineübung 1, 2",
+      "desc": "Kapitel 12 · Aufgabe 4d, 6b",
+      "assetId": "978-3-12-607164-2/2917813477681571329",
+      "url": "https://einstufungstests.klett-sprachen.de/eks/netzwerkneu_a2_k12"
+     }
+    ],
     "games": [
      {
       "type": "speak",

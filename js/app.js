@@ -6414,11 +6414,9 @@ function nwGameHtml(l, i) {
   return (l.games || []).map((g, gi) => {
     const isListen = g.type === "listen" && (g.items || []).length;
     const head = `<header class="nw-game-head"><span class="nw-game-badge">অনুশীলনী ${bn(gi + 1)}</span>
-      <div class="nw-game-title-row">${isListen
-        ? `<button class="nw-audio-sign" type="button" data-speak-text="${esc(g.items[0].say)}" data-nw-listen-play="${i}-${gi}-0" title="Audio চালাও" aria-label="Audio চালাও"><span aria-hidden="true">🎧</span></button>`
-        : ""}<h6>${esc(g.title)}</h6></div>
+      <div class="nw-game-title-row"><h6>${esc(g.title)}</h6></div>
       ${isListen
-        ? `<p class="nw-instruction">Hören Sie und wählen Sie. <span>(শুনে ঠিক option guess করো।)</span></p>`
+        ? `<p class="nw-instruction">Hören Sie und wählen Sie. <span>(এটা বাড়তি কান-practice — বইয়ের original audio উপরের 🎧 card-এ। এখানে প্রতিটা বাক্য শুনে ঠিক option guess করো।)</span></p>`
         : g.instruction ? `<p>${esc(g.instruction)}</p>` : ""}</header>`;
     let body = "";
     if (g.type === "match") {
@@ -6457,17 +6455,43 @@ function nwMediaHtml(l, i) {
   const icon = { audio: "🎧", video: "🎬", html: "✏️", link: "🌐" };
   const label = { audio: "Audio", video: "Video", html: "Exercise", link: "Exercise" };
   const instruction = {
-    audio: "Hören Sie genau zu. (মন দিয়ে শোনো, তারপর কাজটা করো।)",
     video: "Sehen Sie das Video und markieren Sie. (Video দেখে mark করো।)",
     html: "Üben Sie online. (Online অনুশীলন করো।)",
     link: "Üben Sie online. (Online অনুশীলন করো।)",
   };
-  return `<div class="nw-media">
-    <p class="nw-media-note">সব এই পেজের ভিতরেই চলবে — বাইরে যেতে হবে না। একটা একটা করে চালাও।</p>
-    <div class="nw-media-list">${media.map((m, mi) => `<button class="nw-media-btn" type="button" data-nw-media="${i}-${mi}">
+  // Publisher audio = the book's original voice, streamed in-site from
+  // Allango (never our TTS, never rehosted). Each audio sits in its own
+  // task card: 🎧 sign left of the title plays it, instruction in German
+  // + (Bengali), then the listening task itself in the same card --
+  // first listen only, second listen mark the words you recognised,
+  // then do the exercises right below (Alamin, 2026-12-27).
+  const words = (l.words || []).slice(0, 6);
+  const audioCards = media.map((m, mi) => m.type !== "audio" ? "" : `
+    <section class="nw-audio-task">
+      <header class="nw-audio-task-head">
+        <button class="nw-audio-sign" type="button" data-nw-media="${i}-${mi}"
+          title="Original audio চালাও" aria-label="Original audio চালাও: ${esc(m.title)}"><span aria-hidden="true">🎧</span></button>
+        <div><h6>${esc(m.title)} <span class="nw-audio-original">বইয়ের original voice</span></h6>
+        <small>${esc(m.desc || "")}</small></div>
+      </header>
+      <p class="nw-instruction">Hören Sie genau zu und markieren Sie. <span>(মন দিয়ে শোনো, তারপর mark/guess করো।)</span></p>
+      <ol class="nw-audio-steps">
+        <li><strong>প্রথমবার:</strong> 🎧 চেপে শুধু শোনো — কিছু লিখো না। কে বলছে, কোথায়, কী নিয়ে — বোঝার চেষ্টা করো।</li>
+        <li><strong>দ্বিতীয়বার:</strong> আবার শুনে নিচের শব্দগুলোর মধ্যে যেগুলো শুনতে পেলে mark করো।</li>
+        <li><strong>তারপর:</strong> এই card-এর নিচের অনুশীলনীগুলো করো — audio না শুনে guess কোরো না।</li>
+      </ol>
+      ${words.length ? `<div class="nw-audio-mark" role="group" aria-label="শুনতে পাওয়া শব্দ mark করো">${words.map(([de, b], wi) =>
+        `<label class="nw-audio-mark-chip"><input type="checkbox" data-nw-audio-mark="${i}-${mi}-${wi}"> <span>${esc(de)} <small>${esc(b)}</small></span></label>`).join("")}</div>
+      <small class="nw-audio-mark-note">সব শব্দ audio-তে নাও থাকতে পারে — যেটা সত্যি শুনলে শুধু সেটাই mark করো।</small>` : ""}
+    </section>`).join("");
+  const other = media.map((m, mi) => m.type === "audio" ? "" : `<button class="nw-media-btn" type="button" data-nw-media="${i}-${mi}">
       <span class="nw-media-icon" aria-hidden="true">${icon[m.type] || "▶️"}</span>
       <span class="nw-media-text"><strong>${esc(m.title)}</strong><small>${esc(m.desc || "")}</small><small class="nw-instruction">${esc(instruction[m.type] || "")}</small></span>
-      <span class="nw-media-kind">${label[m.type] || "Media"}</span></button>`).join("")}</div>
+      <span class="nw-media-kind">${label[m.type] || "Media"}</span></button>`).join("");
+  return `<div class="nw-media">
+    <p class="nw-media-note">সব এই পেজের ভিতরেই চলবে — বাইরে যেতে হবে না। একটা একটা করে চালাও।</p>
+    ${audioCards}
+    ${other ? `<div class="nw-media-list">${other}</div>` : ""}
     <div class="nw-media-player" data-nw-media-player="${i}"></div></div>`;
 }
 
@@ -6900,8 +6924,9 @@ async function renderNetzwerkPath(box, options = {}) {
       ${nwSec(++secNo, "উদাহরণ", `<div class="nw-example-grid">${l.examples.map(([de,b])=>`<div class="nw-example"><p><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}</p><small>${esc(b)}</small></div>`).join("")}</div>`)}
       ${nwSec(++secNo, "নতুন শব্দ", (l.words||[]).length ? `<div class="nw-word-grid">${l.words.map(([de,b])=>`<div class="nw-word"><strong>${nwArtHtml(de)}</strong> ${speakBtn(de)}<small>${esc(b)}</small></div>`).join("")}</div>` : "")}
       ${nwGutZuWissenHtml(l)}
-      ${isVideoPage ? "" : nwSec(++secNo, "শোনো ও দেখো", nwMediaHtml(l,i))}
-      ${isVideoPage ? "" : nwSec(++secNo, "নিজে করো", nwGameHtml(l,i))}
+      ${isVideoPage ? "" : (l.media || []).some(m => m.type === "audio")
+        ? nwSec(++secNo, "🎧 Audio শুনে কাজটা করো", nwMediaHtml(l,i) + nwGameHtml(l,i))
+        : nwSec(++secNo, "শোনো ও দেখো", nwMediaHtml(l,i)) + nwSec(++secNo, "নিজে করো", nwGameHtml(l,i))}
       ${nwSec(++secNo, "ঝটপট check", `<div class="nw-practice-list">${l.practice.map((q,qi)=>`<div class="nw-practice"><p><strong>${esc(q.q)}</strong></p><div class="nw-choice-row">${nwShuffled(q.options).map(([o,oi])=>`<button class="nw-choice" type="button" data-nw-opt="${i}-${qi}-${oi}">${esc(o)}</button>`).join("")}</div><span class="nw-fb" data-nw-feedback="${i}-${qi}" aria-live="polite"></span></div>`).join("")}</div>`)}
       ${(l.canDo||[]).length ? `<div class="nw-cando"><h5>✅ এখন আমি পারি</h5><ul>${l.canDo.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
       <div class="nw-complete-bar"><span>${done.has(l.id) ? "এই ধাপ শেষ করা আছে ✓" : "শেষ করলে ✓ হবে — বাকি ধাপগুলোও খোলা আছে"}</span><button class="btn btn-primary" type="button" data-nw-complete="${i}">${done.has(l.id) ? "✓ শেষ করা আছে" : "✅ Lesson শেষ করলাম"}</button></div>`;

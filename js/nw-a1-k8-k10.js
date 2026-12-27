@@ -592,7 +592,7 @@ const chapterK9 = {
     games:[{type:"match",title:"🏘️ বাসার ধরন মেলাও",instruction:"বৈশিষ্ট্যের বাসা বাছো (article ছাড়া)।",left:["পুরো শহর দেখা যায়","সব এক ঘরে","বাগান, প্রতিবেশী পাশে","উঁচু ছাদ, কাঠের সিঁড়ি","ছোট ঘর ও জানালা, কাঠের ফ্রেম"],right:["Reihenhaus","Fachwerkhaus","Hochhaus","Altbauwohnung","Loft","Zelt"],answers:[2,4,0,3,1]}],
     practice:[{q:"সারি বাড়ি জার্মানে?",options:["Hochhaus","Reihenhaus","Loft"],answer:1}],
     canDo:["বাসার ধরন চিনি"]}),
-  L(9,"10b",106,"সুবিধা-অসুবিধা শুনে note করো","writing",{
+  L(9,"10b",107,"সুবিধা-অসুবিধা শুনে note করো","writing",{
     goal:"বাসিন্দাদের কথা শুনে প্রতিটা বাসার ভালো-খারাপ দিক note করতে পারবে।",
     flow:[["Table বানাও","Das ist gut / Das ist nicht gut — দুই কলাম।"],["শোনো","পাঁচটা audio একে একে শোনো।"],["Note করো","মূল শব্দ লেখো: zentral, laut, Garten, teuer।"]],
     explain:"সুবিধা: zentral, ruhig, hell, groß, Garten, schöne Aussicht। অসুবিধা: laut, dunkel, klein, teuer, kein Balkon, viele Treppen। aber দিয়ে দুই দিক এক বাক্যে: Die Wohnung ist zentral, aber laut.",
