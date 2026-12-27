@@ -4160,3 +4160,8 @@ html[data-theme="dark"] .nw-blank-arrow{color:#fca5a5}
 @media (max-width: 560px) {
   .export-actions .btn { flex: 1 1 30%; padding-inline: 10px; }
 }
+
+.nw-speed{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.nw-speed button{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:700;cursor:pointer}
+.nw-speed button.is-on{background:var(--primary,#16a34a);color:#fff}
+.nw-audio-exact{margin-top:12px}

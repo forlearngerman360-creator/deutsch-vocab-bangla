@@ -6817,6 +6817,8 @@ function nwGameHtml(l, i) {
     return `<section class="nw-game">${head}${body}${checks}${checkBtn}${sample}</section>`;
   }).join("");
 }
+function nwSpeedHtml(){const cur=Number(localStorage.getItem("dw-nw-speed")||1);return `<div class="nw-speed" role="group" aria-label="Playback speed"><span>Speed</span>${[0.5,0.75,1,1.25,1.5].map(r=>`<button type="button" data-nw-speed="${r}" class="${r===cur?"is-on":""}">${r}×</button>`).join("")}</div>`;}
+function nwWireSpeed(box){const el=box.querySelector("audio,video");if(!el)return;el.playbackRate=Number(localStorage.getItem("dw-nw-speed")||1);box.querySelectorAll("[data-nw-speed]").forEach(b=>b.addEventListener("click",()=>{el.playbackRate=Number(b.dataset.nwSpeed);localStorage.setItem("dw-nw-speed",b.dataset.nwSpeed);box.querySelectorAll("[data-nw-speed]").forEach(x=>x.classList.toggle("is-on",x===b));}));}
 function nwMediaHtml(l, i) {
   const media = l.media || (l.audio ? [l.audio] : []);
   if (!media.length) return "";
@@ -6850,7 +6852,11 @@ function nwMediaHtml(l, i) {
         <li><strong>দ্বিতীয়বার:</strong> আবার শুনে নিচের শব্দগুলোর মধ্যে যেগুলো শুনতে পেলে mark করো।</li>
         <li><strong>তারপর:</strong> এই card-এর নিচের অনুশীলনীগুলো করো — audio না শুনে guess কোরো না।</li>
       </ol>
-      ${words.length ? `<div class="nw-audio-mark" role="group" aria-label="শুনতে পাওয়া শব্দ mark করো">${words.map(([de, b], wi) =>
+      ${m.task ? `<div class="nw-audio-exact"><p><strong>${esc(m.task.q)}</strong></p>
+        <div class="nw-audio-mark">${m.task.options.map((o,oi)=>`<label class="nw-audio-mark-chip"><input type="checkbox" data-nw-audio-opt="${i}-${mi}-${oi}"> <span>${esc(o)}</span> <span data-nw-audio-fb="${i}-${mi}-${oi}"></span></label>`).join("")}</div>
+        <button class="btn btn-small" type="button" data-nw-audio-check="${i}-${mi}">✓ Check করো</button>
+        <strong data-nw-audio-score="${i}-${mi}" aria-live="polite"></strong></div>` : ""}
+      ${!m.task && words.length ? `<div class="nw-audio-mark" role="group" aria-label="শুনতে পাওয়া শব্দ mark করো">${words.map(([de, b], wi) =>
         `<label class="nw-audio-mark-chip"><input type="checkbox" data-nw-audio-mark="${i}-${mi}-${wi}"> <span>${esc(de)} <small>${esc(b)}</small></span></label>`).join("")}</div>
       <small class="nw-audio-mark-note">সব শব্দ audio-তে নাও থাকতে পারে — যেটা সত্যি শুনলে শুধু সেটাই mark করো।</small>` : ""}
     </section>`).join("");
@@ -7387,10 +7393,10 @@ async function renderNetzwerkPath(box, options = {}) {
         }
         if (!url) throw new Error("no-url");
         if (m.type === "audio") {
-          playerBox.innerHTML = `<div class="nw-player-card"><audio controls autoplay preload="auto"></audio><p>${esc(m.title)} চলছে</p></div>`;
+          playerBox.innerHTML = `<div class="nw-player-card"><audio controls autoplay preload="auto"></audio>${nwSpeedHtml()}<p>${esc(m.title)} চলছে</p></div>`; nwWireSpeed(playerBox);
           const el = playerBox.querySelector("audio"); el.src = url; await el.play();
         } else if (m.type === "video") {
-          playerBox.innerHTML = `<div class="nw-player-card nw-player-card--video"><video controls autoplay playsinline preload="auto"></video><p>${esc(m.title)} চলছে</p></div>`;
+          playerBox.innerHTML = `<div class="nw-player-card nw-player-card--video"><video controls autoplay playsinline preload="auto"></video>${nwSpeedHtml()}<p>${esc(m.title)} চলছে</p></div>`; nwWireSpeed(playerBox);
           const el = playerBox.querySelector("video");
           let proxied = false;
           el.addEventListener("error", () => {
@@ -7409,6 +7415,16 @@ async function renderNetzwerkPath(box, options = {}) {
       }
       b.disabled = false;
     }));
+  box.querySelectorAll("[data-nw-audio-check]").forEach(b=>b.addEventListener("click",()=>{
+    const [li,mi]=b.dataset.nwAudioCheck.split("-").map(Number);
+    const t=k.lessons[li].media[mi].task; let right=0;
+    t.options.forEach((_,oi)=>{const input=box.querySelector(`[data-nw-audio-opt="${li}-${mi}-${oi}"]`);
+      const ok=input.checked===t.answers.includes(oi); if(ok)right++;
+      nwFbMark(box.querySelector(`[data-nw-audio-fb="${li}-${mi}-${oi}"]`),ok,ok?"✅":"❌");});
+    const sc=box.querySelector(`[data-nw-audio-score="${li}-${mi}"]`);
+    if(sc)sc.textContent=` ${bn(right)}/${bn(t.options.length)} ঠিক${right===t.options.length?" 🎉":" — আবার শুনে দেখো"}`;
+    if(right===t.options.length)sfx.correct();else sfx.wrong();
+  }));
   const nwNorm = (v) => String(v || "").toLowerCase().trim()
     .replace(/[.,!?;:]/g, "").replace(/\s+/g, " ");
   box.querySelectorAll("[data-nw-check]").forEach((b) =>
