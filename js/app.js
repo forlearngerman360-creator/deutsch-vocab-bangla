@@ -5231,8 +5231,7 @@ function aiDictCard(d) {
 }
 // Exact hit = the word itself (or a conjugated/plural form, or an
 // exact Bengali/English/Banglish meaning) is already in our list.
-// Then no AI box at all -- bezahlen IS in the list, and showing an
-// "AI দিয়ে খোঁজো" button under it made it look missing (2026-12-30).
+// Only used for the AI box wording now -- the button shows regardless.
 function libraryExactHit(query, results) {
   const q = normalizeSearch(query), qExp = expandedSearch(query);
   if (searchFormHits(query, q, qExp).size) return true;
@@ -5247,11 +5246,12 @@ function libraryExactHit(query, results) {
       (qBanglish && f.banglish.phrase === qBanglish);
   });
 }
-// Previous system restored (user 2026-12-30): AI only when the exact
-// word is NOT in our list, via a button at the very top of results.
-// No always-AI, no related entries.
+// AI button ALWAYS at the very top of search results, even on an
+// exact hit (Wiedersehen noun found, verb not in list -- user
+// 2026-12-30: button must still show). Manual click only, no auto.
 function aiDictHtml(query, results = []) {
-  if (query.length < 2 || libraryExactHit(query, results)) return "";
+  if (query.length < 2) return "";
+  const exact = libraryExactHit(query, results);
   if (aiDict && aiDict.query === query) {
     if (aiDict.status === "loading")
       return `<div class="ai-dict-box"><p class="muted">🦜 Tia AI dictionary দিয়ে খুঁজছে…</p></div>`;
@@ -5262,7 +5262,9 @@ function aiDictHtml(query, results = []) {
       return `<div class="ai-dict-box">${aiDictCard(aiDict.result)}</div>`;
     return `<div class="ai-dict-box"><p class="muted">AI-ও এই শব্দটা খুঁজে পেল না। বানানটা দেখে আবার লিখো।</p></div>`;
   }
-  return `<div class="ai-dict-box"><p class="muted">এই শব্দটা আমাদের list-এ ঠিকমতো পাওয়া যায়নি।</p>
+  return `<div class="ai-dict-box"><p class="muted">${exact
+    ? "আরও অর্থ বা অন্য type (verb/noun) থাকলে AI দিয়ে দেখো।"
+    : "এই শব্দটা আমাদের list-এ ঠিকমতো পাওয়া যায়নি।"}</p>
     <button class="btn btn-primary ai-dict-btn" data-ai-dict type="button">🤖 AI দিয়ে search করো</button></div>`;
 }
 async function runAiDictionary(query) {

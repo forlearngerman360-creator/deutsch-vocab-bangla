@@ -692,7 +692,10 @@ function aiBox(q,results=[]){
    <button class="btn btn-secondary" data-ai type="button">আবার AI দিয়ে খোঁজো</button></div>`;
   if(aiState.result&&aiState.result.found)return card(aiWord(aiState.result));
   return `<p class="card ortho-empty">AI-ও এই শব্দটা খুঁজে পেল না। বানানটা দেখে আবার লিখো।</p>`;}
- return `<div class="card ortho-empty"><p>এই শব্দটা আমাদের list-এ ঠিকমতো পাওয়া যায়নি।</p>
+ const exact=results.length&&score(results[0],normalizeSearch(q))>=900;
+ return `<div class="card ortho-empty"><p>${exact
+  ?"আরও অর্থ বা অন্য type (verb/noun) থাকলে AI দিয়ে দেখো।"
+  :"এই শব্দটা আমাদের list-এ ঠিকমতো পাওয়া যায়নি।"}</p>
   <button class="btn btn-primary" data-ai type="button">🤖 AI দিয়ে search করো</button></div>`;}
 async function saveWord(w){
  if(!user){pendingSave=w;openLogin();return;}
@@ -740,7 +743,7 @@ function bindResults(q){
  document.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>window.DeutschPronounce&&DeutschPronounce.play(b.dataset.speak));
  document.querySelectorAll("[data-ai]").forEach(b=>b.onclick=()=>runAi(q));}
 function selectWord(w){hideSuggestions();$("#q").value=(w.article?w.article+" ":"")+w.word;
- $("#results").innerHTML=card(w);bindResults(w.word);
+ $("#results").innerHTML=aiBox(w.word,[w])+card(w);bindResults(w.word);
  $("#results").scrollIntoView({behavior:"smooth",block:"nearest"});}
 function renderSuggestions(){const q=$("#q").value.trim();
  suggestItems=q?search(q).slice(0,8):[];activeIdx=-1;
@@ -754,10 +757,9 @@ function renderSuggestions(){const q=$("#q").value.trim();
  box.hidden=false;$("#q").setAttribute("aria-expanded","true");
  box.querySelectorAll("[data-suggest]").forEach(b=>b.onmousedown=e=>{e.preventDefault();selectWord(suggestItems[+b.dataset.suggest]);});}
 function render(){const q=$("#q").value.trim();const r=search(q);
- // Previous system: exact hit (score>=900) -> no AI. Otherwise AI
- // button at the very top, click to search. No auto/always AI.
- const exact=r.length&&score(r[0],normalizeSearch(q))>=900;
- const showAi=q.length>=2&&!exact;
+ // AI button ALWAYS at the very top, even on exact hit
+ // (Wiedersehen, user 2026-12-30). Manual click only, no auto.
+ const showAi=q.length>=2;
  $("#results").innerHTML=q?((showAi?aiBox(q,r):"")+(r.length?r.map(card).join(""):"")+
   (!r.length&&!showAi?`<p class="card ortho-empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`:"")):"";
  bindResults(q);}
