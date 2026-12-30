@@ -2230,8 +2230,9 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
 }
 
 /* AI dictionary (Library search fallback) + verbformen link */
-.ai-dict-box { margin-top: 18px; display: grid; gap: 10px; justify-items: start; }
+.ai-dict-box { margin-top: 12px; display: grid; gap: 10px; justify-items: start; }
 .ai-dict-box .word-card { width: 100%; }
+.ai-dict-top { margin: 12px 0 4px; display: flex; justify-content: flex-start; }
 .ai-dict-btn { min-height: 42px; }
 .ai-answer-badge {
   font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;

@@ -692,11 +692,7 @@ function aiBox(q,results=[]){
    <button class="btn btn-secondary" data-ai type="button">আবার AI দিয়ে খোঁজো</button></div>`;
   if(aiState.result&&aiState.result.found)return card(aiWord(aiState.result));
   return `<p class="card ortho-empty">AI-ও এই শব্দটা খুঁজে পেল না। বানানটা দেখে আবার লিখো।</p>`;}
- const exact=results.length&&score(results[0],normalizeSearch(q))>=900;
- return `<div class="card ortho-empty"><p>${exact
-  ?"আরও অর্থ বা অন্য type (verb/noun) থাকলে AI দিয়ে দেখো।"
-  :"এই শব্দটা আমাদের list-এ ঠিকমতো পাওয়া যায়নি।"}</p>
-  <button class="btn btn-primary" data-ai type="button">🤖 AI দিয়ে search করো</button></div>`;}
+ return `<div class="ai-dict-top"><button class="btn btn-primary" data-ai type="button">🔍 খুঁজে না পেলে AI search করো</button></div>`;}
 async function saveWord(w){
  if(!user){pendingSave=w;openLogin();return;}
  let p;
@@ -759,7 +755,7 @@ function renderSuggestions(){const q=$("#q").value.trim();
 function render(){const q=$("#q").value.trim();const r=search(q);
  // AI button ALWAYS at the very top, even on exact hit
  // (Wiedersehen, user 2026-12-30). Manual click only, no auto.
- const showAi=q.length>=2;
+ const showAi=q.length>=1;
  $("#results").innerHTML=q?((showAi?aiBox(q,r):"")+(r.length?r.map(card).join(""):"")+
   (!r.length&&!showAi?`<p class="card ortho-empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`:"")):"";
  bindResults(q);}
