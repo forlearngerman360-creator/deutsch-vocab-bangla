@@ -5247,19 +5247,21 @@ function libraryExactHit(query, results) {
       (qBanglish && f.banglish.phrase === qBanglish);
   });
 }
-// No exact hit -> AI searches by itself, no extra click (2026-12-30).
+// AI ALWAYS searches by itself, no extra click -- even when the list
+// already has a result, because the same spelling can be another word
+// type / meaning the list lacks (das Wiedersehen noun is listed, the
+// verb wiedersehen is not; user 2026-12-30: related সব অর্থ হাজির করো).
 // Quota guards: 900ms debounce (typing cancels), cached answers are
 // free, one auto attempt per query per session, short prefixes with
 // results wait (still typing), daily cap inside runAiDictionary.
 function scheduleAutoAiDictionary(query, results) {
   clearTimeout(aiDictTimer);
-  if (libraryExactHit(query, results)) return;
   if (query.length < 2) return;
-  if (results.length && query.length < 4) return;
   if (aiDict && aiDict.query === query) return;
   const key = normalizeSearch(query);
   if (aiDictAutoTried.has(key)) return;
-  const cached = aiDictCache()[key];
+  const cachedRaw = aiDictCache()[key];
+  const cached = cachedRaw && Array.isArray(cachedRaw.related) ? cachedRaw : null;
   aiDictTimer = setTimeout(() => {
     if (libraryQuery.trim() !== query || libraryMode === "books") return;
     aiDictAutoTried.add(key);
@@ -5267,22 +5269,35 @@ function scheduleAutoAiDictionary(query, results) {
   }, cached ? 0 : 500);
 }
 function aiDictHtml(query, results = []) {
-  if (libraryExactHit(query, results)) return "";
+  if (query.length < 2) return "";
+  const head = `<p class="muted">🦜 সম্পর্কিত সব অর্থ — Tia AI dictionary দিয়ে নিজে খুঁজছে…</p>`;
   if (aiDict && aiDict.query === query) {
     if (aiDict.status === "loading")
-      return `<div class="ai-dict-box"><p class="muted">🦜 Tia dictionary-তে খুঁজছে…</p></div>`;
+      return `<div class="ai-dict-box">${head}</div>`;
     if (aiDict.status === "error")
       return `<div class="ai-dict-box"><p class="muted">${esc(aiDict.error)}</p>
         <button class="btn btn-secondary ai-dict-btn" data-ai-dict type="button">আবার AI দিয়ে খোঁজো</button></div>`;
-    if (aiDict.result && aiDict.result.found)
-      return `<div class="ai-dict-box">${aiDictCard(aiDict.result)}</div>`;
+    if (aiDict.result && aiDict.result.found) {
+      // Show the AI entry + every related entry, except ones already
+      // shown from our list (same word + type + article) -- so
+      // Wiedersehen shows the listed noun AND the AI verb card.
+      const shown = new Set(results.map((w) =>
+        `${normalizeSearch(w.word)}|${w.label || w.type}|${w.article || ""}`));
+      const entries = [aiDict.result, ...(aiDict.result.related || [])]
+        .filter((d) => d && d.word && !shown.has(
+          `${normalizeSearch(d.word)}|${d.label || ""}|${d.article || ""}`));
+      if (!entries.length)
+        return `<div class="ai-dict-box"><p class="muted">🦜 AI খুঁজে দেখেছে — এর বাইরে আর কোনো related অর্থ নেই।</p></div>`;
+      return `<div class="ai-dict-box"><p class="muted">🦜 সম্পর্কিত আরও অর্থ (AI):</p>${entries.map(aiDictCard).join("")}</div>`;
+    }
     return `<div class="ai-dict-box"><p class="muted">AI-ও এই শব্দটা খুঁজে পেল না। বানানটা দেখে আবার লিখো।</p></div>`;
   }
-  return `<div class="ai-dict-box"><p class="muted">🦜 এই শব্দটা আমাদের list-এ exact নেই — Tia AI dictionary দিয়ে নিজে খুঁজছে…</p></div>`;
+  return `<div class="ai-dict-box">${head}</div>`;
 }
 async function runAiDictionary(query) {
   const key = normalizeSearch(query);
-  const cached = aiDictCache()[key];
+  const cachedRaw = aiDictCache()[key];
+  const cached = cachedRaw && Array.isArray(cachedRaw.related) ? cachedRaw : null;
   if (cached) { aiDict = { query, status: "done", result: cached }; preserveScroll(() => renderLibrary()); return; }
   if (aiCountToday() >= AI_DAILY_LIMIT) {
     aiDict = { query, status: "error",

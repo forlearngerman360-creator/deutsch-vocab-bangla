@@ -274,6 +274,7 @@ function buildPrompt({ action, message, context }) {
       "Conjugation একদম শুদ্ধ হতে হবে, বিশেষ করে irregular verb: heißen (ich heiße, du heißt, er heißt, hieß, hat geheißen), sein/haben/werden, modal verb, vowel-change verb (fahren→fährt, lesen→liest, geben→gibt), আর trennbare Verb-এ Präsens/Imperativ-এ prefix শেষে যাবে (anfangen→ich fange an, Fang an!), Perfekt-এ Partizip II ঠিক রূপ (angefangen)। Imperativ না থাকলে (modal verb) খালি string।",
       "noun হলে genitive দাও (যেমন \"des Handtuchs\") আর declension: {\"nomSg\":\"das Handtuch\",\"genSg\":\"des Handtuchs\",\"datSg\":\"dem Handtuch\",\"akkSg\":\"das Handtuch\",\"nomPl\":\"die Handtücher\",\"genPl\":\"der Handtücher\",\"datPl\":\"den Handtüchern\",\"akkPl\":\"die Handtücher\"} (plural না থাকলে plural ঘরগুলো \"—\"); noun না হলে declension null। adjective হলে comparative আর superlative দাও (যেমন \"größer\", \"am größten\"), অন্য label-এ খালি string।",
       "meaning সহজ বাংলায়, english-এ সংক্ষিপ্ত সঠিক English অর্থ (একাধিক অর্থ থাকলে \"; \" দিয়ে, পরিচিত synonym/plural রূপসহ যেমন der Teil = \"part, parts, portion\"), example সহজ জার্মান sentence + বাংলা অনুবাদ, examples-এ ২-৩টা আলাদা real-life example {de,bn}, level আনুমানিক A1/A2/B1/B2/C1/C2 (শব্দটা যে level-এর, B2/C1/C2 হলে সেটাই দাও)।",
+      "related: একই বানানের অন্য word type / অন্য প্রচলিত অর্থ / ঘনিষ্ঠ related রূপ থাকলে সর্বোচ্চ ৪টা entry-র array দাও, প্রতিটা মূল entry-র মতোই সব fieldসহ (word,label,article,plural,verbForms,meaning,english,example,exampleBn,examples,level,genitive,declension,comparative,superlative)। যেমন Wiedersehen খুঁজলে মূল das Wiedersehen (noun) আর related-এ wiedersehen (verb, আবার দেখা করা) দুটোই থাকবে; Bank হলে bench অর্থটাও। related না থাকলে খালি array []। মূল entry-টা related-এ আবার দিও না।",
       "কোনো ভাষাতেই অর্থ বোঝা না গেলে শুধু {\"found\":false} দাও। বানান ঠিক করে মূল রূপ (infinitive/singular) দাও।",
     ].join("\n");
   }
@@ -451,6 +452,38 @@ async function aiHandler(req, res) {
         datPl: cleanStr(parsed.declension.datPl, 80),
         akkPl: cleanStr(parsed.declension.akkPl, 80),
       } : null;
+      const cleanEntry = (e) => {
+        if (!e || typeof e !== "object" || !e.word) return null;
+        const evf = e.verbForms && typeof e.verbForms === "object" ? {
+          ich: cleanStr(e.verbForms.ich, 60), du: cleanStr(e.verbForms.du, 60),
+          er: cleanStr(e.verbForms.er, 60), wir: cleanStr(e.verbForms.wir, 60),
+          ihr: cleanStr(e.verbForms.ihr, 60), sie: cleanStr(e.verbForms.sie, 60),
+          preterite: cleanStr(e.verbForms.preterite, 80),
+          perfect: cleanStr(e.verbForms.perfect, 80),
+          auxiliary: ["haben", "sein"].includes(e.verbForms.auxiliary) ? e.verbForms.auxiliary : "",
+          participle: cleanStr(e.verbForms.participle, 60),
+          separable: cleanStr(e.verbForms.separable, 30),
+          imperative: e.verbForms.imperative && typeof e.verbForms.imperative === "object" ? {
+            du: cleanStr(e.verbForms.imperative.du, 60),
+            ihr: cleanStr(e.verbForms.imperative.ihr, 60),
+            sie: cleanStr(e.verbForms.imperative.sie, 60) } : null } : null;
+        const edecl = e.declension && typeof e.declension === "object" ? {
+          nomSg: cleanStr(e.declension.nomSg, 80), genSg: cleanStr(e.declension.genSg, 80),
+          datSg: cleanStr(e.declension.datSg, 80), akkSg: cleanStr(e.declension.akkSg, 80),
+          nomPl: cleanStr(e.declension.nomPl, 80), genPl: cleanStr(e.declension.genPl, 80),
+          datPl: cleanStr(e.declension.datPl, 80), akkPl: cleanStr(e.declension.akkPl, 80) } : null;
+        return { found: true, word: cleanStr(e.word, 60), label: cleanStr(e.label, 20),
+          article: ["der", "die", "das"].includes(e.article) ? e.article : "",
+          plural: cleanStr(e.plural, 80), verbForms: evf,
+          meaning: cleanStr(e.meaning, 160), english: cleanStr(e.english, 220),
+          example: cleanStr(e.example, 240), exampleBn: cleanStr(e.exampleBn, 240),
+          examples: Array.isArray(e.examples) ? e.examples.slice(0,3).map(x=>({de:cleanStr(x&&x.de,240),bn:cleanStr(x&&x.bn,240)})).filter(x=>x.de) : [],
+          level: cleanStr(e.level, 4), genitive: cleanStr(e.genitive, 80),
+          declension: edecl, comparative: cleanStr(e.comparative, 60),
+          superlative: cleanStr(e.superlative, 60) };
+      };
+      const related = (Array.isArray(parsed.related) ? parsed.related.slice(0, 4) : [])
+        .map(cleanEntry).filter(Boolean);
       return res.status(200).json({ dictionary: {
         found: true,
         word: cleanStr(parsed.word, 60),
@@ -468,6 +501,7 @@ async function aiHandler(req, res) {
         declension: decl,
         comparative: cleanStr(parsed.comparative, 60),
         superlative: cleanStr(parsed.superlative, 60),
+        related,
       } });
     }
     return res.status(200).json({ reply });

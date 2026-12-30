@@ -664,7 +664,7 @@ function aiWord(d){
   genitive:d.genitive||"",comparative:d.comparative||"",superlative:d.superlative||"",
   separable:(d.verbForms&&d.verbForms.separable)||""};}
 async function runAi(query){
- const key=normalizeSearch(query), cached=aiCache()[key];
+ const key=normalizeSearch(query), cachedRaw=aiCache()[key], cached=cachedRaw&&Array.isArray(cachedRaw.related)?cachedRaw:null;
  if(cached&&cached.found){aiState={query,status:"done",result:cached};render();return;}
  if(aiCount()>=30){aiState={query,status:"error",error:"আজ অনেক খোঁজা হয়ে গেছে। কাল আবার খুঁজো।"};render();return;}
  aiState={query,status:"loading"};render();
@@ -685,14 +685,20 @@ async function runAi(query){
     ?"আজ অনেক খোঁজা হয়ে গেছে, একটু পরে আবার চেষ্টা করো।":"খুঁজতে সমস্যা হলো। আবার চেষ্টা করো।"};
  }catch(e){aiState={query,status:"error",error:"Internet-এ সমস্যা হচ্ছে মনে হয়। আবার চেষ্টা করো!"};}
  render();}
-function aiBox(q){
+function aiBox(q,results=[]){
+ const head=`<p class="card ortho-empty">🦜 সম্পর্কিত সব অর্থ — Tia AI dictionary দিয়ে নিজে খুঁজছে…</p>`;
  if(aiState&&normalizeSearch(aiState.query)===normalizeSearch(q)){
-  if(aiState.status==="loading")return `<p class="card ortho-empty">🦜 Tia AI dictionary-তে খুঁজছে…</p>`;
+  if(aiState.status==="loading")return head;
   if(aiState.status==="error")return `<div class="card ortho-empty"><p>${esc(aiState.error)}</p>
    <button class="btn btn-secondary" data-ai type="button">আবার AI দিয়ে খোঁজো</button></div>`;
-  if(aiState.result&&aiState.result.found)return card(aiWord(aiState.result));
+  if(aiState.result&&aiState.result.found){
+   const shown=new Set(results.map(w=>`${normalizeSearch(w.word)}|${w.label||w.type}|${w.article||""}`));
+   const entries=[aiState.result,...(aiState.result.related||[])]
+    .filter(d=>d&&d.word&&!shown.has(`${normalizeSearch(d.word)}|${d.label||""}|${d.article||""}`));
+   if(!entries.length)return `<p class="card ortho-empty">🦜 AI খুঁজে দেখেছে — এর বাইরে আর কোনো related অর্থ নেই।</p>`;
+   return `<p class="card ortho-empty">🦜 সম্পর্কিত আরও অর্থ (AI):</p>`+entries.map(d=>card(aiWord(d))).join("");}
   return `<p class="card ortho-empty">AI-ও এই শব্দটা খুঁজে পেল না। বানানটা দেখে আবার লিখো।</p>`;}
- return `<p class="card ortho-empty">🦜 এই শব্দটা আমাদের A1–B1 list-এ exact নেই — Tia AI dictionary দিয়ে নিজে খুঁজছে…</p>`;}
+ return head;}
 async function saveWord(w){
  if(!user){pendingSave=w;openLogin();return;}
  let p;
@@ -733,7 +739,9 @@ function hideSuggestions(){$("#suggestions").hidden=true;$("#q").setAttribute("a
 function bindResults(q){
  document.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>{
   const w=WORDS.find(x=>x.id===b.dataset.save)||
-   (aiState&&aiState.result&&aiState.result.found?aiWord(aiState.result):null);
+   (aiState&&aiState.result&&aiState.result.found?
+    [aiState.result,...(aiState.result.related||[])].map(aiWord)
+     .find(x=>x.id===b.dataset.save)||null:null);
   if(w)saveWord(w);});
  document.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>window.DeutschPronounce&&DeutschPronounce.play(b.dataset.speak));
  document.querySelectorAll("[data-ai]").forEach(b=>b.onclick=()=>runAi(q));}
@@ -757,16 +765,17 @@ function render(){const q=$("#q").value.trim();const r=search(q);
  // itself after a debounce -- no extra click (2026-12-30). Guards:
  // cached free, one auto attempt per query, short prefixes with
  // results wait, daily cap inside runAi.
- const exact=r.some(w=>score(w,normalizeSearch(q))>=900);
- const showAi=q.length>=2&&!exact;
- $("#results").innerHTML=q?((showAi?aiBox(q):"")+(r.length?r.map(card).join(""):"")+
+ // AI always searches too, even with a list result: same spelling
+ // can be another type/meaning (das Wiedersehen vs wiedersehen verb).
+ const showAi=q.length>=2;
+ $("#results").innerHTML=q?((showAi?aiBox(q,r):"")+(r.length?r.map(card).join(""):"")+
   (!r.length&&!showAi?`<p class="card ortho-empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`:"")):"";
  bindResults(q);
  clearTimeout(aiTimer);
- if(q&&showAi&&(!r.length||q.length>=4)&&
+ if(q&&showAi&&
     !(aiState&&normalizeSearch(aiState.query)===normalizeSearch(q))&&
     !aiAutoTried.has(normalizeSearch(q))){
-  const cached=aiCache()[normalizeSearch(q)];
+  const cachedRaw=aiCache()[normalizeSearch(q)], cached=cachedRaw&&Array.isArray(cachedRaw.related)?cachedRaw:null;
   aiTimer=setTimeout(()=>{if($("#q").value.trim()===q){
    aiAutoTried.add(normalizeSearch(q));runAi(q);}},cached?0:500);}}
 let renderTimer=null;
