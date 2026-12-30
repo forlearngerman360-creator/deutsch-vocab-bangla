@@ -5645,7 +5645,7 @@ function wordDetailHtml(w, d, error) {
     const vf = d.verbForms;
     const pres = [["ich", vf.ich], ["du", vf.du], ["er/sie/es", vf.er],
       ["wir", vf.wir], ["ihr", vf.ihr], ["sie/Sie", vf.sie]];
-    chart += `<h3 class="detail-section">Präsens (এখন)</h3><div class="detail-grid">` +
+    chart += `<h3 class="detail-section">Präsens (এখন)</h3><div class="detail-grid detail-grid-serial">` +
       pres.map(([k, v]) => detailRow(k, v, v ? `${k.split("/")[0]} ${v}` : "")).join("") + `</div>`;
     chart += `<h3 class="detail-section">আরও রূপ</h3><div class="detail-grid">` +
       detailRow("Präteritum", vf.preterite, vf.preterite) +
@@ -5654,7 +5654,7 @@ function wordDetailHtml(w, d, error) {
       detailRow("সহায়ক verb", vf.auxiliary, "") + `</div>`;
     const imp = vf.imperative || {};
     if (imp.du || imp.ihr || imp.sie) {
-      chart += `<h3 class="detail-section">Imperativ (আদেশ)</h3><div class="detail-grid">` +
+      chart += `<h3 class="detail-section">Imperativ (আদেশ)</h3><div class="detail-grid detail-grid-serial">` +
         detailRow("du", imp.du, imp.du) + detailRow("ihr", imp.ihr, imp.ihr) +
         detailRow("Sie", imp.sie, imp.sie) + `</div>`;
     }

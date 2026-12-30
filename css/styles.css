@@ -2253,8 +2253,8 @@ html[data-theme="dark"] .type-preposition { background: #4a2222; color: #ffa8a8;
 }
 .verbformen-link:hover, .dictcc-link:hover { text-decoration: underline; }
 .ai-dict-grammar-title { font-weight: 800; opacity: .8; }
-.ai-dict-conj { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; }
-@media (max-width: 560px) { .ai-dict-conj { grid-template-columns: 1fr; } }
+/* Pronoun forms read in one serial column: ich, du, er/sie/es, wir, ihr, sie/Sie. */
+.ai-dict-conj { display: grid; grid-template-columns: 1fr; gap: 2px; }
 
 /* ---------- Grammar section (A1/A2/B1 segments; A1 built, A2/B1 soon) ---------- */
 .grammar-levels {
@@ -2625,6 +2625,8 @@ body.detail-open { overflow: hidden; }
 .detail-section { margin: 18px 0 8px; font-size: 1.02rem; }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
 @media (max-width: 560px) { .detail-grid { grid-template-columns: 1fr; } }
+/* Conjugation pronouns: one serial column at every width. */
+.detail-grid-serial { grid-template-columns: 1fr; }
 .detail-row {
   display: flex; align-items: center; gap: 8px; padding: 7px 12px;
   background: var(--surface-soft); border-radius: 12px;
