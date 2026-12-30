@@ -5184,6 +5184,8 @@ function libraryWordCard(w, opts = {}) {
 // verbformen.de has no official API and scraping is rate-limited/fragile,
 // so unknown words go through our own /api/ai dictionary action instead.
 let aiDict = null; // { query, status: loading|done|error, result, error }
+let aiDictTimer = null;
+const aiDictAutoTried = new Set(); // one auto attempt per query per session
 function aiDictCache() {
   try { return JSON.parse(localStorage.getItem("dw-ai-dict-v3") || "{}"); }
   catch (e) { return {}; }
@@ -5227,7 +5229,44 @@ function aiDictCard(d) {
       </div>
     </article>`;
 }
-function aiDictHtml(query) {
+// Exact hit = the word itself (or a conjugated/plural form, or an
+// exact Bengali/English/Banglish meaning) is already in our list.
+// Then no AI box at all -- bezahlen IS in the list, and showing an
+// "AI দিয়ে খোঁজো" button under it made it look missing (2026-12-30).
+function libraryExactHit(query, results) {
+  const q = normalizeSearch(query), qExp = expandedSearch(query);
+  if (searchFormHits(query, q, qExp).size) return true;
+  const qBanglish = /^[a-z0-9 ]+$/.test(q) ? banglishFold(q) : "";
+  return results.some((w) => {
+    const f = searchFields(w);
+    return f.variantNorm.includes(q) || f.variantExp.includes(qExp) ||
+      f.senses.includes(q) || f.english === q ||
+      f.englishTokens.includes(q) ||
+      (qBanglish && (f.banglish.tokens.includes(qBanglish) ||
+        f.banglish.phrase === qBanglish));
+  });
+}
+// No exact hit -> AI searches by itself, no extra click (2026-12-30).
+// Quota guards: 900ms debounce (typing cancels), cached answers are
+// free, one auto attempt per query per session, short prefixes with
+// results wait (still typing), daily cap inside runAiDictionary.
+function scheduleAutoAiDictionary(query, results) {
+  clearTimeout(aiDictTimer);
+  if (libraryExactHit(query, results)) return;
+  if (query.length < 2) return;
+  if (results.length && query.length < 4) return;
+  if (aiDict && aiDict.query === query) return;
+  const key = normalizeSearch(query);
+  if (aiDictAutoTried.has(key)) return;
+  const cached = aiDictCache()[key];
+  aiDictTimer = setTimeout(() => {
+    if (libraryQuery.trim() !== query || libraryMode === "books") return;
+    aiDictAutoTried.add(key);
+    runAiDictionary(query);
+  }, cached ? 0 : 900);
+}
+function aiDictHtml(query, results = []) {
+  if (libraryExactHit(query, results)) return "";
   if (aiDict && aiDict.query === query) {
     if (aiDict.status === "loading")
       return `<div class="ai-dict-box"><p class="muted">🦜 Tia dictionary-তে খুঁজছে…</p></div>`;
@@ -5238,10 +5277,7 @@ function aiDictHtml(query) {
       return `<div class="ai-dict-box">${aiDictCard(aiDict.result)}</div>`;
     return `<div class="ai-dict-box"><p class="muted">AI-ও এই শব্দটা খুঁজে পেল না। বানানটা দেখে আবার লিখো।</p></div>`;
   }
-  return `<div class="ai-dict-box">
-    <p class="muted">আমাদের list-এ না থাকলেও Tia AI dictionary দিয়ে খুঁজে দিতে পারে।</p>
-    <button class="btn btn-secondary ai-dict-btn" data-ai-dict type="button">🤖 AI দিয়ে খোঁজো</button>
-  </div>`;
+  return `<div class="ai-dict-box"><p class="muted">🦜 এই শব্দটা আমাদের list-এ exact নেই — Tia AI dictionary দিয়ে নিজে খুঁজছে…</p></div>`;
 }
 async function runAiDictionary(query) {
   const key = normalizeSearch(query);
@@ -5820,6 +5856,7 @@ function setLibraryMode(mode) {
 function renderLibrary() {
   const box = $("library-content");
   if (!box || libraryMode === "books") return;
+  if (!libraryQuery.trim()) clearTimeout(aiDictTimer);
   if (libraryQuery.trim()) {
     const allResults = searchWords(libraryQuery);
     const results = filterByLibraryType(allResults);
@@ -5839,7 +5876,8 @@ function renderLibrary() {
              <h3>পাওয়া যায়নি</h3>
              <p class="muted">বানানটা একটু বদলে দেখো — umlaut ছাড়াও চলবে (universitat), বাংলা অর্থ বা Banglish-এও চলবে (cha, boi, pani)।</p>
            </div>`}
-      ${aiDictHtml(libraryQuery.trim())}`;
+      ${aiDictHtml(libraryQuery.trim(), allResults)}`;
+    scheduleAutoAiDictionary(libraryQuery.trim(), allResults);
     wireLibraryTypeChips(box);
     box.querySelector("[data-ai-dict]")?.addEventListener("click",
       () => runAiDictionary(libraryQuery.trim()));

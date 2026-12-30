@@ -646,6 +646,7 @@ function search(q){q=normalizeSearch(q);if(!q)return[];return WORDS.map(w=>[scor
 // (dw-ai-dict-v3) + same per-user daily cap, so quota is not wasted.
 let aiState=null; // {query,status:loading|done|error,result,error}
 let aiTimer=null;
+const aiAutoTried=new Set(); // one auto attempt per query per session
 function aiCache(){try{return JSON.parse(localStorage.getItem("dw-ai-dict-v3")||"{}");}catch(e){return{};}}
 function aiCount(){try{const s=JSON.parse(localStorage.getItem("dw-ai-count:"+(user?user.uid:"guest"))||"null");
  return s&&s.date===new Date().toISOString().slice(0,10)?s.count:0;}catch(e){return 0;}}
@@ -691,8 +692,7 @@ function aiBox(q){
    <button class="btn btn-secondary" data-ai type="button">আবার AI দিয়ে খোঁজো</button></div>`;
   if(aiState.result&&aiState.result.found)return card(aiWord(aiState.result));
   return `<p class="card ortho-empty">AI-ও এই শব্দটা খুঁজে পেল না। বানানটা দেখে আবার লিখো।</p>`;}
- return `<div class="card ortho-empty"><p>আমাদের A1–B1 list-এ না থাকলেও (B2/C1/C2 শব্দও) Tia AI দিয়ে খুঁজে দিতে পারে।</p>
-  <button class="btn btn-primary" data-ai type="button">🤖 AI দিয়ে খোঁজো</button></div>`;}
+ return `<p class="card ortho-empty">🦜 এই শব্দটা আমাদের A1–B1 list-এ exact নেই — Tia AI dictionary দিয়ে নিজে খুঁজছে…</p>`;}
 async function saveWord(w){
  if(!user){pendingSave=w;openLogin();return;}
  let p;
@@ -752,15 +752,23 @@ function renderSuggestions(){const q=$("#q").value.trim();
  box.hidden=false;$("#q").setAttribute("aria-expanded","true");
  box.querySelectorAll("[data-suggest]").forEach(b=>b.onmousedown=e=>{e.preventDefault();selectWord(suggestItems[+b.dataset.suggest]);});}
 function render(){const q=$("#q").value.trim();const r=search(q);
- const exact=r.some(w=>normalizeSearch(w.word)===normalizeSearch(q)||
-  normalizeSearch((w.article?w.article+" ":"")+w.word)===normalizeSearch(q));
+ // Exact = headword or exact Bengali/English/Banglish meaning
+ // (score >= 900); then no AI box at all. Otherwise AI searches by
+ // itself after a debounce -- no extra click (2026-12-30). Guards:
+ // cached free, one auto attempt per query, short prefixes with
+ // results wait, daily cap inside runAi.
+ const exact=r.some(w=>score(w,normalizeSearch(q))>=900);
  const showAi=q.length>=2&&!exact;
  $("#results").innerHTML=q?((r.length?r.map(card).join(""):"")+(showAi?aiBox(q):"")+
   (!r.length&&!showAi?`<p class="card ortho-empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`:"")):"";
  bindResults(q);
  clearTimeout(aiTimer);
- if(q&&!r.length&&showAi&&!(aiState&&normalizeSearch(aiState.query)===normalizeSearch(q)))
-  aiTimer=setTimeout(()=>{if($("#q").value.trim()===q)runAi(q);},600);}
+ if(q&&showAi&&(!r.length||q.length>=4)&&
+    !(aiState&&normalizeSearch(aiState.query)===normalizeSearch(q))&&
+    !aiAutoTried.has(normalizeSearch(q))){
+  const cached=aiCache()[normalizeSearch(q)];
+  aiTimer=setTimeout(()=>{if($("#q").value.trim()===q){
+   aiAutoTried.add(normalizeSearch(q));runAi(q);}},cached?0:900);}}
 $("#q").addEventListener("input",()=>{clearTimeout(aiTimer);$("#results").innerHTML="";renderSuggestions();});
 $("#q").addEventListener("keydown",e=>{
  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();
