@@ -5239,11 +5239,12 @@ function libraryExactHit(query, results) {
   const qBanglish = /^[a-z0-9 ]+$/.test(q) ? banglishFold(q) : "";
   return results.some((w) => {
     const f = searchFields(w);
+    // NOT englishTokens/banglish single tokens: a non-list German
+    // word can coincide with one token of some gloss and then AI
+    // was suppressed entirely -- user saw only the list (2026-12-30).
     return f.variantNorm.includes(q) || f.variantExp.includes(qExp) ||
       f.senses.includes(q) || f.english === q ||
-      f.englishTokens.includes(q) ||
-      (qBanglish && (f.banglish.tokens.includes(qBanglish) ||
-        f.banglish.phrase === qBanglish));
+      (qBanglish && f.banglish.phrase === qBanglish);
   });
 }
 // No exact hit -> AI searches by itself, no extra click (2026-12-30).
@@ -5263,7 +5264,7 @@ function scheduleAutoAiDictionary(query, results) {
     if (libraryQuery.trim() !== query || libraryMode === "books") return;
     aiDictAutoTried.add(key);
     runAiDictionary(query);
-  }, cached ? 0 : 900);
+  }, cached ? 0 : 500);
 }
 function aiDictHtml(query, results = []) {
   if (libraryExactHit(query, results)) return "";
@@ -5869,14 +5870,14 @@ function renderLibrary() {
           : "পাওয়া যায়নি"}</p>
       </div>
       ${libraryTypeChips(allResults)}
+      ${aiDictHtml(libraryQuery.trim(), allResults)}
       ${results.length
         ? `<div class="word-list">${shown.map(libraryWordCard).join("")}</div>`
         : `<div class="search-empty">
              <div class="search-empty-icon" aria-hidden="true">🦜</div>
              <h3>পাওয়া যায়নি</h3>
              <p class="muted">বানানটা একটু বদলে দেখো — umlaut ছাড়াও চলবে (universitat), বাংলা অর্থ বা Banglish-এও চলবে (cha, boi, pani)।</p>
-           </div>`}
-      ${aiDictHtml(libraryQuery.trim(), allResults)}`;
+           </div>`}`;
     scheduleAutoAiDictionary(libraryQuery.trim(), allResults);
     wireLibraryTypeChips(box);
     box.querySelector("[data-ai-dict]")?.addEventListener("click",

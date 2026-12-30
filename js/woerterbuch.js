@@ -759,7 +759,7 @@ function render(){const q=$("#q").value.trim();const r=search(q);
  // results wait, daily cap inside runAi.
  const exact=r.some(w=>score(w,normalizeSearch(q))>=900);
  const showAi=q.length>=2&&!exact;
- $("#results").innerHTML=q?((r.length?r.map(card).join(""):"")+(showAi?aiBox(q):"")+
+ $("#results").innerHTML=q?((showAi?aiBox(q):"")+(r.length?r.map(card).join(""):"")+
   (!r.length&&!showAi?`<p class="card ortho-empty">পাওয়া যায়নি। German, বাংলা, English বা Banglish (cha, boi) লিখে দেখো।</p>`:"")):"";
  bindResults(q);
  clearTimeout(aiTimer);
@@ -768,8 +768,10 @@ function render(){const q=$("#q").value.trim();const r=search(q);
     !aiAutoTried.has(normalizeSearch(q))){
   const cached=aiCache()[normalizeSearch(q)];
   aiTimer=setTimeout(()=>{if($("#q").value.trim()===q){
-   aiAutoTried.add(normalizeSearch(q));runAi(q);}},cached?0:900);}}
-$("#q").addEventListener("input",()=>{clearTimeout(aiTimer);$("#results").innerHTML="";renderSuggestions();});
+   aiAutoTried.add(normalizeSearch(q));runAi(q);}},cached?0:500);}}
+let renderTimer=null;
+$("#q").addEventListener("input",()=>{clearTimeout(aiTimer);renderSuggestions();
+ clearTimeout(renderTimer);renderTimer=setTimeout(()=>{hideSuggestions();render();},600);});
 $("#q").addEventListener("keydown",e=>{
  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();
   if(!suggestItems.length)return;
