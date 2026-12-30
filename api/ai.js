@@ -160,7 +160,6 @@ function buildPrompt({ action, message, context }) {
       "Conjugation একদম শুদ্ধ হতে হবে, বিশেষ করে irregular verb: heißen (ich heiße, du heißt, er heißt, hieß, hat geheißen), sein/haben/werden, modal verb, vowel-change verb (fahren→fährt, lesen→liest, geben→gibt), আর trennbare Verb-এ Präsens/Imperativ-এ prefix শেষে যাবে (anfangen→ich fange an, Fang an!), Perfekt-এ Partizip II ঠিক রূপ (angefangen)। Imperativ না থাকলে (modal verb) খালি string।",
       "noun হলে genitive দাও (যেমন \"des Handtuchs\") আর declension: {\"nomSg\":\"das Handtuch\",\"genSg\":\"des Handtuchs\",\"datSg\":\"dem Handtuch\",\"akkSg\":\"das Handtuch\",\"nomPl\":\"die Handtücher\",\"genPl\":\"der Handtücher\",\"datPl\":\"den Handtüchern\",\"akkPl\":\"die Handtücher\"} (plural না থাকলে plural ঘরগুলো \"—\"); noun না হলে declension null। adjective হলে comparative আর superlative দাও (যেমন \"größer\", \"am größten\"), অন্য label-এ খালি string।",
       "meaning সহজ বাংলায়, english-এ সংক্ষিপ্ত সঠিক English অর্থ (একাধিক অর্থ থাকলে \"; \" দিয়ে, পরিচিত synonym/plural রূপসহ যেমন der Teil = \"part, parts, portion\"), example সহজ জার্মান sentence + বাংলা অনুবাদ, examples-এ ২-৩টা আলাদা real-life example {de,bn}, level আনুমানিক A1/A2/B1/B2/C1/C2 (শব্দটা যে level-এর, B2/C1/C2 হলে সেটাই দাও)।",
-      "related: একই বানানের অন্য word type / অন্য প্রচলিত অর্থ / ঘনিষ্ঠ related রূপ থাকলে সর্বোচ্চ ৪টা entry-র array দাও, প্রতিটা মূল entry-র মতোই সব fieldসহ (word,label,article,plural,verbForms,meaning,english,example,exampleBn,examples,level,genitive,declension,comparative,superlative)। যেমন Wiedersehen খুঁজলে মূল das Wiedersehen (noun) আর related-এ wiedersehen (verb, আবার দেখা করা) দুটোই থাকবে; Bank হলে bench অর্থটাও। related না থাকলে খালি array []। মূল entry-টা related-এ আবার দিও না।",
       "কোনো ভাষাতেই অর্থ বোঝা না গেলে শুধু {\"found\":false} দাও। বানান ঠিক করে মূল রূপ (infinitive/singular) দাও।",
     ].join("\n");
   }
@@ -368,8 +367,6 @@ async function handler(req, res) {
           declension: edecl, comparative: cleanStr(e.comparative, 60),
           superlative: cleanStr(e.superlative, 60) };
       };
-      const related = (Array.isArray(parsed.related) ? parsed.related.slice(0, 4) : [])
-        .map(cleanEntry).filter(Boolean);
       return res.status(200).json({ dictionary: {
         found: true,
         word: cleanStr(parsed.word, 60),
@@ -387,7 +384,6 @@ async function handler(req, res) {
         declension: decl,
         comparative: cleanStr(parsed.comparative, 60),
         superlative: cleanStr(parsed.superlative, 60),
-        related,
       } });
     }
     return res.status(200).json({ reply });
