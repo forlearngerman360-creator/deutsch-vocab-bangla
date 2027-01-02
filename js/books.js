@@ -292,8 +292,8 @@ export function zoomAtPoint(state, nextScale, pointX, pointY) {
 // zoom, cap at 4x and at 4096px per canvas side. Zooming therefore
 // re-renders the PDF sharp instead of stretching a fit-size canvas
 // (the reported blurry/compressed zoom).
-export const READER_MAX_RENDER_FACTOR = 4;
-export const READER_MAX_CANVAS_SIDE = 4096;
+export const READER_MAX_RENDER_FACTOR = 6;
+export const READER_MAX_CANVAS_SIDE = 6144;
 export function renderFactorFor(zoom, dpr) {
   const z = clampZoom(zoom);
   const d = Math.max(1, Math.min(3, Number(dpr) || 1));
@@ -3687,6 +3687,13 @@ async function refreshVisibleSharp() {
     slot.classList.remove("book-page-skeleton", "book-page-blank");
   });
   reader.renderedQuality = quality;
+  // Force compositor re-raster at zoom scale (previous-book zoom
+  // lock): swapping canvas inside a will-change transform layer
+  // otherwise keeps the 1x raster stretched = blurry at 300%+.
+  book.style.willChange = "auto";
+  const t = book.style.transform;
+  book.style.transform = "none"; void book.offsetWidth;
+  book.style.transform = t; applyZoom();
   prefetchNeighbors(geo);
 }
 

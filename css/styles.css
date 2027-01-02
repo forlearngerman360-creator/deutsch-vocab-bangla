@@ -3219,7 +3219,7 @@ body.book-reader-open { overflow: hidden; }
   will-change: transform; transform-origin: center center;
   flex: none;
 }
-.book-spread.is-zoomed { filter: none; }
+.book-spread.is-zoomed { filter: none; will-change: auto; } /* zoom raster lock fix: will-change locks layer raster at 1x, canvas swap stays blurry */
 .book-tap { pointer-events: none; }
 .book-leaf { will-change: transform; backface-visibility: hidden; }
 .book-leaf-shade { will-change: opacity; }
