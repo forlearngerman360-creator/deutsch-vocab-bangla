@@ -4203,3 +4203,18 @@ html[data-theme="dark"] .nw-blank-arrow{color:#fca5a5}
 .nw-sec{margin-top:22px}
 .nw-sec-head{border-bottom:2px solid var(--primary-soft);padding-bottom:7px}
 @media(max-width:560px){.nw-audio-play{width:42px;height:42px}.nw-game{padding:13px 12px}}
+
+/* Our own book section + homepage অর্থ entry (no login) */
+.own-books-section{position:relative;margin-bottom:22px;padding:18px;border-radius:26px;border:2px solid rgba(250,204,21,.75);background:linear-gradient(135deg,rgba(22,163,74,.28),rgba(250,204,21,.16) 45%,rgba(236,72,153,.18)),var(--glass);box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 18px 44px -18px rgba(22,163,74,.85),0 0 34px -8px rgba(250,204,21,.75)}
+.own-books-heading{font-size:1.35rem;margin:0 0 4px}
+.own-books-sub{margin:0 0 14px;font-weight:700;opacity:.88}
+.own-book-card{background:linear-gradient(120deg,rgba(255,255,255,.22),transparent 50%),var(--glass)}
+.book-row.own-book-card .book-cover.has-thumb{width:92px;border-radius:8px 14px 14px 8px;box-shadow:0 16px 30px -14px rgba(0,0,0,.55)}
+.public-books-heading{font-size:1.15rem;margin:0 0 12px}
+.ortho-entry{display:flex;align-items:center;gap:14px;margin:18px 0;padding:16px 18px;border-radius:20px;text-decoration:none;color:inherit;border:2px solid rgba(22,163,74,.65);background:linear-gradient(120deg,rgba(22,163,74,.20),rgba(250,204,21,.14));box-shadow:0 14px 34px -18px rgba(22,163,74,.9)}
+.ortho-entry:hover{transform:translateY(-1px)}
+.ortho-entry-icon{font-size:1.7rem;flex:none}
+.ortho-entry-text{display:grid;gap:2px;flex:1;min-width:0}
+.ortho-entry-text strong{font-size:1.12rem}
+.ortho-entry-arrow{font-size:1.4rem;font-weight:900;flex:none}
+@media(max-width:700px){.own-books-section{padding:14px}.book-row.own-book-card .book-cover.has-thumb{width:72px}}

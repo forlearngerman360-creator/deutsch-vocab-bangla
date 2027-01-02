@@ -58,6 +58,7 @@ export const PUBLIC_BOOKS = [
     title: "Deutsch Tia Grammatik Aktiv A1–B1 (Bangla)",
     author: "আমাদের নিজস্ব বই · Alamin's Deutsch Studio · ২৪৩ পৃষ্ঠা",
     cover: "📗",
+    coverImg: "/icons/grammatik-cover.svg",
     own: true,
     url: "https://deutschtia-api.forlearngerman360.workers.dev/api/public-book?hash=ec99c127c62f8ac1ff8f21d06d1f0aecac6b6de7113011fd366084dc0761ef8d",
   },
@@ -1093,15 +1094,17 @@ export function renderBooks() {
   else renderMyShelf(user);
 }
 
-function bookCardHtml({ cover, coverThumb = "", coverRatioMilli = 1414,
+function bookCardHtml({ cover, coverThumb = "", coverImg = "", coverRatioMilli = 1414,
     title, meta, lastPage, actions, menu = "", extra = "",
-    menuOpen = false }) {
-  const thumb = isValidCoverDataUrl(coverThumb)
+    menuOpen = false, cardClass = "" }) {
+  const thumb = coverImg
+    ? `<div class="book-cover has-thumb" aria-hidden="true" style="aspect-ratio: 420 / 594"><img src="${esc(coverImg)}" alt="" loading="lazy"></div>`
+    : isValidCoverDataUrl(coverThumb)
     ? `<div class="book-cover has-thumb" aria-hidden="true"
         style="aspect-ratio: 1000 / ${coverRatioMilliOf({ coverRatioMilli })}">
         <img src="${coverThumb}" alt="" loading="lazy"></div>`
     : `<div class="book-cover" aria-hidden="true"><span>${esc(cover)}</span></div>`;
-  return `<article class="book-card book-row${menuOpen ? " menu-open" : ""}">
+  return `<article class="book-card book-row${menuOpen ? " menu-open" : ""}${cardClass ? " " + cardClass : ""}">
     ${thumb}
     <div class="book-card-body">
       <h3 class="book-title">${esc(title)}</h3>
@@ -1185,26 +1188,35 @@ function renderPublicShelf(user) {
           data-read-public-shared="${esc(b.hash)}">📖 পড়ো</button>`
       : `<span class="muted">পড়তে login করো</span>`,
   })).join("");
-  const orthoCard = `<a class="books-list" href="/ortho" style="display:block;margin-bottom:12px;text-decoration:none">
-      <div class="book-row" style="border:2px solid var(--accent,#16a34a);border-radius:16px;padding:14px 16px">
-        <strong>🔍 শব্দের অর্থ খোঁজো — অর্থ Translator</strong>
-        <div class="muted">Login ছাড়াই German শব্দের বাংলা অর্থ, conjugation সব পাবে — deutschtia.web.app/ortho</div>
-      </div></a>`;
-  shelf.innerHTML = orthoCard +     (approved ? `<div class="books-list" style="margin-bottom:12px">${approved}</div>` : "") +
-    `<div class="books-list">${PUBLIC_BOOKS.map((b) => {
+  const publicCard = (b) => {
     const cached = coverCache.get(
       bookIdentityKey({ source: "public", id: b.id }));
     return bookCardHtml({
       cover: b.cover || "📕",
+      coverImg: b.coverImg || "",
       coverThumb: cached ? cached.cover : "",
       coverRatioMilli: cached ? cached.coverRatioMilli : 1414,
       title: b.title,
       meta: esc(b.author || ""),
       lastPage: lastPageOf(`public:${b.id}`),
+      cardClass: b.own ? "own-book-card" : "",
       actions: `<button class="btn btn-primary btn-small" type="button"
         data-read-public="${esc(b.id)}">📖 পড়ো</button>`,
     });
-  }).join("")}</div>`;
+  };
+  const ownBooks = PUBLIC_BOOKS.filter((b) => b.own);
+  const otherBooks = PUBLIC_BOOKS.filter((b) => !b.own);
+  shelf.innerHTML =
+    (ownBooks.length ? `<section class="own-books-section" aria-label="আমাদের বই">
+      <h3 class="own-books-heading">✨ আমাদের বই</h3>
+      <p class="own-books-sub">Alamin's Deutsch Studio-র নিজের তৈরি বই — সবার জন্য ফ্রি</p>
+      <div class="books-list">${ownBooks.map(publicCard).join("")}</div>
+    </section>` : "") +
+    `<section class="public-books-section" aria-label="সবার জন্য বই">
+      <h3 class="public-books-heading">🌍 সবার জন্য বই</h3>
+      ${approved ? `<div class="books-list" style="margin-bottom:12px">${approved}</div>` : ""}
+      <div class="books-list">${otherBooks.map(publicCard).join("")}</div>
+    </section>`;
   ensurePublicCovers();
   shelf.querySelectorAll("[data-read-public]").forEach((btn) =>
     btn.addEventListener("click", () => {

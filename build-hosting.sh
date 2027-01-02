@@ -16,4 +16,5 @@ for f in js/*.js; do
   cp "$f" hosting/js/
 done
 cp icons/*.png hosting/icons/
+cp icons/*.svg hosting/icons/ 2>/dev/null || true
 echo "hosting/ ready: $(find hosting -type f | wc -l) files, $(du -sh hosting | cut -f1)"
