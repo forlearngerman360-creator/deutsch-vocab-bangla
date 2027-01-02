@@ -2239,7 +2239,7 @@ async function publicBookResponse(request, url, cors) {
     key: "books/" + hash + ".pdf", headers,
   });
   if (upstream.status !== 200 && upstream.status !== 206) {
-    return new Response(JSON.stringify({ error: "not_found" }),
+    return new Response(JSON.stringify({ error: "not_found", upstream: upstream.status }),
       { status: 404, headers: { "Content-Type": "application/json", ...cors } });
   }
   const out = { ...cors, "Content-Type": "application/pdf",
