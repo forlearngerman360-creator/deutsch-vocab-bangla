@@ -56,11 +56,11 @@ export const PUBLIC_BOOKS = [
   {
     id: "deutsch-tia-grammatik-aktiv-a1-b1-bangla",
     title: "Deutsch Tia Grammatik Aktiv A1–B1 (Bangla)",
-    author: "আমাদের নিজস্ব বই · Alamin's Deutsch Studio · ২৪৩ পৃষ্ঠা",
+    author: "আমাদের নিজস্ব বই · Alamin's Deutsch Studio · ২৪৫ পৃষ্ঠা",
     cover: "📗",
     coverImg: "/icons/grammatik-cover.svg",
     own: true,
-    url: "https://deutschtia-api.forlearngerman360.workers.dev/api/public-book?hash=ec99c127c62f8ac1ff8f21d06d1f0aecac6b6de7113011fd366084dc0761ef8d",
+    url: "https://deutschtia-api.forlearngerman360.workers.dev/api/public-book?hash=fcd02c29ef8a5ff1a66ae49604cdd17b1438ff11ea857e4268bf990786ad2f6b",
   },
   {
     id: "goethe-a1-wortliste",
