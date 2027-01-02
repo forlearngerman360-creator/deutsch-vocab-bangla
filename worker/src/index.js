@@ -2234,10 +2234,14 @@ async function publicBookResponse(request, url, cors) {
   const headers = {};
   const range = request.headers.get("range");
   if (range) headers.range = range;
-  const upstream = await s3Request(config, {
-    method: request.method === "HEAD" ? "HEAD" : "GET",
-    key: "books/" + hash + ".pdf", headers,
-  });
+  let upstream = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    upstream = await s3Request(config, {
+      method: request.method === "HEAD" ? "HEAD" : "GET",
+      key: "books/" + hash + ".pdf", headers,
+    });
+    if (upstream.status === 200 || upstream.status === 206) break;
+  }
   if (upstream.status !== 200 && upstream.status !== 206) {
     return new Response(JSON.stringify({ error: "not_found", upstream: upstream.status }),
       { status: 404, headers: { "Content-Type": "application/json", ...cors } });
