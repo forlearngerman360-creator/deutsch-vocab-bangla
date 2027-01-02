@@ -1040,6 +1040,7 @@ const BOOK_ACTIONS = [
   "upload-complete", "upload-abort", "download-range",
   // Owner-only processing access (x-admin-token == env.ADMIN_TOKEN).
   "admin-list", "admin-download", "admin-delete-book",
+  "admin-presign-upload",
 ];
 const ADMIN_RANGE_BYTES = 16 * 1024 * 1024;
 // Multipart geometry: S3/B2/R2 require parts >= 5 MiB except the
@@ -1714,7 +1715,8 @@ async function booksHandler(req, res) {
   // processing (e.g. hotspot detection). Disabled (404) until the
   // ADMIN_TOKEN secret is set; wrong/missing token is 401. Only
   // books/<sha256>.pdf keys are reachable, never tmp/ staging.
-  if (action === "admin-list" || action === "admin-download") {
+  if (action === "admin-list" || action === "admin-download" ||
+      action === "admin-presign-upload") {
     if (!config.adminToken) {
       return res.status(404).json({ error: "unknown_action" });
     }
@@ -1736,6 +1738,21 @@ async function booksHandler(req, res) {
         { error: "books_storage_not_configured" });
     }
     try {
+      if (action === "admin-presign-upload") {
+        if (!validHash(body.hash) || !validSize(body.size)) {
+          return res.status(400).json({ error: "invalid_hash_or_size" });
+        }
+        const upKey = "books/" + body.hash + ".pdf";
+        const existing = await headObject(config, upKey);
+        if (existing.status === 200) {
+          return res.status(200).json({ exists: true, key: upKey,
+            hash: body.hash, size: existing.size });
+        }
+        const url = await presignUrl({ method: "PUT", key: upKey,
+          expiresIn: UPLOAD_EXPIRES, config });
+        return res.status(200).json({ exists: false, url, key: upKey,
+          hash: body.hash, expiresIn: UPLOAD_EXPIRES });
+      }
       if (action === "admin-list") {
         const cont = typeof body.continuationToken === "string" &&
           body.continuationToken.length <= 1024
@@ -2198,6 +2215,43 @@ async function mediaProxyResponse(request, url, cors) {
     { status: upstream.status, headers });
 }
 
+// Own/free public books served from shared storage without login.
+// Only allowlisted hashes (our own published books) are reachable.
+const PUBLIC_BOOK_HASHES = new Set([
+  "ec99c127c62f8ac1ff8f21d06d1f0aecac6b6de7113011fd366084dc0761ef8d", // Deutsch Tia Grammatik Aktiv A1-B1 (Bangla), own book
+]);
+async function publicBookResponse(request, url, cors) {
+  const hash = url.searchParams.get("hash") || "";
+  if (!PUBLIC_BOOK_HASHES.has(hash)) {
+    return new Response(JSON.stringify({ error: "not_found" }),
+      { status: 404, headers: { "Content-Type": "application/json", ...cors } });
+  }
+  const config = getConfig();
+  if (!isConfigured(config)) {
+    return new Response(JSON.stringify({ error: "books_storage_not_configured" }),
+      { status: 503, headers: { "Content-Type": "application/json", ...cors } });
+  }
+  const headers = {};
+  const range = request.headers.get("range");
+  if (range) headers.range = range;
+  const upstream = await s3Request(config, {
+    method: request.method === "HEAD" ? "HEAD" : "GET",
+    key: "books/" + hash + ".pdf", headers,
+  });
+  if (upstream.status !== 200 && upstream.status !== 206) {
+    return new Response(JSON.stringify({ error: "not_found" }),
+      { status: 404, headers: { "Content-Type": "application/json", ...cors } });
+  }
+  const out = { ...cors, "Content-Type": "application/pdf",
+    "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400" };
+  for (const h of ["content-range", "content-length"]) {
+    const v = upstream.headers.get(h);
+    if (v) out[h] = v;
+  }
+  return new Response(request.method === "HEAD" ? null : upstream.body,
+    { status: upstream.status, headers: out });
+}
+
 // ------------------------------------------------------------ fetch entry
 const ROUTES = {
   "/api/ai": aiHandler,
@@ -2212,6 +2266,14 @@ async function handleRequest(request, env) {
   const cors = corsHeaders(request);
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: cors });
+  }
+  if (url.pathname === "/api/public-book") {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response(JSON.stringify({ error: "method_not_allowed" }),
+        { status: 405,
+          headers: { "Content-Type": "application/json", ...cors } });
+    }
+    return publicBookResponse(request, url, cors);
   }
   if (url.pathname === "/api/media-proxy") {
     if (request.method !== "GET" && request.method !== "HEAD") {

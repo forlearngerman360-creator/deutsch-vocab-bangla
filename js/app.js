@@ -7189,6 +7189,9 @@ function wireHeaderTranslator() {
   const bar = $("translator-bar");
   const toggle = $("translator-toggle");
   if (!bar || !toggle) return;
+  // অর্থ button now goes to the public /ortho translator page
+  // (no login needed); the instant bar stays for in-lesson use.
+  if (toggle.tagName === "A") return;
   nwWireTranslator(bar);
   toggle.addEventListener("click", () => {
     const opening = bar.classList.contains("hidden");

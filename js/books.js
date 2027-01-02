@@ -54,6 +54,14 @@ import { WORDS } from "./data.js";
 // by Goethe-Institut for everyone. Add future free/own books here.
 export const PUBLIC_BOOKS = [
   {
+    id: "deutsch-tia-grammatik-aktiv-a1-b1-bangla",
+    title: "Deutsch Tia Grammatik Aktiv A1–B1 (Bangla)",
+    author: "আমাদের নিজস্ব বই · Alamin's Deutsch Studio · ২৪৩ পৃষ্ঠা",
+    cover: "📗",
+    own: true,
+    url: "https://deutschtia-api.forlearngerman360.workers.dev/api/public-book?hash=ec99c127c62f8ac1ff8f21d06d1f0aecac6b6de7113011fd366084dc0761ef8d",
+  },
+  {
     id: "goethe-a1-wortliste",
     title: "Goethe-Zertifikat A1 — Wortliste",
     author: "Goethe-Institut",
@@ -1177,7 +1185,12 @@ function renderPublicShelf(user) {
           data-read-public-shared="${esc(b.hash)}">📖 পড়ো</button>`
       : `<span class="muted">পড়তে login করো</span>`,
   })).join("");
-  shelf.innerHTML =     (approved ? `<div class="books-list" style="margin-bottom:12px">${approved}</div>` : "") +
+  const orthoCard = `<a class="books-list" href="/ortho" style="display:block;margin-bottom:12px;text-decoration:none">
+      <div class="book-row" style="border:2px solid var(--accent,#16a34a);border-radius:16px;padding:14px 16px">
+        <strong>🔍 শব্দের অর্থ খোঁজো — অর্থ Translator</strong>
+        <div class="muted">Login ছাড়াই German শব্দের বাংলা অর্থ, conjugation সব পাবে — deutschtia.web.app/ortho</div>
+      </div></a>`;
+  shelf.innerHTML = orthoCard +     (approved ? `<div class="books-list" style="margin-bottom:12px">${approved}</div>` : "") +
     `<div class="books-list">${PUBLIC_BOOKS.map((b) => {
     const cached = coverCache.get(
       bookIdentityKey({ source: "public", id: b.id }));
@@ -3047,7 +3060,9 @@ async function openPublicBook(book) {
   // Same-origin proxy for allowlisted free-book hosts (no CORS
   // header on goethe.de, so PDF.js cannot fetch it directly). The
   // proxy forwards Range requests, so PDF.js streams the book.
-  const proxyUrl = `${window.dwApi ? window.dwApi("/api/book-proxy") : "/api/book-proxy"}?url=${encodeURIComponent(book.url)}`;
+  const proxyUrl = book.url.includes("/api/public-book")
+    ? book.url
+    : `${window.dwApi ? window.dwApi("/api/book-proxy") : "/api/book-proxy"}?url=${encodeURIComponent(book.url)}`;
   await openReader({
     key: identity, title: book.title,
     loadUrl: async () => proxyUrl,
