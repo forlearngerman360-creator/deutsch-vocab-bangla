@@ -2218,7 +2218,7 @@ async function mediaProxyResponse(request, url, cors) {
 // Own/free public books served from shared storage without login.
 // Only allowlisted hashes (our own published books) are reachable.
 const PUBLIC_BOOK_HASHES = new Set([
-  "fcd02c29ef8a5ff1a66ae49604cdd17b1438ff11ea857e4268bf990786ad2f6b", // Deutsch Tia Grammatik Aktiv A1-B1 (Bangla), own book
+  "aec97fc57be3ff03274b10c8d200aabd55c761852529be6694cc7411f3efba5a", // Deutsch Tia Grammatik Aktiv A1-B1 (Bangla), own book
 ]);
 async function publicBookResponse(request, url, cors) {
   const hash = url.searchParams.get("hash") || "";
