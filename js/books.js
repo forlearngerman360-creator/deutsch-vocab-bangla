@@ -60,7 +60,7 @@ export const PUBLIC_BOOKS = [
     cover: "📗",
     coverImg: "/icons/grammatik-cover.svg",
     own: true,
-    url: "https://deutschtia-api.forlearngerman360.workers.dev/api/public-book?hash=aec97fc57be3ff03274b10c8d200aabd55c761852529be6694cc7411f3efba5a",
+    url: "https://deutschtia-api.forlearngerman360.workers.dev/api/public-book?hash=e59e22aeb581301d0bc2976f1dbc5af5e10e34cc678f771b8a94821f6eb37399",
   },
   {
     id: "goethe-a1-wortliste",
